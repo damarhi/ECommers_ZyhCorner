@@ -15,7 +15,9 @@ use App\Services\NotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class CustomerOrderController extends Controller
@@ -34,15 +36,22 @@ class CustomerOrderController extends Controller
                 ->get();
 
             foreach ($expiredOrders as $order) {
-                if ($order->is_payment_proof_rejected && $order->updated_at && $order->updated_at->gt(now()->subHours(24))) {
-                    continue;
-                }
-                $order->update([
-                    'order_status' => 'batal',
-                    'payment_status' => 'Cancelled'
-                ]);
-                Produk::restoreStockForOrder($order);
-                Customer::syncMetricsForOrder($order);
+                DB::transaction(function () use ($order, $user): void {
+                    $order = Pesanan::ownedBy($user)->whereKey($order->id)
+                        ->whereIn('order_status', ['menunggu pembayaran', 'menunggu', 'pending'])
+                        ->where('payment_status', '!=', 'Paid')
+                        ->where('created_at', '<', now()->subHours(24))
+                        ->lockForUpdate()->first();
+                    if (!$order || ($order->is_payment_proof_rejected && $order->updated_at && $order->updated_at->gt(now()->subHours(24)))) {
+                        return;
+                    }
+                    $order->update([
+                        'order_status' => 'batal',
+                        'payment_status' => 'Cancelled',
+                    ]);
+                    Produk::restoreStockForOrder($order);
+                    Customer::syncMetricsForOrder($order);
+                });
             }
         }
     }
@@ -170,7 +179,7 @@ class CustomerOrderController extends Controller
                     'qty' => $qty,
                     'price' => $price,
                     'subtotal' => $price * $qty,
-                    'img' => $item['img'] ?? null,
+                    'img' => \App\Support\OrderItemImage::url($item, $product),
                     'custom_text' => $item['custom_text'] ?? null,
                 ];
             }
@@ -213,37 +222,39 @@ class CustomerOrderController extends Controller
     public function cancelOrder(Request $request, $id)
     {
         $user = Auth::user();
-        $order = Pesanan::ownedBy($user)->findOrFail($id);
+        return DB::transaction(function () use ($request, $id, $user) {
+            $order = Pesanan::ownedBy($user)->lockForUpdate()->findOrFail($id);
 
-        if ($order->can_be_canceled) {
-            $cancelReason = $request->input('cancel_reason');
-            $wasPaid = strtoupper((string) $order->payment_status) === 'PAID';
+            if ($order->can_be_canceled) {
+                $cancelReason = $request->input('cancel_reason');
+                $wasPaid = strtoupper((string) $order->payment_status) === 'PAID';
 
-            $updateData = [
-                'order_status' => 'batal',
-            ];
-            // Preserve 'Paid' payment_status for audit/refund tracking; only mark unpaid orders as 'Cancelled'
-            if (!$wasPaid) {
-                $updateData['payment_status'] = 'Cancelled';
+                $updateData = [
+                    'order_status' => 'batal',
+                ];
+                // Preserve 'Paid' payment_status for audit/refund tracking; only mark unpaid orders as 'Cancelled'
+                if (!$wasPaid) {
+                    $updateData['payment_status'] = 'Cancelled';
+                }
+                if (!empty($cancelReason)) {
+                    $updateData['cancel_reason'] = mb_substr(strip_tags(trim((string) $cancelReason)), 0, 255);
+                }
+
+                $order->update($updateData);
+                Produk::restoreStockForOrder($order);
+                Customer::syncMetricsForOrder($order);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Pesanan berhasil dibatalkan!'
+                ]);
             }
-            if (!empty($cancelReason)) {
-                $updateData['cancel_reason'] = mb_substr(strip_tags(trim((string) $cancelReason)), 0, 255);
-            }
-
-            $order->update($updateData);
-            Produk::restoreStockForOrder($order);
-            Customer::syncMetricsForOrder($order->fresh());
 
             return response()->json([
-                'success' => true,
-                'message' => 'Pesanan berhasil dibatalkan!'
-            ]);
-        }
-
-        return response()->json([
-            'success' => false,
-            'message' => 'Pesanan tidak dapat dibatalkan.'
-        ], 400);
+                'success' => false,
+                'message' => 'Pesanan tidak dapat dibatalkan.'
+            ], 400);
+        });
     }
 
     /**
@@ -256,96 +267,120 @@ class CustomerOrderController extends Controller
     public function uploadPaymentProof(Request $request, $id)
     {
         $user = Auth::user();
-        $order = Pesanan::ownedBy($user)->findOrFail($id);
+        $path = null;
+        try {
+            return DB::transaction(function () use ($request, $id, $user, &$path) {
+                $order = Pesanan::ownedBy($user)->lockForUpdate()->findOrFail($id);
 
-        if (!$order->is_bank_transfer) {
-            if ($request->ajax() || $request->wantsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Unggah bukti pembayaran hanya berlaku untuk metode Transfer Bank manual.',
-                ], 422);
-            }
-            return redirect()->back()->with('error', 'Unggah bukti pembayaran hanya berlaku untuk metode Transfer Bank manual.');
-        }
+                if (!$order->is_bank_transfer) {
+                    if ($request->ajax() || $request->wantsJson()) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Unggah bukti pembayaran hanya berlaku untuk metode Transfer Bank manual.',
+                        ], 422);
+                    }
+                    return redirect()->back()->with('error', 'Unggah bukti pembayaran hanya berlaku untuk metode Transfer Bank manual.');
+                }
 
-        if ($order->payment_status === 'Paid') {
-            if ($request->ajax() || $request->wantsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Pesanan ini sudah berstatus lunas.',
-                ], 422);
-            }
-            return redirect()->back()->with('error', 'Pesanan ini sudah berstatus lunas.');
-        }
-        if ($order->is_canceled || in_array(strtolower($order->order_status ?? ''), ['batal', 'cancelled'])) {
-            if ($request->ajax() || $request->wantsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Pesanan telah dibatalkan.',
-                ], 422);
-            }
-            return redirect()->back()->with('error', 'Pesanan telah dibatalkan.');
-        }
+                if ($order->payment_status === 'Paid') {
+                    if ($request->ajax() || $request->wantsJson()) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Pesanan ini sudah berstatus lunas.',
+                        ], 422);
+                    }
+                    return redirect()->back()->with('error', 'Pesanan ini sudah berstatus lunas.');
+                }
+                if ($order->is_canceled || in_array(strtolower($order->order_status ?? ''), ['batal', 'cancelled'])) {
+                    if ($request->ajax() || $request->wantsJson()) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Pesanan telah dibatalkan.',
+                        ], 422);
+                    }
+                    return redirect()->back()->with('error', 'Pesanan telah dibatalkan.');
+                }
 
-        if (in_array(strtolower($order->order_status ?? ''), ['dikemas', 'dikirim', 'selesai'])) {
-            if ($request->ajax() || $request->wantsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Pesanan telah dikonfirmasi dan sedang diproses. Pengunggahan bukti pembayaran sudah ditutup.',
-                ], 422);
-            }
-            return redirect()->back()->with('error', 'Pesanan telah dikonfirmasi dan sedang diproses.');
-        }
+                if (in_array(strtolower($order->order_status ?? ''), ['dikemas', 'dikirim', 'selesai'])) {
+                    if ($request->ajax() || $request->wantsJson()) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Pesanan telah dikonfirmasi dan sedang diproses. Pengunggahan bukti pembayaran sudah ditutup.',
+                        ], 422);
+                    }
+                    return redirect()->back()->with('error', 'Pesanan telah dikonfirmasi dan sedang diproses.');
+                }
 
-        $request->validate([
-            'bukti_pembayaran' => 'required|image|mimes:jpeg,png,jpg,webp|extensions:jpeg,png,jpg,webp|max:2048',
-        ], [
-            'bukti_pembayaran.required' => 'Pilih file gambar bukti pembayaran terlebih dahulu.',
-            'bukti_pembayaran.image' => 'File bukti harus berupa gambar.',
-            'bukti_pembayaran.mimes' => 'Format file yang didukung: JPG, PNG, WEBP.',
-            'bukti_pembayaran.extensions' => 'Ekstensi berkas bukti pembayaran tidak valid.',
-            'bukti_pembayaran.max' => 'Ukuran file maksimal adalah 2MB.',
-        ]);
-
-        if ($request->hasFile('bukti_pembayaran')) {
-            if ($order->bukti_pembayaran && \Illuminate\Support\Facades\Storage::disk('public')->exists($order->bukti_pembayaran)) {
-                \Illuminate\Support\Facades\Storage::disk('public')->delete($order->bukti_pembayaran);
-            }
-
-            $path = $request->file('bukti_pembayaran')->store('bukti_pembayaran', 'public');
-
-            $order->update([
-                'bukti_pembayaran' => $path,
-                'bukti_pembayaran_uploaded_at' => now(),
-                'order_status' => 'menunggu konfirmasi',
-                'catatan_verifikasi_pembayaran' => null,
-            ]);
-
-            try {
-                NotificationService::sendToKasir(new PesananBaruKasirMail($order->fresh()));
-            } catch (\Exception $e) {
-                Log::error('Failed to notify kasir after payment proof upload: ' . $e->getMessage());
-            }
-
-            if ($request->ajax() || $request->wantsJson()) {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Bukti pembayaran berhasil diunggah! Kasir kami akan segera memverifikasi.',
-                    'proof_url' => asset('storage/' . $path),
-                    'uploaded_at' => now()->isoFormat('D MMMM YYYY, HH:mm') . ' WIB',
+                $request->validate([
+                    'bukti_pembayaran' => 'required|image|mimes:jpeg,png,jpg,webp|extensions:jpeg,png,jpg,webp|max:2048',
+                ], [
+                    'bukti_pembayaran.required' => 'Pilih file gambar bukti pembayaran terlebih dahulu.',
+                    'bukti_pembayaran.image' => 'File bukti harus berupa gambar.',
+                    'bukti_pembayaran.mimes' => 'Format file yang didukung: JPG, PNG, WEBP.',
+                    'bukti_pembayaran.extensions' => 'Ekstensi berkas bukti pembayaran tidak valid.',
+                    'bukti_pembayaran.max' => 'Ukuran file maksimal adalah 2MB.',
                 ]);
+
+                if ($request->hasFile('bukti_pembayaran')) {
+                    $oldProof = $order->bukti_pembayaran;
+
+                    $path = $request->file('bukti_pembayaran')->store('bukti_pembayaran', 'public');
+                    if (!$path) {
+                        throw new \RuntimeException('Gagal menyimpan berkas bukti pembayaran.');
+                    }
+
+                    $order->update([
+                        'bukti_pembayaran' => $path,
+                        'bukti_pembayaran_uploaded_at' => now(),
+                        'order_status' => 'menunggu konfirmasi',
+                        'catatan_verifikasi_pembayaran' => null,
+                    ]);
+
+                    DB::afterCommit(function () use ($order, $oldProof): void {
+                        if ($oldProof) {
+                            try {
+                                Storage::disk('public')->delete($oldProof);
+                            } catch (\Throwable $error) {
+                                Log::error('Failed to remove replaced payment proof: ' . $error->getMessage());
+                            }
+                        }
+                        try {
+                            NotificationService::sendToKasir(new PesananBaruKasirMail($order));
+                        } catch (\Throwable $error) {
+                            Log::error('Failed to notify kasir after payment proof upload: ' . $error->getMessage());
+                        }
+                    });
+
+                    if ($request->ajax() || $request->wantsJson()) {
+                        return response()->json([
+                            'success' => true,
+                            'message' => 'Bukti pembayaran berhasil diunggah! Kasir kami akan segera memverifikasi.',
+                            'proof_url' => asset('storage/' . $path),
+                            'uploaded_at' => now()->isoFormat('D MMMM YYYY, HH:mm') . ' WIB',
+                        ]);
+                    }
+
+                    return redirect()->back()->with('success', 'Bukti pembayaran berhasil diunggah! Kasir kami akan segera memverifikasi.');
+                }
+
+                if ($request->ajax() || $request->wantsJson()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Gagal mengunggah file. Silakan coba kembali.',
+                    ], 400);
+                }
+
+                return redirect()->back()->with('error', 'Gagal mengunggah berkas bukti pembayaran.');
+            });
+        } catch (\Throwable $error) {
+            if ($path) {
+                try {
+                    Storage::disk('public')->delete($path);
+                } catch (\Throwable $cleanupError) {
+                    Log::error('Failed to remove uncommitted payment proof: ' . $cleanupError->getMessage());
+                }
             }
-
-            return redirect()->back()->with('success', 'Bukti pembayaran berhasil diunggah! Kasir kami akan segera memverifikasi.');
+            throw $error;
         }
-
-        if ($request->ajax() || $request->wantsJson()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal mengunggah file. Silakan coba kembali.',
-            ], 400);
-        }
-
-        return redirect()->back()->with('error', 'Gagal mengunggah berkas bukti pembayaran.');
     }
 }

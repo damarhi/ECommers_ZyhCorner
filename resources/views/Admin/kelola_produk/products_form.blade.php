@@ -72,6 +72,9 @@
                             <h4 class="card-title">Gambar</h4>
                             <p class="text-muted" style="font-size:12px;"><strong>Catatan:</strong> Format foto SVG, PNG,
                                 atau JPG (Ukuran maks 4MB)</p>
+                            @if ($errors->any())
+                                <p class="text-muted">Pilih ulang foto jika sebelumnya sudah memilih file; pilihan file tidak dapat dipertahankan setelah validasi gagal.</p>
+                            @endif
 
                             <div class="row">
                                 @for ($i = 1; $i <= 4; $i++)
@@ -201,10 +204,15 @@
                         <div class="card-body">
                             <h4 class="card-title">Tanggal Kedaluwarsa</h4>
                             <div class="form-group mb-0">
-                                <label>Tanggal Kedaluwarsa (Opsional)</label>
-                                <input type="date" name="tanggal_expired" id="tanggal_expired_input" class="form-control"
+                                <label for="tanggal_expired_input">Tanggal Kedaluwarsa <span id="expiry_requirement">{{ $isKustom ? '(Opsional / Tidak Berlaku)' : '(Wajib)' }}</span></label>
+                                <input type="date" name="tanggal_expired" id="tanggal_expired_input" class="form-control @error('tanggal_expired') is-invalid @enderror"
+                                    aria-describedby="expired_help_text tanggal_expired_error"
+                                    @error('tanggal_expired') aria-invalid="true" @enderror
+                                    {{ $isKustom ? 'disabled' : 'required' }}
+                                    data-today="{{ now(config('app.timezone'))->toDateString() }}"
                                     value="{{ old('tanggal_expired', $produk->tanggal_expired ? \Carbon\Carbon::parse($produk->tanggal_expired)->format('Y-m-d') : '') }}">
                                 <small id="expired_help_text" class="form-text text-muted mt-1" style="display: none; font-size: 12px;"></small>
+                                <div id="tanggal_expired_error" class="invalid-feedback" role="alert">{{ $errors->first('tanggal_expired') }}</div>
                             </div>
                         </div>
                     </div>
@@ -269,6 +277,36 @@
             var expiredHelp = document.getElementById('expired_help_text');
             var signatureContainer = document.getElementById('signature-container');
             var signatureInput = document.getElementById('is_signature');
+            var expiredError = document.getElementById('tanggal_expired_error');
+
+            function updateExpiryFeedback() {
+                expiredInput.required = !expiredInput.disabled;
+                document.getElementById('expiry_requirement').textContent = expiredInput.disabled
+                    ? '(Opsional / Tidak Berlaku)' : '(Wajib)';
+                var message = expiredInput.disabled ? '' : !expiredInput.value
+                    ? 'Tanggal kedaluwarsa wajib diisi untuk produk showcase.'
+                    : expiredInput.value <= expiredInput.dataset.today
+                        ? 'Tanggal kedaluwarsa harus setelah hari ini.' : '';
+                var invalid = message !== '';
+                expiredInput.setCustomValidity(message);
+                expiredInput.classList.toggle('is-invalid', invalid);
+                if (invalid) {
+                    expiredInput.setAttribute('aria-invalid', 'true');
+                } else {
+                    expiredInput.removeAttribute('aria-invalid');
+                }
+                expiredError.textContent = message;
+            }
+
+            expiredInput.addEventListener('input', updateExpiryFeedback);
+            expiredInput.addEventListener('change', updateExpiryFeedback);
+            expiredInput.form.addEventListener('submit', function(event) {
+                updateExpiryFeedback();
+                if (!expiredInput.form.reportValidity()) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
+            }, true);
 
             function updateFormFields() {
                 var jenis = jenisSelect.value;
@@ -357,6 +395,7 @@
                         if (signatureInput) signatureInput.disabled = false;
                     }
                 }
+                updateExpiryFeedback();
             }
 
             if (jenisSelect) {

@@ -304,7 +304,6 @@ function openOrderHistoryTracking(data) {
             </div>
         `;
     } else {
-        const step = parseInt(data.status_step || 1);
         const step1Title = data.is_awaiting_confirmation 
             ? 'Menunggu Konfirmasi Toko'
             : (data.is_pending ? 'Menunggu Pembayaran' : 'Pesanan Dikonfirmasi &amp; Sedang Disiapkan');
@@ -323,34 +322,24 @@ function openOrderHistoryTracking(data) {
                     <div class="timeline-desc">${step1Desc}</div>
                 </div>
             </div>
-            <div class="timeline-step ${step >= 2 ? 'active' : ''}">
-                <div class="timeline-marker ${step >= 2 ? (step === 2 ? 'marker-active' : 'marker-success') : 'marker-muted'}">
-                    <i class="fa-solid ${step > 2 ? 'fa-check' : 'fa-box'}"></i>
+            <div class="timeline-step ${data.is_shipping || data.is_completed ? 'active' : ''}">
+                <div class="timeline-marker ${data.is_completed ? 'marker-success' : (data.is_shipping ? 'marker-active' : 'marker-muted')}">
+                    <i class="fa-solid ${data.is_completed ? 'fa-check' : 'fa-truck-fast'}"></i>
                 </div>
                 <div class="timeline-content">
-                    <div class="timeline-title">Kurir Dialokasikan (Driver Assigned)</div>
-                    <div class="timeline-time">${step >= 2 ? 'Kurir telah menerima pesanan' : 'Menunggu kurir siap'}</div>
-                    <div class="timeline-desc">Sistem logistik Biteship menghubungkan pesanan dengan armada pengiriman terdekat.</div>
+                    <div class="timeline-title">Dalam Pengiriman</div>
+                    <div class="timeline-time">${data.is_shipping || data.is_completed ? 'Pengiriman telah dimulai' : 'Menunggu pesanan dikirim'}</div>
+                    <div class="timeline-desc">${data.is_shipping || data.is_completed ? 'Pesanan dalam proses pengantaran ke alamat tujuan.' : 'Pesanan belum memasuki proses pengiriman.'}</div>
                 </div>
             </div>
-            <div class="timeline-step ${step >= 3 ? 'active' : ''}">
-                <div class="timeline-marker ${step >= 3 ? (step === 3 ? 'marker-active' : 'marker-success') : 'marker-muted'}">
-                    <i class="fa-solid ${step > 3 ? 'fa-check' : 'fa-truck-fast'}"></i>
-                </div>
-                <div class="timeline-content">
-                    <div class="timeline-title">Pesanan Dalam Perjalanan (In Transit)</div>
-                    <div class="timeline-time">${step >= 3 ? 'Kurir sedang menuju alamat tujuan' : 'Menunggu penjemputan'}</div>
-                    <div class="timeline-desc">Paket telah di-pickup dan sedang dalam rute pengantaran ke alamat pembeli.</div>
-                </div>
-            </div>
-            <div class="timeline-step ${step >= 4 ? 'active' : ''}">
-                <div class="timeline-marker ${step >= 4 ? 'marker-success' : 'marker-muted'}">
+            <div class="timeline-step ${data.is_completed ? 'active' : ''}">
+                <div class="timeline-marker ${data.is_completed ? 'marker-success' : 'marker-muted'}">
                     <i class="fa-solid fa-flag-checkered"></i>
                 </div>
                 <div class="timeline-content">
                     <div class="timeline-title">Pesanan Telah Tiba di Tujuan (Delivered)</div>
-                    <div class="timeline-time">${step >= 4 ? data.updated_at_formatted + ' WIB' : 'Estimasi tiba hari ini'}</div>
-                    <div class="timeline-desc">Paket telah diterima dengan baik di alamat tujuan. Terima kasih telah berbelanja di Zyh Corner!</div>
+                    <div class="timeline-time">${data.is_completed ? data.updated_at_formatted + ' WIB' : 'Menunggu pesanan selesai'}</div>
+                    <div class="timeline-desc">${data.is_completed ? 'Pesanan telah selesai. Terima kasih telah berbelanja di Zyh Corner!' : 'Pesanan belum selesai.'}</div>
                 </div>
             </div>
         `;

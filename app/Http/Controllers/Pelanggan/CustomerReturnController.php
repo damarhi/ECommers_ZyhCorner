@@ -8,6 +8,7 @@ use App\Models\Produk;
 use App\Models\Retur;
 use App\Services\NotificationService;
 use App\Mail\ReturProdukKasirMail;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
+use RuntimeException;
+use Throwable;
 
 class CustomerReturnController extends Controller
 {
@@ -57,34 +60,6 @@ class CustomerReturnController extends Controller
     public function submitReturn(Request $request, $id)
     {
         $user = Auth::user();
-        $order = Pesanan::ownedBy($user)->findOrFail($id);
-
-        // Only allow returns for completed/delivered orders
-        $isDelivered = Str::contains(strtolower($order->order_status), ['selesai', 'completed', 'delivered']);
-        if (!$isDelivered) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Pengembalian hanya tersedia untuk pesanan yang sudah dikirim.'
-            ], 400);
-        }
-
-        // Cek apakah pesanan sudah pernah diretur
-        $existingRetur = Retur::where('order_id', $order->order_number)->first();
-        if ($existingRetur) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Pesanan ini sudah pernah diajukan retur.'
-            ], 400);
-        }
-
-        // Cek apakah pesanan selesai lebih dari 1 hari yang lalu
-        $completedAt = $order->updated_at;
-        if ($completedAt && Carbon::parse($completedAt)->addDay()->isPast()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Batas waktu pengajuan retur telah lewat (maksimal 24 jam setelah pesanan selesai).'
-            ], 400);
-        }
 
         $unexpectedFileKeys = array_diff(array_keys($request->allFiles()), ['photo', 'foto_retur']);
         if (!empty($unexpectedFileKeys)) {
@@ -121,62 +96,86 @@ class CustomerReturnController extends Controller
 
         $storedRelativePath = null;
         try {
-            $fotoPath = null;
-            $file = $request->file('foto_retur') ?? $request->file('photo');
+            $result = DB::transaction(function () use ($request, $id, $user, &$storedRelativePath) {
+                // The parent order exists before any return; lock it to serialize first submissions too.
+                $order = Pesanan::ownedBy($user)->lockForUpdate()->findOrFail($id);
 
-            if ($file) {
-                $storedRelativePath = Storage::disk('public')->putFile('uploads/returs', $file);
-                $fotoPath = 'storage/' . $storedRelativePath;
-            }
+                $isDelivered = Str::contains(strtolower($order->order_status), ['selesai', 'completed', 'delivered']);
+                if (!$isDelivered) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Pengembalian hanya tersedia untuk pesanan yang sudah dikirim.',
+                    ], 400);
+                }
 
-            $combinedReason = trim((string) $request->input('reason'));
-            if ($request->filled('description')) {
-                $combinedReason .= ' - ' . trim((string) $request->input('description'));
-            }
-            $combinedReason = Str::limit($combinedReason, 250, '...');
+                if (Retur::where('order_id', $order->order_number)->exists()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Pesanan ini sudah pernah diajukan retur.',
+                    ], 400);
+                }
 
-            $itemNames = [];
-            if (is_array($order->items)) {
-                foreach ($order->items as $ordItem) {
-                    $nm = $ordItem['name'] ?? $ordItem['nama_produk'] ?? null;
-                    if ($nm) {
-                        $itemNames[] = $nm;
+                $completedAt = $order->updated_at;
+                if ($completedAt && Carbon::parse($completedAt)->addDay()->isPast()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Batas waktu pengajuan retur telah lewat (maksimal 24 jam setelah pesanan selesai).',
+                    ], 400);
+                }
+
+                $fotoPath = null;
+                $file = $request->file('foto_retur') ?? $request->file('photo');
+                if ($file) {
+                    $path = Storage::disk('public')->putFile('uploads/returs', $file);
+                    if ($path === false) {
+                        throw new RuntimeException('Foto bukti retur gagal disimpan.');
+                    }
+                    $storedRelativePath = $path;
+                    $fotoPath = 'storage/' . $storedRelativePath;
+                }
+
+                $combinedReason = trim((string) $request->input('reason'));
+                if ($request->filled('description')) {
+                    $combinedReason .= ' - ' . trim((string) $request->input('description'));
+                }
+                $combinedReason = Str::limit($combinedReason, 250, '...');
+
+                $itemNames = [];
+                if (is_array($order->items)) {
+                    foreach ($order->items as $ordItem) {
+                        $nm = $ordItem['name'] ?? $ordItem['nama_produk'] ?? null;
+                        if ($nm) {
+                            $itemNames[] = $nm;
+                        }
                     }
                 }
+                $resolvedProductName = !empty($itemNames)
+                    ? Str::limit(implode(', ', $itemNames), 250, '...')
+                    : ('Order ' . $order->order_number);
+
+                $retur = new Retur();
+                $retur->user_id = $user->user_id;
+                $retur->customer_name = $user->nama;
+                $retur->order_id = $order->order_number;
+                $retur->reason = $combinedReason;
+                $retur->return_date = now()->toDateString();
+                $retur->product_name = $resolvedProductName;
+                $retur->status = 'New';
+                $retur->foto_retur = $fotoPath;
+                $retur->save();
+
+                return $retur->refresh();
+            });
+        } catch (Throwable $e) {
+            if ($storedRelativePath !== null) {
+                try {
+                    Storage::disk('public')->delete($storedRelativePath);
+                } catch (Throwable $cleanupError) {
+                    Log::error('Gagal menghapus foto retur yang dibatalkan: ' . $cleanupError->getMessage());
+                }
             }
-            $resolvedProductName = !empty($itemNames)
-                ? Str::limit(implode(', ', $itemNames), 250, '...')
-                : ('Order ' . $order->order_number);
-
-            // Simpan retur ke database - gunakan cara eksplisit (bukan mass-assignment)
-            $retur = new Retur();
-            $retur->user_id = $user->user_id;
-            $retur->customer_name = $user->nama;
-            $retur->order_id = $order->order_number;
-            $retur->reason = $combinedReason;
-            $retur->return_date = now()->toDateString();
-            $retur->product_name = $resolvedProductName;
-            $retur->status = 'New';
-            $retur->foto_retur = $fotoPath;
-            $retur->save();
-
-            // Ambil data pasti yang telah tersimpan di database
-            $returSaved = Retur::findOrFail($retur->id);
-
-            // Kirim notifikasi email berdasarkan data tersimpan tersebut
-            try {
-                NotificationService::sendToKasir(new ReturProdukKasirMail($returSaved));
-            } catch (\Exception $e) {
-                Log::error('Gagal mengirim email retur kasir: ' . $e->getMessage());
-            }
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Pengembalian berhasil diajukan! Tim kami akan segera memprosesnya.'
-            ]);
-        } catch (\Exception $e) {
-            if ($storedRelativePath && Storage::disk('public')->exists($storedRelativePath)) {
-                Storage::disk('public')->delete($storedRelativePath);
+            if ($e instanceof ModelNotFoundException && $e->getModel() === Pesanan::class) {
+                throw $e;
             }
             Log::error('Customer submitReturn error: ' . $e->getMessage());
             return response()->json([
@@ -184,6 +183,22 @@ class CustomerReturnController extends Controller
                 'message' => 'Terjadi kesalahan saat mengajukan pengembalian. Silakan coba kembali.'
             ], 500);
         }
+
+        if (!$result instanceof Retur) {
+            return $result;
+        }
+
+        // Notification failures must never undo committed return data or remove its evidence.
+        try {
+            NotificationService::sendToKasir(new ReturProdukKasirMail($result));
+        } catch (Throwable $e) {
+            Log::error('Gagal mengirim email retur kasir: ' . $e->getMessage());
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Pengembalian berhasil diajukan! Tim kami akan segera memprosesnya.',
+        ]);
     }
 
     /**

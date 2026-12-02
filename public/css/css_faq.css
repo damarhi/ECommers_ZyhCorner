@@ -99,12 +99,24 @@
 }
 
 .faq-q {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
     display: flex;
     justify-content: space-between;
     align-items: center;
     padding: 18px 20px;
     cursor: pointer;
     gap: 12px;
+}
+
+.faq-q:focus-visible {
+    outline: 3px solid #15803d;
+    outline-offset: -3px;
+    border-radius: 12px;
 }
 
 .faq-title {

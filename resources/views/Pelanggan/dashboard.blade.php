@@ -156,10 +156,7 @@
                                 }
                             }
                             
-                            $displayImg = asset('image/logo_circle.png');
-                            if ($firstItem && isset($firstItem['img'])) {
-                                $displayImg = $firstItem['img'];
-                            }
+                            $displayImg = \App\Support\OrderItemImage::url($firstItem ?? []);
 
                             $trackingPayload = [
                                 'order_id' => $order->id,

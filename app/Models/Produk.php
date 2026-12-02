@@ -334,41 +334,58 @@ class Produk extends Model
 
     public static function checkAndEmptyExpiredProducts()
     {
-        if (Cache::has('produk_expired_sync_lock')) {
+        if (!Cache::add('produk_expired_sync_lock', true, 60)) {
             return;
         }
-        Cache::put('produk_expired_sync_lock', true, 60);
 
-        $today = \Carbon\Carbon::today()->toDateString();
+        try {
+            $today = now(config('app.timezone'))->toDateString();
+            $candidateIds = self::where(function ($query) {
+                    $query->where('jenis_produk', 'showcase')->orWhereNull('jenis_produk');
+                })
+                ->whereNotNull('tanggal_expired')
+                ->where('tanggal_expired', '<=', $today)
+                ->pluck('id_produk');
 
-        $expiredProducts = self::where(function($q) {
-                $q->where('jenis_produk', 'showcase')
-                  ->orWhereNull('jenis_produk');
-            })
-            ->whereNotNull('tanggal_expired')
-            ->where('tanggal_expired', '<=', $today)
-            ->get();
+            $expiredRecords = DB::transaction(function () use ($candidateIds) {
+                $products = self::whereIn('id_produk', $candidateIds)
+                    ->orderBy('id_produk')
+                    ->lockForUpdate()
+                    ->get();
+                $today = now(config('app.timezone'))->toDateString();
+                $records = [];
+                foreach ($products as $product) {
+                    if (!in_array($product->jenis_produk, ['showcase', null], true)
+                        || !$product->tanggal_expired || $product->tanggal_expired > $today
+                        || $product->status_produk === '0' || strtolower((string) $product->status_produk) === 'habis') {
+                        continue;
+                    }
 
-        foreach ($expiredProducts as $produk) {
-            // Check if showcase product stock is not already emptied to '0' or 'habis'
-            if ($produk->status_produk !== '0' && strtolower((string)$produk->status_produk) !== 'habis') {
-                $stokAwal = (string) $produk->stok;
+                    $records[] = ProdukKadaluarsa::create([
+                        'id_produk' => $product->id_produk,
+                        'tanggal_expired' => $product->tanggal_expired,
+                        'jumlah_stok' => (string) $product->stok,
+                        'status_tindakan' => 'Perlu Tindakan',
+                        'catatan' => 'Otomatis masuk dataset produk kadaluarsa & stok dikosongkan.',
+                    ]);
+                    $product->status_produk = '0';
+                    $product->save();
+                }
+                return $records;
+            });
+        } catch (\Throwable $exception) {
+            Cache::forget('produk_expired_sync_lock');
+            throw $exception;
+        }
 
-                // Create a BRAND NEW record in produk_kadaluarsas table (distinct id_expired)
-                $expiredRecord = ProdukKadaluarsa::create([
-                    'id_produk' => $produk->id_produk,
-                    'tanggal_expired' => $produk->tanggal_expired,
-                    'jumlah_stok' => $stokAwal,
-                    'status_tindakan' => 'Perlu Tindakan',
-                    'catatan' => 'Otomatis masuk dataset produk kadaluarsa & stok dikosongkan.',
-                ]);
-
-                \App\Services\NotificationService::sendToKasir(new \App\Mail\ProdukKadaluarsaKasirMail($expiredRecord));
-
-                // Empty the stock on the showcase product
-                $produk->status_produk = '0';
-                $produk->save();
-            }
+        foreach ($expiredRecords as $expiredRecord) {
+            DB::afterCommit(static function () use ($expiredRecord) {
+                try {
+                    \App\Services\NotificationService::sendToKasir(new \App\Mail\ProdukKadaluarsaKasirMail($expiredRecord));
+                } catch (\Throwable $exception) {
+                    \Illuminate\Support\Facades\Log::error('Expired product notification failed: ' . $exception->getMessage());
+                }
+            });
         }
     }
 }

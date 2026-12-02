@@ -7,7 +7,9 @@ use App\Models\Produk;
 use App\Models\Kategori;
 use App\Services\SalesReportService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class ProdukController extends Controller
 {
@@ -138,13 +140,18 @@ class ProdukController extends Controller
             $validated['tanggal_expired'] = null;
         }
 
-        foreach (['foto_1', 'foto_2', 'foto_3', 'foto_4'] as $foto) {
-            if ($request->hasFile($foto)) {
-                $validated[$foto] = $request->file($foto)->store('products', 'public');
-            }
-        }
+        $this->validateStockExpiry(new Produk(), $validated);
 
-        Produk::create($validated);
+        $newPhotos = [];
+        try {
+            $this->storeProductPhotos($request, $validated, $newPhotos);
+            DB::transaction(static function () use ($validated) {
+                Produk::create($validated);
+            });
+        } catch (\Throwable $exception) {
+            $this->deleteProductPhotos($newPhotos);
+            throw $exception;
+        }
 
         $redirectRoute = ($validated['jenis_produk'] === 'kustom') ? 'products.custom' : 'products.index';
         return redirect()->route($redirectRoute)->with('success', 'Produk berhasil ditambahkan');
@@ -183,34 +190,97 @@ class ProdukController extends Controller
             'foto_4' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|extensions:jpeg,png,jpg,gif,webp|max:4096',
         ]);
 
-        $validated['bisa_custom_teks'] = $request->boolean('bisa_custom_teks');
-        $validated['is_signature'] = $request->boolean('is_signature');
-
-        if (auth()->check() && auth()->user()->role === 'kasir') {
-            $validated['jenis_produk'] = 'showcase';
-        } elseif (empty($validated['jenis_produk'])) {
-            $validated['jenis_produk'] = $product->jenis_produk ?? 'showcase';
-        }
-
-        if ($validated['jenis_produk'] === 'showcase') {
-            $validated['harga_max'] = null;
-        } else if ($validated['jenis_produk'] === 'kustom') {
-            $validated['tanggal_expired'] = null;
-        }
-
-        foreach (['foto_1', 'foto_2', 'foto_3', 'foto_4'] as $foto) {
-            if ($request->hasFile($foto)) {
-                if ($product->$foto) {
-                    Storage::disk('public')->delete($product->$foto);
+        $newPhotos = [];
+        try {
+            DB::transaction(function () use ($request, $product, $validated, &$newPhotos) {
+                $locked = Produk::where('id_produk', $product->id_produk)->lockForUpdate()->firstOrFail();
+                if (auth()->user()->role === 'kasir' && $locked->jenis_produk === 'kustom') {
+                    abort(403);
                 }
-                $validated[$foto] = $request->file($foto)->store('products', 'public');
-            }
+                $validated['bisa_custom_teks'] = $request->boolean('bisa_custom_teks');
+                $validated['is_signature'] = $request->boolean('is_signature');
+
+                if (auth()->user()->role === 'kasir') {
+                    $validated['jenis_produk'] = 'showcase';
+                } elseif (empty($validated['jenis_produk'])) {
+                    $validated['jenis_produk'] = $locked->jenis_produk ?? 'showcase';
+                }
+
+                if ($validated['jenis_produk'] === 'showcase') {
+                    $validated['harga_max'] = null;
+                } elseif ($validated['jenis_produk'] === 'kustom') {
+                    $validated['tanggal_expired'] = null;
+                }
+
+                $this->validateStockExpiry($locked, $validated);
+
+                $oldPhotos = [];
+                foreach (['foto_1', 'foto_2', 'foto_3', 'foto_4'] as $foto) {
+                    if ($request->hasFile($foto) && $locked->$foto) {
+                        $oldPhotos[] = $locked->$foto;
+                    }
+                }
+                $this->storeProductPhotos($request, $validated, $newPhotos);
+
+                $locked->update($validated);
+                $product->setRawAttributes($locked->getAttributes(), true);
+                DB::afterCommit(function () use ($oldPhotos) {
+                    $this->deleteProductPhotos($oldPhotos);
+                });
+            });
+        } catch (\Throwable $exception) {
+            $this->deleteProductPhotos($newPhotos);
+            throw $exception;
         }
 
-        $product->update($validated);
-
-        $redirectRoute = ($validated['jenis_produk'] === 'kustom') ? 'products.custom' : 'products.index';
+        $redirectRoute = ($product->jenis_produk === 'kustom') ? 'products.custom' : 'products.index';
         return redirect()->route($redirectRoute)->with('success', 'Produk berhasil diperbarui');
+    }
+
+    private function storeProductPhotos(Request $request, array &$attributes, array &$newPhotos): void
+    {
+        foreach (['foto_1', 'foto_2', 'foto_3', 'foto_4'] as $photo) {
+            if (!$request->hasFile($photo)) {
+                continue;
+            }
+            $path = $request->file($photo)->store('products', 'public');
+            if (!is_string($path) || $path === '') {
+                throw new \RuntimeException('Foto produk gagal disimpan.');
+            }
+            $newPhotos[] = $path;
+            $attributes[$photo] = $path;
+        }
+    }
+
+    private function deleteProductPhotos(array $paths): void
+    {
+        if ($paths === []) {
+            return;
+        }
+        try {
+            if (!Storage::disk('public')->delete($paths)) {
+                \Illuminate\Support\Facades\Log::error('Product photo cleanup failed.');
+            }
+        } catch (\Throwable $exception) {
+            \Illuminate\Support\Facades\Log::error('Product photo cleanup failed: ' . $exception->getMessage());
+        }
+    }
+
+    private function validateStockExpiry(Produk $product, array $attributes): void
+    {
+        if (($attributes['jenis_produk'] ?? $product->jenis_produk) === 'kustom') {
+            return;
+        }
+
+        $today = now(config('app.timezone'))->toDateString();
+        $newExpiry = $attributes['tanggal_expired'] ?? null;
+        if (!$newExpiry || $newExpiry <= $today) {
+            throw ValidationException::withMessages([
+                'tanggal_expired' => !$newExpiry
+                    ? 'Tanggal kedaluwarsa wajib diisi untuk produk showcase.'
+                    : 'Tanggal kedaluwarsa harus setelah hari ini.',
+            ]);
+        }
     }
 
     public function destroy(Produk $product)

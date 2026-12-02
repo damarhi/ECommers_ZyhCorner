@@ -164,9 +164,12 @@ class CustomerAddressController extends Controller
             $nextAddress = UserAddress::where('user_id', $user->user_id)->orderByDesc('id')->first();
             if ($nextAddress) {
                 $nextAddress->update(['is_default' => true]);
-                $user->update(['alamat' => $nextAddress->street_address]);
-            } else {
-                $user->update(['alamat' => null]);
+            }
+            $primaryAddress = $nextAddress?->street_address;
+            $user->update(['alamat' => $primaryAddress]);
+            $customer = Customer::where('user_id', $user->user_id)->first();
+            if ($customer) {
+                $customer->update(['location' => $primaryAddress]);
             }
         }
 

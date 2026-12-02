@@ -10,6 +10,7 @@ use App\Services\NotificationService;
 use App\Mail\PesananBaruKasirMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -142,74 +143,81 @@ class PembayaranController extends Controller
         $rawOrderId = (string) $request->order_id;
         $baseOrderId = str_contains($rawOrderId, '-') ? explode('-', $rawOrderId)[0] : $rawOrderId;
 
-        $order = Pesanan::where('midtrans_order_id', $rawOrderId)->first()
-            ?? Pesanan::where('order_number', $rawOrderId)
-                ->orWhere('order_number', '#' . $rawOrderId)
-                ->orWhere('order_number', $baseOrderId)
-                ->orWhere('order_number', '#' . $baseOrderId)
-                ->first();
+        return DB::transaction(function () use ($request, $rawOrderId, $baseOrderId) {
+            $order = Pesanan::where('midtrans_order_id', $rawOrderId)->lockForUpdate()->first()
+                ?? Pesanan::where(function ($query) use ($rawOrderId, $baseOrderId) {
+                    $query->where('order_number', $rawOrderId)
+                        ->orWhere('order_number', '#' . $rawOrderId)
+                        ->orWhere('order_number', $baseOrderId)
+                        ->orWhere('order_number', '#' . $baseOrderId);
+                })->lockForUpdate()->first();
 
-        if (!$order) {
-            return response()->json(['message' => 'Order not found'], 404);
-        }
+            if (!$order) {
+                return response()->json(['message' => 'Order not found'], 404);
+            }
 
-        // Verify gross_amount matches order total (within Rp 1 rounding tolerance)
-        if ($request->filled('gross_amount') && abs((float) $request->gross_amount - (float) $order->total) >= 1.0) {
-            Log::warning("Midtrans Webhook: Gross amount mismatch for {$order->order_number} ({$request->gross_amount} vs {$order->total})");
-            return response()->json(['message' => 'Gross amount mismatch'], 400);
-        }
+            if ($request->filled('gross_amount') && abs((float) $request->gross_amount - (float) $order->total) >= 1.0) {
+                Log::warning("Midtrans Webhook: Gross amount mismatch for {$order->order_number} ({$request->gross_amount} vs {$order->total})");
+                return response()->json(['message' => 'Gross amount mismatch'], 400);
+            }
 
-        // Protect Paid orders from late/duplicate pending/expire/cancel callbacks
-        if ($order->payment_status === 'Paid') {
+            $this->syncGatewayState(
+                $order,
+                (string) $request->transaction_status,
+                strtolower((string) ($request->fraud_status ?? 'accept')),
+                $request->payment_type === 'credit_card' && (string) ($request->fraud_status ?? 'accept') !== '',
+            );
+
             return response()->json(['message' => 'Callback processed successfully']);
+        });
+    }
+
+    private function syncGatewayState(Pesanan $order, string $status, string $fraudStatus, bool $captureAllowed = true): void
+    {
+        if ($order->payment_status === 'Paid') {
+            return;
         }
 
-        $transactionStatus = (string) $request->transaction_status;
-        $type = (string) $request->payment_type;
-        $fraudStatus = strtolower((string) ($request->fraud_status ?? 'accept'));
+        $accepted = ($status === 'settlement' || ($status === 'capture' && $captureAllowed))
+            && in_array($fraudStatus, ['accept', ''], true);
 
-        Log::info("Midtrans Webhook: Processing order {$order->order_number} with status {$transactionStatus}");
+        if ($accepted) {
+            // A late settlement remains a payment audit; it never reopens a canceled or fulfilled order.
+            $order->update([
+                'payment_status' => 'Paid',
+                'order_status' => $order->can_be_canceled ? 'menunggu konfirmasi' : $order->order_status,
+            ]);
+            Customer::syncMetricsForOrder($order);
 
-        if ($transactionStatus === 'capture') {
-            if ($type === 'credit_card') {
-                if ($fraudStatus === 'challenge') {
-                    $order->update([
-                        'payment_status' => 'Pending',
-                        'order_status' => 'menunggu pembayaran'
-                    ]);
-                } elseif ($fraudStatus === 'accept') {
-                    $order->update([
-                        'payment_status' => 'Paid',
-                        'order_status' => 'menunggu konfirmasi'
-                    ]);
-                    Customer::syncMetricsForOrder($order->fresh());
-                    NotificationService::sendToKasir(new PesananBaruKasirMail($order));
-                }
+            if (!$order->is_canceled) {
+                DB::afterCommit(function () use ($order): void {
+                    try {
+                        NotificationService::sendToKasir(new PesananBaruKasirMail($order));
+                    } catch (\Throwable $error) {
+                        Log::error('Failed to notify kasir after gateway payment: ' . $error->getMessage());
+                    }
+                });
             }
-        } elseif ($transactionStatus === 'settlement') {
-            if ($fraudStatus === 'accept' || $fraudStatus === '') {
-                $order->update([
-                    'payment_status' => 'Paid',
-                    'order_status' => 'menunggu konfirmasi'
-                ]);
-                Customer::syncMetricsForOrder($order->fresh());
-                NotificationService::sendToKasir(new PesananBaruKasirMail($order));
-            }
-        } elseif ($transactionStatus === 'pending') {
+            return;
+        }
+
+        if (!$order->can_be_canceled) {
+            return;
+        }
+
+        if ($status === 'pending' || ($status === 'capture' && $captureAllowed && $fraudStatus === 'challenge')) {
             $order->update([
                 'payment_status' => 'Pending',
-                'order_status' => 'menunggu pembayaran'
+                'order_status' => 'menunggu pembayaran',
             ]);
-        } elseif (in_array($transactionStatus, ['deny', 'expire', 'cancel'], true)) {
+        } elseif (in_array($status, ['deny', 'expire', 'cancel'], true)) {
             $order->update([
                 'payment_status' => 'Failed',
-                'order_status' => 'batal'
+                'order_status' => 'batal',
             ]);
             Produk::restoreStockForOrder($order);
-            Customer::syncMetricsForOrder($order->fresh());
+            Customer::syncMetricsForOrder($order);
         }
-
-        return response()->json(['message' => 'Callback processed successfully']);
     }
 
     /**
@@ -260,6 +268,8 @@ class PembayaranController extends Controller
      */
     public function verifyAndSyncOrderPayment($order)
     {
+        $order = DB::transaction(fn () => Pesanan::lockForUpdate()->findOrFail($order->id));
+
         if ($order->payment_status === 'Paid') {
             return true;
         }
@@ -288,31 +298,26 @@ class PembayaranController extends Controller
 
             if ($response->successful()) {
                 $result = $response->json();
-                $transactionStatus = $result['transaction_status'] ?? '';
-                $fraudStatus = strtolower((string) ($result['fraud_status'] ?? 'accept'));
+                return DB::transaction(function () use ($order, $result): bool {
+                    $lockedOrder = Pesanan::lockForUpdate()->findOrFail($order->id);
+                    if (isset($result['gross_amount']) && abs((float) $result['gross_amount'] - (float) $lockedOrder->total) >= 1.0) {
+                        Log::warning("verifyAndSyncOrderPayment gross_amount mismatch for {$lockedOrder->order_number}");
+                        return $lockedOrder->payment_status === 'Paid';
+                    }
 
-                if (isset($result['gross_amount']) && abs((float) $result['gross_amount'] - (float) $order->total) >= 1.0) {
-                    Log::warning("verifyAndSyncOrderPayment gross_amount mismatch for {$order->order_number}");
-                    return false;
-                }
+                    $status = (string) ($result['transaction_status'] ?? '');
+                    $fraud = strtolower((string) ($result['fraud_status'] ?? 'accept'));
+                    if (in_array($status, ['deny', 'expire', 'cancel'], true)
+                        || (in_array($status, ['capture', 'settlement'], true) && in_array($fraud, ['accept', ''], true))) {
+                        $this->syncGatewayState(
+                            $lockedOrder,
+                            $status,
+                            $fraud,
+                        );
+                    }
 
-                if (in_array($transactionStatus, ['capture', 'settlement'], true) && ($fraudStatus === 'accept' || $fraudStatus === '')) {
-                    $order->update([
-                        'payment_status' => 'Paid',
-                        'order_status' => 'menunggu konfirmasi'
-                    ]);
-                    Customer::syncMetricsForOrder($order->fresh());
-                    NotificationService::sendToKasir(new PesananBaruKasirMail($order));
-                    return true;
-                } elseif (in_array($transactionStatus, ['deny', 'expire', 'cancel'], true)) {
-                    $order->update([
-                        'payment_status' => 'Failed',
-                        'order_status' => 'batal'
-                    ]);
-                    Produk::restoreStockForOrder($order);
-                    Customer::syncMetricsForOrder($order->fresh());
-                    return false;
-                }
+                    return $lockedOrder->payment_status === 'Paid';
+                });
             }
         } catch (\Exception $e) {
             Log::error('Verify and Sync Order Payment failed: ' . $e->getMessage());
@@ -333,8 +338,9 @@ class PembayaranController extends Controller
         $order = Pesanan::ownedBy($user)->findOrFail($id);
 
         $isPaid = $this->verifyAndSyncOrderPayment($order);
+        $order->refresh();
 
-        if ($isPaid || $order->fresh()->payment_status === 'Paid') {
+        if ($isPaid || $order->payment_status === 'Paid') {
             return response()->json([
                 'success' => true,
                 'status' => 'Paid',
@@ -342,7 +348,7 @@ class PembayaranController extends Controller
             ]);
         }
 
-        if ($order->fresh()->payment_status === 'Failed' || $order->fresh()->order_status === 'batal') {
+        if ($order->payment_status === 'Failed' || $order->is_canceled) {
             return response()->json([
                 'success' => false,
                 'status' => 'Failed',

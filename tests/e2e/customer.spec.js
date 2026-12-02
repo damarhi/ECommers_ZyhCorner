@@ -1,0 +1,146 @@
+import { test, expect, login } from './fixtures.js';
+
+const photo = { name: 'browser-evidence.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') };
+
+async function openOrder(page, number) {
+    await page.goto(`/order-history/${number.replace('BROWSER-', '')}`);
+}
+
+async function acknowledge(page) {
+    await expect(page.locator('.swal2-title')).toHaveText(/Berhasil!|Dihapus!/);
+    await page.getByRole('button', { name: 'OK', exact: true }).click();
+    await page.waitForLoadState('load');
+}
+
+test('legacy local order snapshot loads on desktop and mobile', async ({ page }) => {
+    await login(page);
+    await openOrder(page, 'BROWSER-102');
+    for (const width of [1440, 375]) {
+        await page.setViewportSize({ width, height: 900 });
+        const image = page.locator(width === 375 ? '.mobile-product-img-wrap img' : '.product-img-wrap img').first();
+        await expect(image).toBeVisible();
+        await expect(image).toHaveAttribute('src', /127\.0\.0\.1:8765\/storage\/browser\.png$/);
+        await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    }
+});
+
+test('TEST-ADDRESS-001 customer creates, edits, defaults and deletes saved address through actual modals', async ({ page }) => {
+    await login(page);
+    await page.goto('/settings');
+    await page.getByRole('button', { name: 'Alamat Pengiriman', exact: true }).click();
+    await page.getByRole('button', { name: 'Tambah Alamat Baru', exact: false }).click();
+    await page.locator('#newAddrLabel').fill('Browser Workshop');
+    await page.locator('#newAddrStreetAddress').fill('Jalan Workshop 9');
+    await page.locator('#newAddrAreaSearch').fill('Kerinci');
+    await page.locator('#newAddrAreaDropdown').getByText('Browser Kerinci', { exact: false }).first().click();
+    await page.getByRole('button', { name: 'Simpan Alamat Baru', exact: false }).click();
+    await acknowledge(page);
+    await page.getByRole('button', { name: 'Alamat Pengiriman', exact: true }).click();
+    let card = page.locator('.extra-address-card').filter({ hasText: 'Browser Workshop' });
+    await expect(card).toContainText('Jalan Workshop 9');
+    await card.getByTitle('Edit Alamat Ini').click();
+    await page.locator('#editAddrStreetAddress').fill('Jalan Workshop 10');
+    await page.getByRole('button', { name: 'Simpan Perubahan Alamat', exact: false }).click();
+    await acknowledge(page);
+    await page.getByRole('button', { name: 'Alamat Pengiriman', exact: true }).click();
+    await expect(card).toContainText('Jalan Workshop 10');
+    await card.getByTitle('Jadikan Alamat Utama').click();
+    await page.getByRole('button', { name: 'Ya, Jadikan Utama', exact: true }).click();
+    await acknowledge(page);
+    await page.getByRole('button', { name: 'Alamat Pengiriman', exact: true }).click();
+    await expect(page.locator('.address-display-main-card')).toContainText('Jalan Workshop 10');
+    const home = page.locator('.extra-address-card').filter({ hasText: 'Rumah Browser' });
+    await home.getByTitle('Jadikan Alamat Utama').click();
+    await page.getByRole('button', { name: 'Ya, Jadikan Utama', exact: true }).click();
+    await acknowledge(page);
+    await page.getByRole('button', { name: 'Alamat Pengiriman', exact: true }).click();
+    await card.getByTitle('Hapus Alamat Ini').click();
+    await page.getByRole('button', { name: 'Ya, Hapus', exact: true }).click();
+    await acknowledge(page);
+    await page.getByRole('button', { name: 'Alamat Pengiriman', exact: true }).click();
+    await expect(card).toHaveCount(0);
+});
+
+test('TEST-PROOF-001 customer uploads and replaces manual transfer proof through real upload modal', async ({ page }) => {
+    await login(page);
+    await openOrder(page, 'BROWSER-101');
+    await page.getByRole('button', { name: 'Upload Bukti Bayar', exact: false }).click();
+    await page.locator('#modalProofInput').setInputFiles(photo);
+    await page.locator('#btnSubmitModalProof').click();
+    await acknowledge(page);
+    await page.getByRole('button', { name: 'Ganti Bukti Bayar', exact: false }).click();
+    const original = await page.locator('#uploadProofModal img[alt="Bukti Transfer"]').getAttribute('src');
+    expect((await page.request.get(original)).status()).toBe(200);
+    await page.locator('#modalProofInput').setInputFiles({ ...photo, name: 'replacement.png' });
+    await page.locator('#btnSubmitModalProof').click();
+    await acknowledge(page);
+    await page.getByRole('button', { name: 'Ganti Bukti Bayar', exact: false }).click();
+    const replacement = await page.locator('#uploadProofModal img[alt="Bukti Transfer"]').getAttribute('src');
+    expect(replacement).not.toBe(original);
+    expect((await page.request.get(replacement)).status()).toBe(200);
+    expect((await page.request.get(original)).status()).toBe(404);
+});
+
+test('TEST-CUSTOMER-RETURN-001 delivered-order return submits selected reason and uploaded evidence and persists detail', async ({ page }) => {
+    await login(page);
+    await openOrder(page, 'BROWSER-102');
+    await page.getByRole('button', { name: 'Lacak Pesanan', exact: false }).click();
+    const tracking = page.getByRole('dialog', { name: 'Pelacakan Pengiriman', exact: true });
+    await expect(tracking).toBeVisible();
+    await expect(tracking).toContainText('BROWSER-102');
+    await expect(tracking).toContainText('Sampai di Tujuan');
+    await tracking.getByRole('button', { name: 'Tutup', exact: true }).click();
+    await expect(tracking).not.toBeVisible();
+    await page.getByRole('link', { name: 'Ajukan Retur', exact: false }).click();
+    await page.getByText('Wrong product', { exact: true }).click();
+    await page.locator('#returnDescription').fill('Browser received the wrong cake');
+    await page.getByText('Send Yourself', { exact: true }).click();
+    await page.locator('#returnPhotoInput').setInputFiles(photo);
+    await expect(page.locator('#uploadPreview')).toBeVisible();
+    await page.getByRole('button', { name: 'Submit Return', exact: true }).click();
+    await page.getByRole('button', { name: 'Batal', exact: true }).click();
+    await expect(page.locator('#returnDescription')).toHaveValue('Browser received the wrong cake');
+    await page.getByRole('button', { name: 'Submit Return', exact: true }).click();
+    await page.getByRole('button', { name: 'Ya, Kirim', exact: true }).click();
+    await acknowledge(page);
+    await page.getByRole('link', { name: 'Lihat Detail Retur', exact: true }).click();
+    await expect(page.locator('body')).toContainText('Wrong product - Browser received the wrong cake');
+    await expect(page.locator('body')).toContainText('BROWSER-102');
+    await page.reload();
+    await expect(page.locator('body')).toContainText('Browser received the wrong cake');
+});
+
+test('TEST-TRACKING-001 packing waits for shipment and shipping uses one combined stage', async ({ page }) => {
+    test.setTimeout(60000);
+    await login(page);
+    for (const [id, shipped] of [[104, false], [105, true], [102, true]]) {
+        await page.goto(`/order-history/${id}`);
+        await page.getByRole('button', { name: 'Lacak Pesanan', exact: false }).click();
+        let modal = page.getByRole('dialog', { name: 'Pelacakan Pengiriman', exact: true });
+        let shipment = modal.locator('.timeline-step').filter({ has: page.locator('.timeline-title', { hasText: /^Dalam Pengiriman$/ }) });
+        await expect(shipment).toHaveCount(1);
+        if (shipped) await expect(shipment).toHaveClass(/active/);
+        else {
+            await expect(shipment).not.toHaveClass(/active/);
+            await expect(shipment).toContainText('Menunggu pesanan dikirim');
+        }
+        await expect(modal).not.toContainText('Kurir Dialokasikan');
+        await expect(modal).not.toContainText('Paket Telah Diambil');
+        for (const path of ['/order-history', '/dashboard']) {
+        await page.goto(path);
+        await page.locator(`[data-tracking-order="BROWSER-${id}"]`).click();
+        modal = page.getByRole('dialog', { name: 'Pelacakan Pengiriman', exact: true });
+        await expect(modal).toBeVisible();
+        shipment = modal.locator('.timeline-step').filter({ has: page.locator('.timeline-title', { hasText: /^Dalam Pengiriman$/ }) });
+        await expect(shipment).toHaveCount(1);
+        if (shipped) await expect(shipment).toHaveClass(/active/);
+        else {
+            await expect(shipment).not.toHaveClass(/active/);
+            await expect(shipment).toContainText('Menunggu pesanan dikirim');
+            await expect(modal.locator('.timeline-step.active')).toHaveCount(1);
+        }
+        await expect(modal).not.toContainText('Kurir Dialokasikan');
+        await expect(modal).not.toContainText('In Transit');
+        }
+    }
+});

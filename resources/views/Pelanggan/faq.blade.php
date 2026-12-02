@@ -32,61 +32,61 @@
             <!-- FAQ List -->
             <div id="faqAccordion">
                 <div class="faq-card" data-category="Pemesanan">
-                    <div class="faq-q" onclick="toggleFaq(0)">
+                    <button type="button" class="faq-q" id="faqQuestion0" aria-controls="faqAnswer0" aria-expanded="false" onclick="toggleFaq(0)">
                         <span class="faq-title">Bagaimana cara melakukan pemesanan kue di Zyh Corner?</span>
-                        <span class="faq-icon" id="faqIcon0"><i class="fa-solid fa-chevron-down"></i></span>
-                    </div>
-                    <div class="faq-a" id="faqAnswer0">
+                        <span class="faq-icon" id="faqIcon0" aria-hidden="true"><i class="fa-solid fa-chevron-down"></i></span>
+                    </button>
+                    <div class="faq-a" id="faqAnswer0" aria-labelledby="faqQuestion0" aria-hidden="true" inert>
                         <div class="faq-a-inner">Anda dapat memilih produk kue favorit Anda melalui halaman Shop, masukkan ke keranjang belanja, lalu selesaikan proses checkout secara mudah.</div>
                     </div>
                 </div>
 
                 <div class="faq-card" data-category="Pemesanan">
-                    <div class="faq-q" onclick="toggleFaq(1)">
+                    <button type="button" class="faq-q" id="faqQuestion1" aria-controls="faqAnswer1" aria-expanded="false" onclick="toggleFaq(1)">
                         <span class="faq-title">Apakah bisa pesan kue custom sesuai keinginan?</span>
-                        <span class="faq-icon" id="faqIcon1"><i class="fa-solid fa-chevron-down"></i></span>
-                    </div>
-                    <div class="faq-a" id="faqAnswer1">
+                        <span class="faq-icon" id="faqIcon1" aria-hidden="true"><i class="fa-solid fa-chevron-down"></i></span>
+                    </button>
+                    <div class="faq-a" id="faqAnswer1" aria-labelledby="faqQuestion1" aria-hidden="true" inert>
                         <div class="faq-a-inner">Tentu saja! Kami menerima pesanan custom kue ulang tahun dan event khusus melalui menu Custom Products atau langsung hubungi WhatsApp kami.</div>
                     </div>
                 </div>
 
                 <div class="faq-card" data-category="Pengiriman">
-                    <div class="faq-q" onclick="toggleFaq(2)">
+                    <button type="button" class="faq-q" id="faqQuestion2" aria-controls="faqAnswer2" aria-expanded="false" onclick="toggleFaq(2)">
                         <span class="faq-title">Bagaimana proses dan estimasi pengiriman kue?</span>
-                        <span class="faq-icon" id="faqIcon2"><i class="fa-solid fa-chevron-down"></i></span>
-                    </div>
-                    <div class="faq-a" id="faqAnswer2">
+                        <span class="faq-icon" id="faqIcon2" aria-hidden="true"><i class="fa-solid fa-chevron-down"></i></span>
+                    </button>
+                    <div class="faq-a" id="faqAnswer2" aria-labelledby="faqQuestion2" aria-hidden="true" inert>
                         <div class="faq-a-inner">Pengiriman dilakukan via kurir instan/khusus makanan untuk menjamin kondisi kue tetap segar dan tidak rusak sampai di tujuan Anda.</div>
                     </div>
                 </div>
 
                 <div class="faq-card" data-category="Pengiriman">
-                    <div class="faq-q" onclick="toggleFaq(3)">
+                    <button type="button" class="faq-q" id="faqQuestion3" aria-controls="faqAnswer3" aria-expanded="false" onclick="toggleFaq(3)">
                         <span class="faq-title">Apakah kemasan pengiriman aman?</span>
-                        <span class="faq-icon" id="faqIcon3"><i class="fa-solid fa-chevron-down"></i></span>
-                    </div>
-                    <div class="faq-a" id="faqAnswer3">
+                        <span class="faq-icon" id="faqIcon3" aria-hidden="true"><i class="fa-solid fa-chevron-down"></i></span>
+                    </button>
+                    <div class="faq-a" id="faqAnswer3" aria-labelledby="faqQuestion3" aria-hidden="true" inert>
                         <div class="faq-a-inner">Ya, setiap produk dikemas menggunakan kemasan kokoh, higienis, dan dilengkapi penyangga khusus untuk memastikan keamanan saat diperjalanan.</div>
                     </div>
                 </div>
 
                 <div class="faq-card" data-category="Pembayaran">
-                    <div class="faq-q" onclick="toggleFaq(4)">
+                    <button type="button" class="faq-q" id="faqQuestion4" aria-controls="faqAnswer4" aria-expanded="false" onclick="toggleFaq(4)">
                         <span class="faq-title">Metode pembayaran apa saja yang didukung?</span>
-                        <span class="faq-icon" id="faqIcon4"><i class="fa-solid fa-chevron-down"></i></span>
-                    </div>
-                    <div class="faq-a" id="faqAnswer4">
+                        <span class="faq-icon" id="faqIcon4" aria-hidden="true"><i class="fa-solid fa-chevron-down"></i></span>
+                    </button>
+                    <div class="faq-a" id="faqAnswer4" aria-labelledby="faqQuestion4" aria-hidden="true" inert>
                         <div class="faq-a-inner">Kami mendukung pembayaran online praktis via Midtrans (Transfer Bank, QRIS, e-Wallet GoPay/ShopeePay) serta pembayaran tunai saat transaksi langsung di toko.</div>
                     </div>
                 </div>
 
                 <div class="faq-card" data-category="Produk">
-                    <div class="faq-q" onclick="toggleFaq(5)">
+                    <button type="button" class="faq-q" id="faqQuestion5" aria-controls="faqAnswer5" aria-expanded="false" onclick="toggleFaq(5)">
                         <span class="faq-title">Apakah bahan-bahan kue yang digunakan halal & berkualitas?</span>
-                        <span class="faq-icon" id="faqIcon5"><i class="fa-solid fa-chevron-down"></i></span>
-                    </div>
-                    <div class="faq-a" id="faqAnswer5">
+                        <span class="faq-icon" id="faqIcon5" aria-hidden="true"><i class="fa-solid fa-chevron-down"></i></span>
+                    </button>
+                    <div class="faq-a" id="faqAnswer5" aria-labelledby="faqQuestion5" aria-hidden="true" inert>
                         <div class="faq-a-inner">Pasti! Zyh Corner hanya menggunakan bahan baku 100% premium, halal, dan tanpa pengawet buatan untuk menjaga rasa alami dan kesegaran terbaik.</div>
                     </div>
                 </div>

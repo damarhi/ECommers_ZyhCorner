@@ -76,17 +76,7 @@
                                         }
                                     }
                                     
-                                    $displayImg = asset('image/logo_circle.png');
-                                    if ($firstItem && !empty($firstItem['img'])) {
-                                        $imgVal = $firstItem['img'];
-                                        if (str_starts_with($imgVal, 'http://') || str_starts_with($imgVal, 'https://')) {
-                                            $displayImg = $imgVal;
-                                        } elseif (str_starts_with($imgVal, 'storage/') || str_starts_with($imgVal, 'image/')) {
-                                            $displayImg = asset($imgVal);
-                                        } else {
-                                            $displayImg = asset('storage/' . $imgVal);
-                                        }
-                                    }
+                                    $displayImg = \App\Support\OrderItemImage::url($firstItem ?? []);
 
                                     $trackingPayload = [
                                         'order_id' => $order->id,

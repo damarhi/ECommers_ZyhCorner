@@ -68,7 +68,9 @@
                         $hasActiveFilters = $activeFilterCount > 0 || (request('filter') && request('filter') !== 'All') || request('search');
                     @endphp
                     <form method="GET" action="{{ route('returs.index') }}" class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-                        <input type="hidden" name="filter" value="{{ request('filter') }}">
+                        @if(request()->filled('filter') && request('filter') !== 'All')
+                            <input type="hidden" name="filter" value="{{ request('filter') }}">
+                        @endif
                         <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-2 w-100 w-md-auto flex-wrap">
                             <div class="dropdown">
                                 <button class="btn btn-sm admin-filter-btn {{ $activeFilterCount > 0 ? 'active' : '' }} dropdown-toggle" type="button" id="filterDropdown" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-haspopup="true" aria-expanded="false" style="min-width: 130px;">
@@ -418,6 +420,7 @@
                     </div>
                     <button type="button" class="btn btn-light btn-sm px-3.5 py-1.5" data-bs-dismiss="modal" style="border-radius: 6px; font-weight: 500; font-size: 12px; background: #ffffff; border: 1px solid #cbd5e1; color: #334155;">Tutup</button>
                 </div>
+            </div>
         </div>
     </div>
 

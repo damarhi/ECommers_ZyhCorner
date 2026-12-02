@@ -588,11 +588,7 @@
                                         <td>
                                             <div class="product-cell">
                                                 <div class="product-img-wrap">
-                                                    @if($item['product']->foto_1)
-                                                        <img src="{{ asset('storage/' . $item['product']->foto_1) }}" alt="{{ $item['product']->nama_produk }}">
-                                                    @else
-                                                        <img src="{{ asset('image/logo_circle.png') }}" alt="{{ $item['product']->nama_produk }}">
-                                                    @endif
+                                                    <img src="{{ $item['img'] }}" alt="{{ $item['product']->nama_produk }}">
                                                 </div>
                                                 <div class="product-info-wrap">
                                                     <span class="product-title">{{ $item['product']->nama_produk }}</span>
@@ -628,11 +624,7 @@
                             <div class="mobile-product-card">
                                 <div class="mobile-product-card-top">
                                     <div class="mobile-product-img-wrap">
-                                        @if($item['product']->foto_1)
-                                            <img src="{{ asset('storage/' . $item['product']->foto_1) }}" alt="{{ $item['product']->nama_produk }}">
-                                        @else
-                                            <img src="{{ asset('image/logo_circle.png') }}" alt="{{ $item['product']->nama_produk }}">
-                                        @endif
+                                        <img src="{{ $item['img'] }}" alt="{{ $item['product']->nama_produk }}">
                                     </div>
                                     <div class="mobile-product-details">
                                         <div class="mobile-product-title">{{ $item['product']->nama_produk }}</div>
@@ -864,51 +856,26 @@
                             </div>
                         </div>
 
-                        <!-- Step 2: Kurir Dialokasikan (Driver Assigned) -->
-                        <div class="timeline-step {{ $statusStep >= 2 ? 'active' : '' }}">
-                            <div class="timeline-marker {{ $statusStep >= 2 ? 'marker-success' : 'marker-muted' }}">
-                                <i class="fa-solid {{ $statusStep >= 2 ? 'fa-check' : 'fa-user-check' }}"></i>
+                        <!-- Pengiriman dimulai hanya setelah status pesanan dikirim. -->
+                        <div class="timeline-step {{ $isShipping || $isCompleted ? 'active' : '' }}">
+                            <div class="timeline-marker {{ $isCompleted ? 'marker-success' : ($isShipping ? 'marker-active' : 'marker-muted') }}">
+                                <i class="fa-solid {{ $isCompleted ? 'fa-check' : 'fa-truck-fast' }}"></i>
                             </div>
                             <div class="timeline-content">
-                                <div class="timeline-title">Kurir Dialokasikan (Driver Assigned)</div>
-                                <div class="timeline-time">{{ $statusStep >= 2 ? $order->created_at->addMinutes(15)->format('d M Y, H:i') . ' WIB' : 'Menunggu pesanan siap' }}</div>
-                                <div class="timeline-desc">Sistem logistik Biteship menetapkan kurir terdekat untuk penjemputan paket.</div>
+                                <div class="timeline-title">Dalam Pengiriman</div>
+                                <div class="timeline-time">{{ $isShipping || $isCompleted ? 'Pengiriman telah dimulai' : 'Menunggu pesanan dikirim' }}</div>
+                                <div class="timeline-desc">{{ $isShipping || $isCompleted ? 'Pesanan dalam proses pengantaran ke alamat tujuan.' : 'Pesanan belum memasuki proses pengiriman.' }}</div>
                             </div>
                         </div>
 
-                        <!-- Step 3: Paket Diambil oleh Kurir (Picked Up) -->
-                        <div class="timeline-step {{ $statusStep >= 3 ? 'active' : '' }}">
-                            <div class="timeline-marker {{ $statusStep >= 3 ? 'marker-success' : ($statusStep == 2 ? 'marker-active' : 'marker-muted') }}">
-                                <i class="fa-solid {{ $statusStep >= 3 ? 'fa-check' : 'fa-box' }}"></i>
-                            </div>
-                            <div class="timeline-content">
-                                <div class="timeline-title">Paket Telah Diambil oleh Kurir</div>
-                                <div class="timeline-time">{{ $statusStep >= 3 ? $order->created_at->addMinutes(30)->format('d M Y, H:i') . ' WIB' : 'Menunggu penjemputan' }}</div>
-                                <div class="timeline-desc">Driver telah mengambil paket dari outlet Zyh Corner dalam kondisi aman dan tersegel.</div>
-                            </div>
-                        </div>
-
-                        <!-- Step 4: Dalam Perjalanan (In Transit) -->
-                        <div class="timeline-step {{ $statusStep >= 3 ? 'active' : '' }}">
-                            <div class="timeline-marker {{ $statusStep >= 4 ? 'marker-success' : ($statusStep == 3 ? 'marker-active' : 'marker-muted') }}">
-                                <i class="fa-solid {{ $statusStep >= 4 ? 'fa-check' : 'fa-motorcycle' }}"></i>
-                            </div>
-                            <div class="timeline-content">
-                                <div class="timeline-title">Paket Sedang Diantar ke Alamat Tujuan</div>
-                                <div class="timeline-time">{{ $statusStep >= 3 ? $order->created_at->addMinutes(45)->format('d M Y, H:i') . ' WIB' : 'Menunggu kurir membawa paket' }}</div>
-                                <div class="timeline-desc">Kurir Biteship sedang dalam perjalanan mengantarkan paket menuju alamat pelanggan.</div>
-                            </div>
-                        </div>
-
-                        <!-- Step 5: Paket Sampai di Tujuan / Pesanan Diterima (Paling Bawah) -->
                         <div class="timeline-step {{ $isCompleted ? 'active' : '' }}">
                             <div class="timeline-marker {{ $isCompleted ? 'marker-success' : 'marker-muted' }}">
                                 <i class="fa-solid {{ $isCompleted ? 'fa-check' : 'fa-house-chimney' }}"></i>
                             </div>
                             <div class="timeline-content">
                                 <div class="timeline-title">Paket Sampai di Tujuan (Pesanan Diterima)</div>
-                                <div class="timeline-time">{{ $isCompleted ? ($order->updated_at ? $order->updated_at->format('d M Y, H:i') . ' WIB' : 'Hari ini') : 'Estimasi: ' . $estimatedArrival }}</div>
-                                <div class="timeline-desc">Pesanan telah sampai di lokasi tujuan dan diterima dengan baik oleh pelanggan.</div>
+                                <div class="timeline-time">{{ $isCompleted ? ($order->updated_at ? $order->updated_at->format('d M Y, H:i') . ' WIB' : 'Hari ini') : 'Menunggu pesanan selesai' }}</div>
+                                <div class="timeline-desc">{{ $isCompleted ? 'Pesanan telah selesai. Terima kasih telah berbelanja di Zyh Corner!' : 'Pesanan belum selesai.' }}</div>
                             </div>
                         </div>
                     @endif

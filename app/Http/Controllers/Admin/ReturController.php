@@ -49,7 +49,7 @@ class ReturController extends Controller
 
         if ($request->has('status') && is_array($request->status)) {
             $query->whereIn('status', $request->status);
-        } elseif ($request->has('filter') && $request->filter != 'All') {
+        } elseif ($request->filled('filter') && $request->filter != 'All') {
             $query->where('status', $request->filter);
         }
 

@@ -1,0 +1,57 @@
+import { test, expect, login } from './fixtures.js';
+
+test('TEST-POS-001 cashier searches, persists cart, completes sale and observes reduced stock', async ({ page }) => {
+    await login(page, 'kasir');
+    await page.goto('/admin/pos');
+    const cake = page.locator('.pos-product-item').filter({ has: page.getByRole('heading', { name: 'Browser Chocolate Cake', exact: true }) });
+    await cake.hover();
+    await cake.getByRole('button', { name: /Tambah/ }).click();
+    await cake.getByRole('button', { name: /Tambah/ }).click();
+    await expect(page.locator('#total-items')).toHaveText('2');
+    await expect(page.locator('#total-price')).toHaveText('Rp. 50.000');
+    await page.reload();
+    await expect(page.locator('#total-items')).toHaveText('2');
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('zyh_pos_cart')));
+    expect(stored['1']).toEqual(expect.objectContaining({ name: 'Browser Chocolate Cake', quantity: 2, price: 25000 }));
+    await page.locator('div[onclick="toggleCart()"]:visible').first().click();
+    await page.locator('#cart-sidebar').getByRole('button', { name: /Checkout/ }).click();
+    await expect(page).toHaveURL(/\/admin\/pos\/checkout$/);
+    await expect(page.locator('#checkout-items')).toContainText('Browser Chocolate Cake');
+    await expect(page.locator('#checkout-total')).toHaveText('Rp. 50.000');
+    await page.locator('#customer-name').fill('Browser Walk-in');
+    await page.locator('#payment-method').selectOption('Cash');
+    const transaction = page.waitForResponse(response => response.url().endsWith('/admin/pos/checkout') && response.request().method() === 'POST');
+    await page.getByRole('button', { name: /Proses Checkout/ }).click();
+    const result = await (await transaction).json();
+    expect(result.success).toBe(true);
+    expect(Number(result.order.total)).toBe(50000);
+    expect(result.order.jenis_penjualan).toBe('Offline');
+    await expect(page.getByText('Checkout Berhasil!', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /Transaksi Baru/ }).click();
+    await expect(page).toHaveURL(/\/admin\/pos$/);
+    await expect(page.locator('#total-items')).toHaveText('0');
+    expect(await page.evaluate(() => localStorage.getItem('zyh_pos_cart'))).toBeNull();
+    await expect(cake).toContainText('Tersedia: 10');
+    await page.locator('input[name="search"]').fill('Browser Vanilla');
+    await expect(page.locator('.pos-product-item:visible')).toHaveCount(1);
+    await expect(page.locator('.pos-product-item:visible')).toContainText('Browser Vanilla Cake');
+});
+
+test('TEST-POS-001 restock modal saves stock and subsequent sale controls use new inventory', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/pos');
+    const soldOut = page.locator('.pos-product-item').filter({ has: page.getByRole('heading', { name: 'Browser Sold Out Cake', exact: true }) });
+    await soldOut.getByRole('button', { name: '+ Stok', exact: false }).click();
+    const modal = page.locator('#addStockModal');
+    await expect(modal).toBeVisible();
+    await modal.locator('#additional_stock').fill('3');
+    await expect(modal.locator('#estimated_new_stock')).toHaveText('3 Pcs');
+    await modal.getByRole('button', { name: 'Simpan Stok', exact: false }).click();
+    await expect(page.getByText('Stok Berhasil Ditambahkan!', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'OK', exact: true }).click();
+    await expect(soldOut).toContainText('Sisa 3');
+    await soldOut.hover();
+    await soldOut.getByRole('button', { name: /Tambah/ }).click();
+    await expect(page.locator('#total-items')).toHaveText('1');
+    await expect(page.locator('#total-price')).toHaveText('Rp. 19.000');
+});

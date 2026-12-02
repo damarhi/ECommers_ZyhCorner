@@ -1,14 +1,17 @@
+function setFaqOpen(card, open) {
+    var question = card.querySelector('.faq-q');
+    var answer = card.querySelector('.faq-a');
+    card.classList.toggle('open', open);
+    question.setAttribute('aria-expanded', String(open));
+    answer.setAttribute('aria-hidden', String(!open));
+    answer.toggleAttribute('inert', !open);
+    answer.style.maxHeight = open ? answer.scrollHeight + 'px' : '0';
+}
+
 function toggleFaq(i) {
     var cards = document.querySelectorAll('.faq-card');
     cards.forEach(function(c, idx) {
-        var a = document.getElementById('faqAnswer' + idx);
-        if (idx === i && !c.classList.contains('open')) {
-            c.classList.add('open');
-            a.style.maxHeight = a.scrollHeight + 'px';
-        } else {
-            c.classList.remove('open');
-            if (a) a.style.maxHeight = '0';
-        }
+        setFaqOpen(c, idx === i && !c.classList.contains('open'));
     });
 }
 
@@ -16,10 +19,8 @@ function filterCategory(cat, el) {
     document.querySelectorAll('.faq-tab').forEach(function(t) { t.classList.remove('active'); });
     el.classList.add('active');
     // close all
-    document.querySelectorAll('.faq-card').forEach(function(c, idx) {
-        c.classList.remove('open');
-        var a = document.getElementById('faqAnswer' + idx);
-        if (a) a.style.maxHeight = '0';
+    document.querySelectorAll('.faq-card').forEach(function(c) {
+        setFaqOpen(c, false);
     });
     var vis = 0;
     document.querySelectorAll('.faq-card').forEach(function(c) {
@@ -33,6 +34,7 @@ function filterFaqs() {
     var q = document.getElementById('faqSearchInput').value.toLowerCase().trim();
     var vis = 0;
     document.querySelectorAll('.faq-card').forEach(function(c) {
+        setFaqOpen(c, false);
         var t = c.querySelector('.faq-title').innerText.toLowerCase();
         var a = c.querySelector('.faq-a-inner').innerText.toLowerCase();
         if (t.indexOf(q) > -1 || a.indexOf(q) > -1) { c.style.display = ''; vis++; }

@@ -10,6 +10,7 @@ use App\Models\Pesanan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class PosController extends Controller
 {
@@ -66,92 +67,82 @@ class PosController extends Controller
 
         $aggregatedQty = [];
         $rawList = [];
+        $keyedCart = !array_is_list($items);
         foreach ($items as $key => $item) {
             if (!is_array($item)) {
-                continue;
+                return response()->json(['success' => false, 'message' => 'Produk dalam keranjang tidak valid!'], 400);
             }
-            $productId = $item['id'] ?? $item['id_produk'] ?? $key;
-            $quantity = (int) ($item['quantity'] ?? $item['qty'] ?? 1);
-            if ($quantity <= 0 || !$productId) {
-                continue;
+            $productId = $item['id'] ?? $item['id_produk'] ?? ($keyedCart ? $key : null);
+            $quantity = $item['quantity'] ?? $item['qty'] ?? null;
+            foreach ([$productId, $quantity] as $value) {
+                if ((!is_int($value) && !is_string($value)) || filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) {
+                    return response()->json(['success' => false, 'message' => 'Produk dan jumlah dalam keranjang harus berupa bilangan bulat positif!'], 400);
+                }
             }
             $pid = (int) $productId;
+            $quantity = (int) $quantity;
+            if ($quantity > PHP_INT_MAX - ($aggregatedQty[$pid] ?? 0)) {
+                return response()->json(['success' => false, 'message' => 'Jumlah produk dalam keranjang terlalu besar!'], 400);
+            }
             $aggregatedQty[$pid] = ($aggregatedQty[$pid] ?? 0) + $quantity;
-            $rawList[] = [
-                'id' => $pid,
-                'quantity' => $quantity,
-                'image' => $item['image'] ?? null,
-            ];
-        }
-
-        if (empty($rawList)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Tidak ada produk valid dalam keranjang!'
-            ], 400);
-        }
-
-        $productsById = Produk::with('diskonAktif')
-            ->whereIn('id_produk', array_keys($aggregatedQty))
-            ->get()
-            ->keyBy('id_produk');
-
-        $normalizedItems = [];
-        $total = 0;
-
-        foreach ($rawList as $entry) {
-            $product = $productsById->get($entry['id']);
-            if (!$product) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Produk tidak ditemukan di database!'
-                ], 404);
-            }
-
-            if ($product->stok <= 0) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Produk "' . $product->nama_produk . '" sudah habis!'
-                ], 400);
-            }
-
-            if ($product->stok < $aggregatedQty[$product->id_produk]) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Stok produk "' . $product->nama_produk . '" tidak mencukupi (tersisa ' . $product->stok . ' item).'
-                ], 400);
-            }
-
-            $quantity = $entry['quantity'];
-            $unitPrice = (float) ($product->harga_diskon ?? $product->harga);
-            $originalPrice = (float) $product->harga;
-            $subtotal = $unitPrice * $quantity;
-            $total += $subtotal;
-
-            $normalizedItems[] = [
-                'id' => $product->id_produk,
-                'id_produk' => $product->id_produk,
-                'name' => $product->nama_produk,
-                'nama_produk' => $product->nama_produk,
-                'price' => $unitPrice,
-                'original_price' => $originalPrice,
-                'quantity' => $quantity,
-                'qty' => $quantity,
-                'subtotal' => $subtotal,
-                'image' => $product->foto_1 ? asset('storage/' . $product->foto_1) : $entry['image'],
-            ];
+            $rawList[] = ['id' => $pid, 'quantity' => $quantity, 'image' => $item['image'] ?? null];
         }
 
         $customerName = trim((string) ($request->input('customer_name') ?: 'Walk-in Customer'));
         $paymentMethod = trim((string) $request->input('payment_method', 'Cash'));
 
-        // Generate a unique order number
-        do {
-            $orderNumber = '#' . strtoupper(Str::random(6));
-        } while (Pesanan::where('order_number', $orderNumber)->exists());
-
         try {
-            $pesanan = DB::transaction(function () use ($orderNumber, $customerName, $paymentMethod, $total, $normalizedItems) {
+            return DB::transaction(function () use ($aggregatedQty, $rawList, $customerName, $paymentMethod) {
+                $productsById = Produk::with('diskonAktif')
+                    ->whereIn('id_produk', array_keys($aggregatedQty))
+                    ->orderBy('id_produk')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id_produk');
+                $today = now(config('app.timezone'))->toDateString();
+                $normalizedItems = [];
+                $total = 0;
+
+                foreach ($rawList as $entry) {
+                    $product = $productsById->get($entry['id']);
+                    if (!$product) {
+                        return response()->json(['success' => false, 'message' => 'Produk tidak ditemukan di database!'], 404);
+                    }
+                    if (!in_array($product->jenis_produk, ['showcase', null], true)) {
+                        throw new \DomainException('Produk kustom tidak dapat dijual melalui POS!');
+                    }
+                    if ($product->tanggal_expired && $product->tanggal_expired <= $today) {
+                        throw new \DomainException('Produk "' . $product->nama_produk . '" sudah kadaluarsa!');
+                    }
+                    if ($product->stok <= 0) {
+                        throw new \DomainException('Produk "' . $product->nama_produk . '" sudah habis!');
+                    }
+                    if ($product->stok < $aggregatedQty[$product->id_produk]) {
+                        throw new \DomainException('Stok produk "' . $product->nama_produk . '" tidak mencukupi (tersisa ' . $product->stok . ' item).');
+                    }
+
+                    $quantity = $entry['quantity'];
+                    $unitPrice = (float) ($product->harga_diskon ?? $product->harga);
+                    $subtotal = $unitPrice * $quantity;
+                    $total += $subtotal;
+                    $normalizedItems[] = [
+                        'id' => $product->id_produk,
+                        'id_produk' => $product->id_produk,
+                        'name' => $product->nama_produk,
+                        'nama_produk' => $product->nama_produk,
+                        'price' => $unitPrice,
+                        'original_price' => (float) $product->harga,
+                        'quantity' => $quantity,
+                        'qty' => $quantity,
+                        'subtotal' => $subtotal,
+                        'image' => $product->foto_1 ? asset('storage/' . $product->foto_1) : $entry['image'],
+                    ];
+                }
+
+                do {
+                    $orderNumber = '#' . strtoupper(Str::random(6));
+                } while (Pesanan::where('order_number', $orderNumber)->exists());
+
                 $pesanan = Pesanan::create([
                     'order_number' => $orderNumber,
                     'jenis_penjualan' => 'Offline',
@@ -164,22 +155,16 @@ class PosController extends Controller
                     'shipping_cost' => 0,
                     'items' => $normalizedItems,
                 ]);
-
                 Produk::reduceStockForOrder($pesanan);
 
-                return $pesanan;
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Checkout berhasil dengan nomor order ' . $orderNumber,
+                    'order' => $pesanan,
+                ]);
             });
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Checkout berhasil dengan nomor order ' . $orderNumber,
-                'order' => $pesanan
-            ]);
         } catch (\DomainException $de) {
-            return response()->json([
-                'success' => false,
-                'message' => $de->getMessage()
-            ], 400);
+            return response()->json(['success' => false, 'message' => $de->getMessage()], 400);
         } catch (\Exception $e) {
             Log::error('POS checkout failed: ' . $e->getMessage());
             return response()->json([
@@ -200,6 +185,16 @@ class PosController extends Controller
         $newStock = 0;
         $product = DB::transaction(function () use ($request, $id, $additional, &$newStock) {
             $locked = Produk::where('id_produk', $id)->lockForUpdate()->firstOrFail();
+            $today = now(config('app.timezone'))->toDateString();
+            $replacement = $request->filled('tanggal_expired')
+                ? \Carbon\Carbon::parse($request->input('tanggal_expired'), config('app.timezone'))->toDateString()
+                : null;
+            if (($replacement !== null && $replacement <= $today)
+                || ($locked->tanggal_expired && $locked->tanggal_expired <= $today && $replacement === null)) {
+                throw ValidationException::withMessages([
+                    'tanggal_expired' => 'Restok produk kadaluarsa memerlukan tanggal expired baru setelah hari ini.',
+                ]);
+            }
             $newStock = $locked->stok + $additional;
             $locked->status_produk = (string) $newStock;
 

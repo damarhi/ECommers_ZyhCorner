@@ -26,3 +26,8 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+/test-results
+/playwright-report
+/storage/framework/testing
+/bootstrap/cache/testing-config.php
+/tests/BrowserSupport/artifacts

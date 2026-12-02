@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Auth;
 use App\Models\User;
 use App\Models\Otp;
@@ -170,13 +171,17 @@ class AuthController extends Controller
         }
 
         // Exchange Authorization Code for Access Token
-        $response = Http::timeout(10)->asForm()->post('https://oauth2.googleapis.com/token', [
-            'code' => $code,
-            'client_id' => config('services.google.client_id'),
-            'client_secret' => config('services.google.client_secret'),
-            'redirect_uri' => config('services.google.redirect') ?: url('/login'),
-            'grant_type' => 'authorization_code',
-        ]);
+        try {
+            $response = Http::timeout(10)->asForm()->post('https://oauth2.googleapis.com/token', [
+                'code' => $code,
+                'client_id' => config('services.google.client_id'),
+                'client_secret' => config('services.google.client_secret'),
+                'redirect_uri' => config('services.google.redirect') ?: url('/login'),
+                'grant_type' => 'authorization_code',
+            ]);
+        } catch (ConnectionException $e) {
+            return redirect()->route('login')->withErrors(['email' => 'Gagal menukarkan kode akses Google.']);
+        }
 
         if ($response->failed()) {
             return redirect()->route('login')->withErrors(['email' => 'Gagal menukarkan kode akses Google.']);
@@ -190,7 +195,11 @@ class AuthController extends Controller
         }
 
         // Fetch User Info using the Access Token
-        $userResponse = Http::timeout(10)->withToken($accessToken)->get('https://www.googleapis.com/oauth2/v3/userinfo');
+        try {
+            $userResponse = Http::timeout(10)->withToken($accessToken)->get('https://www.googleapis.com/oauth2/v3/userinfo');
+        } catch (ConnectionException $e) {
+            return redirect()->route('login')->withErrors(['email' => 'Gagal mengambil informasi profil Google.']);
+        }
         if ($userResponse->failed()) {
             return redirect()->route('login')->withErrors(['email' => 'Gagal mengambil informasi profil Google.']);
         }

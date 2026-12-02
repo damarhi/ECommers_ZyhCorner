@@ -22,6 +22,11 @@ class PesananController extends Controller
      */
     public function index(Request $request)
     {
+        foreach (['payment_status', 'order_status'] as $filter) {
+            $value = $request->input($filter, []);
+            $values = is_array($value) ? $value : [$value];
+            $request->merge([$filter => array_values(array_unique(array_filter($values, fn ($status) => is_string($status) && $status !== '' && $status !== 'All')))]);
+        }
         $query = Pesanan::query()->where('jenis_penjualan', 'Online');
         
         if ($request->has('search') && $request->search != '') {
@@ -32,16 +37,12 @@ class PesananController extends Controller
             });
         }
 
-        if ($request->has('payment_status') && is_array($request->payment_status)) {
+        if ($request->payment_status !== []) {
             $query->whereIn('payment_status', $request->payment_status);
-        } elseif ($request->filled('payment_status') && $request->payment_status !== 'All') {
-            $query->where('payment_status', $request->payment_status);
         }
 
-        if ($request->has('order_status') && is_array($request->order_status)) {
+        if ($request->order_status !== []) {
             $query->whereIn('order_status', $request->order_status);
-        } elseif ($request->filled('order_status') && $request->order_status !== 'All') {
-            $query->where('order_status', $request->order_status);
         }
 
         $orders = $query->latest()->paginate(10)->withQueryString();
@@ -69,7 +70,8 @@ class PesananController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $pesanan = Pesanan::findOrFail($id);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($request, $id) {
+        $pesanan = Pesanan::lockForUpdate()->findOrFail($id);
         $wasCanceled = $pesanan->is_canceled;
 
         $request->validate([
@@ -78,6 +80,17 @@ class PesananController extends Controller
             'order_status' => 'required|string|in:menunggu pembayaran,menunggu konfirmasi,dikemas,dikirim,selesai,batal',
             'total' => 'nullable|numeric|min:0',
         ]);
+
+        if ($pesanan->payment_status === 'Paid' && $request->payment_status !== 'Paid') {
+            throw \Illuminate\Validation\ValidationException::withMessages(['payment_status' => 'Pembayaran yang sudah lunas tidak dapat dikembalikan menjadi Pending.']);
+        }
+        if ($wasCanceled && $request->order_status !== 'batal') {
+            throw \Illuminate\Validation\ValidationException::withMessages(['order_status' => 'Pesanan yang dibatalkan tidak dapat dibuka kembali.']);
+        }
+        if ($pesanan->is_bank_transfer && $pesanan->payment_status !== 'Paid'
+            && ($request->payment_status === 'Paid' || in_array($request->order_status, ['dikemas', 'dikirim', 'selesai'], true))) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['payment_status' => 'Pesanan dengan metode Transfer Bank harus diverifikasi melalui bukti pembayaran terlebih dahulu.']);
+        }
 
         $updateData = $request->only('payment_status', 'order_status');
         if ($request->filled('customer_name')) {
@@ -97,6 +110,7 @@ class PesananController extends Controller
         Customer::syncMetricsForOrder($pesanan);
 
         return redirect()->route('orders.index')->with('success', 'Status pesanan berhasil diperbarui.');
+        });
     }
 
     /**
@@ -211,17 +225,21 @@ class PesananController extends Controller
             'gps' => null,
             'is_pickup' => ($order->jenis_penjualan === 'Offline' && empty($order->alamat_pengiriman)),
         ];
+        if (preg_match('/\[Titik GPS:\s*([-\d.]+),\s*([-\d.]+)/i', $order->catatan_pesanan ?? '', $matches)) {
+            $customerAddress['gps'] = $matches[1] . ', ' . $matches[2];
+        }
 
-        if (!empty($order->email_pembeli)) {
-            $customerUser = User::where('email', $order->email_pembeli)->first();
+        // Only a stable owner ID proves identity; names and legacy email alone do not.
+        $customerUser = $order->user_id ? User::find($order->user_id) : null;
+        if (!$customerAddress['is_pickup']) {
             if ($customerUser) {
                 if (!empty($customerUser->no_hp)) {
                     $customerPhone = $customerUser->no_hp;
                 }
 
-                $userAddr = UserAddress::where('user_id', $customerUser->user_id)
-                    ->orderByDesc('is_default')
-                    ->first();
+                $userAddr = empty($order->alamat_pengiriman) && empty($customerAddress['gps'])
+                    ? UserAddress::where('user_id', $customerUser->user_id)->orderByDesc('is_default')->first()
+                    : null;
 
                 if ($userAddr) {
                     $customerAddress['label'] = $userAddr->label;
@@ -234,7 +252,7 @@ class PesananController extends Controller
                     if ($userAddr->latitude && $userAddr->longitude) {
                         $customerAddress['gps'] = $userAddr->latitude . ', ' . $userAddr->longitude;
                     }
-                } elseif (empty($customerAddress['street'])) {
+                } elseif (empty($customerAddress['street']) && empty($customerAddress['gps'])) {
                     $customerAddress['street'] = $customerUser->alamat;
                     $customerRec = Customer::where('user_id', $customerUser->user_id)->first();
                     if (empty($customerAddress['street']) && $customerRec && !empty($customerRec->location)) {
@@ -244,33 +262,9 @@ class PesananController extends Controller
             }
         }
 
-        if (empty($customerPhone) && empty($customerAddress['street']) && !empty($order->customer_name)) {
-            $matchedUser = User::where('nama', $order->customer_name)->first();
-            if ($matchedUser) {
-                if (!empty($matchedUser->no_hp)) {
-                    $customerPhone = $matchedUser->no_hp;
-                }
-                $userAddr = UserAddress::where('user_id', $matchedUser->user_id)->orderByDesc('is_default')->first();
-                if ($userAddr) {
-                    $customerAddress['label'] = $userAddr->label;
-                    $customerAddress['street'] = $userAddr->street_address;
-                    $customerAddress['area'] = $userAddr->destination_area_name;
-                    $customerAddress['postal_code'] = $userAddr->postal_code;
-                    $customerAddress['notes'] = $userAddr->notes;
-                    if ($userAddr->latitude && $userAddr->longitude) {
-                        $customerAddress['gps'] = $userAddr->latitude . ', ' . $userAddr->longitude;
-                    }
-                } elseif (!empty($matchedUser->alamat)) {
-                    $customerAddress['street'] = $matchedUser->alamat;
-                }
-            }
-        }
 
         if (!empty($order->catatan_pesanan)) {
-            if (empty($customerAddress['gps']) && preg_match('/\[Titik GPS:\s*([-\d.]+),\s*([-\d.]+)/i', $order->catatan_pesanan, $matches)) {
-                $customerAddress['gps'] = $matches[1] . ', ' . $matches[2];
-            }
-            if (empty($customerPhone) && preg_match('/\[Penerima:\s*[^()]*\(([^)]+)\)\]/i', $order->catatan_pesanan, $matches)) {
+            if (preg_match('/\[Penerima:\s*[^()]*\(([^)]+)\)\]/i', $order->catatan_pesanan, $matches)) {
                 $customerPhone = trim($matches[1]);
             }
         }

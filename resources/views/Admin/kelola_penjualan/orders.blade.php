@@ -26,8 +26,8 @@
                 <div class="card-body p-4">
                     <!-- Toolbar -->
                     @php
-                        $paymentCount = is_array(request('payment_status')) ? count(request('payment_status')) : (request('payment_status') ? 1 : 0);
-                        $orderStatusCount = is_array(request('order_status')) ? count(request('order_status')) : (request('order_status') ? 1 : 0);
+                        $paymentCount = count(request('payment_status'));
+                        $orderStatusCount = count(request('order_status'));
                         $activeFilterCount = $paymentCount + $orderStatusCount;
                         $hasActiveFilters = $activeFilterCount > 0 || request('search');
                     @endphp
@@ -45,12 +45,12 @@
                                     <h6 class="dropdown-header px-0 mb-2 text-primary" style="font-size: 13px; font-weight: 600;">Status Pembayaran</h6>
                                     <div class="form-check mb-2">
                                         <label class="form-check-label text-muted" style="cursor: pointer;">
-                                            <input type="checkbox" name="payment_status[]" value="Pending" class="form-check-input" {{ is_array(request('payment_status')) && in_array('Pending', request('payment_status')) ? 'checked' : '' }}> Tertunda
+                                            <input type="checkbox" name="payment_status[]" value="Pending" class="form-check-input" {{ in_array('Pending', request('payment_status'), true) ? 'checked' : '' }}> Tertunda
                                         </label>
                                     </div>
                                     <div class="form-check mb-3">
                                         <label class="form-check-label text-muted" style="cursor: pointer;">
-                                            <input type="checkbox" name="payment_status[]" value="Paid" class="form-check-input" {{ is_array(request('payment_status')) && in_array('Paid', request('payment_status')) ? 'checked' : '' }}> Dibayar
+                                            <input type="checkbox" name="payment_status[]" value="Paid" class="form-check-input" {{ in_array('Paid', request('payment_status'), true) ? 'checked' : '' }}> Dibayar
                                         </label>
                                     </div>
 
@@ -59,27 +59,27 @@
                                     <h6 class="dropdown-header px-0 mb-2 text-primary" style="font-size: 13px; font-weight: 600;">Status Pengiriman</h6>
                                     <div class="form-check mb-2">
                                         <label class="form-check-label text-muted" style="cursor: pointer;">
-                                            <input type="checkbox" name="order_status[]" value="menunggu konfirmasi" class="form-check-input" {{ is_array(request('order_status')) && in_array('menunggu konfirmasi', request('order_status')) ? 'checked' : '' }}> Menunggu Konfirmasi
+                                            <input type="checkbox" name="order_status[]" value="menunggu konfirmasi" class="form-check-input" {{ in_array('menunggu konfirmasi', request('order_status'), true) ? 'checked' : '' }}> Menunggu Konfirmasi
                                         </label>
                                     </div>
                                     <div class="form-check mb-2">
                                         <label class="form-check-label text-muted" style="cursor: pointer;">
-                                            <input type="checkbox" name="order_status[]" value="dikemas" class="form-check-input" {{ is_array(request('order_status')) && in_array('dikemas', request('order_status')) ? 'checked' : '' }}> Dikemas
+                                            <input type="checkbox" name="order_status[]" value="dikemas" class="form-check-input" {{ in_array('dikemas', request('order_status'), true) ? 'checked' : '' }}> Dikemas
                                         </label>
                                     </div>
                                     <div class="form-check mb-2">
                                         <label class="form-check-label text-muted" style="cursor: pointer;">
-                                            <input type="checkbox" name="order_status[]" value="dikirim" class="form-check-input" {{ is_array(request('order_status')) && in_array('dikirim', request('order_status')) ? 'checked' : '' }}> Dikirim
+                                            <input type="checkbox" name="order_status[]" value="dikirim" class="form-check-input" {{ in_array('dikirim', request('order_status'), true) ? 'checked' : '' }}> Dikirim
                                         </label>
                                     </div>
                                     <div class="form-check mb-2">
                                         <label class="form-check-label text-muted" style="cursor: pointer;">
-                                            <input type="checkbox" name="order_status[]" value="selesai" class="form-check-input" {{ is_array(request('order_status')) && in_array('selesai', request('order_status')) ? 'checked' : '' }}> Selesai
+                                            <input type="checkbox" name="order_status[]" value="selesai" class="form-check-input" {{ in_array('selesai', request('order_status'), true) ? 'checked' : '' }}> Selesai
                                         </label>
                                     </div>
                                     <div class="form-check mb-3">
                                         <label class="form-check-label text-muted" style="cursor: pointer;">
-                                            <input type="checkbox" name="order_status[]" value="batal" class="form-check-input" {{ is_array(request('order_status')) && in_array('batal', request('order_status')) ? 'checked' : '' }}> Batal
+                                            <input type="checkbox" name="order_status[]" value="batal" class="form-check-input" {{ in_array('batal', request('order_status'), true) ? 'checked' : '' }}> Batal
                                         </label>
                                     </div>
 
@@ -297,8 +297,8 @@
                                                             Status Bayar <span class="text-danger">*</span>
                                                         </label>
                                                         <select class="form-select form-control" name="payment_status" required style="border-radius: 6px; font-size: 12px; height: 38px;">
-                                                            <option value="Pending" {{ $order->payment_status == 'Pending' ? 'selected' : '' }}>Tertunda</option>
-                                                            <option value="Paid" {{ $order->payment_status == 'Paid' ? 'selected' : '' }}>Dibayar</option>
+                                                            <option value="Pending" {{ $order->payment_status == 'Pending' ? 'selected' : 'disabled' }}>Tertunda</option>
+                                                            <option value="Paid" {{ $order->payment_status == 'Paid' ? 'selected' : '' }} {{ $order->is_bank_transfer && $order->payment_status !== 'Paid' ? 'disabled' : '' }}>Dibayar</option>
                                                         </select>
                                                     </div>
                                                 </div>
@@ -308,11 +308,11 @@
                                                             Status Pesanan <span class="text-danger">*</span>
                                                         </label>
                                                         <select class="form-select form-control" name="order_status" id="edit-order-status-select-{{ $order->id }}" required style="border-radius: 6px; font-size: 12px; height: 38px;">
-                                                            <option value="menunggu pembayaran" {{ $order->order_status == 'menunggu pembayaran' ? 'selected' : '' }}>Menunggu Pembayaran</option>
-                                                            <option value="menunggu konfirmasi" {{ $order->order_status == 'menunggu konfirmasi' ? 'selected' : '' }}>Menunggu Konfirmasi</option>
-                                                            <option value="dikemas" {{ $order->order_status == 'dikemas' ? 'selected' : '' }}>Dikemas</option>
-                                                            <option value="dikirim" {{ $order->order_status == 'dikirim' ? 'selected' : '' }}>Dikirim</option>
-                                                            <option value="selesai" {{ $order->order_status == 'selesai' ? 'selected' : '' }}>Selesai</option>
+                                                            <option value="menunggu pembayaran" {{ $order->order_status == 'menunggu pembayaran' ? 'selected' : '' }} {{ $order->is_canceled ? 'disabled' : '' }}>Menunggu Pembayaran</option>
+                                                            <option value="menunggu konfirmasi" {{ $order->order_status == 'menunggu konfirmasi' ? 'selected' : '' }} {{ $order->is_canceled ? 'disabled' : '' }}>Menunggu Konfirmasi</option>
+                                                            <option value="dikemas" {{ $order->order_status == 'dikemas' ? 'selected' : '' }} {{ $order->is_canceled || ($order->is_bank_transfer && $order->payment_status !== 'Paid') ? 'disabled' : '' }}>Dikemas</option>
+                                                            <option value="dikirim" {{ $order->order_status == 'dikirim' ? 'selected' : '' }} {{ $order->is_canceled || ($order->is_bank_transfer && $order->payment_status !== 'Paid') ? 'disabled' : '' }}>Dikirim</option>
+                                                            <option value="selesai" {{ $order->order_status == 'selesai' ? 'selected' : '' }} {{ $order->is_canceled || ($order->is_bank_transfer && $order->payment_status !== 'Paid') ? 'disabled' : '' }}>Selesai</option>
                                                             <option value="batal" {{ $order->order_status == 'batal' ? 'selected' : '' }}>Dibatalkan</option>
                                                         </select>
                                                     </div>
