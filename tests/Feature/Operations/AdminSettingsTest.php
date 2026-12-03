@@ -98,7 +98,7 @@ class AdminSettingsTest extends TestCase
 
     public function test_cashier_cannot_change_store_bank_information(): void
     {
-        $this->actingAs(User::factory()->create(['role' => 'kasir']))->postJson(route('settings.store.update'), ['bank_account_number' => '123456'])->assertForbidden();
+        $this->actingAs($this->createStaff(['role' => 'kasir']))->postJson(route('settings.store.update'), ['bank_account_number' => '123456'])->assertForbidden();
         $this->assertDatabaseMissing('store_settings', ['key' => 'bank_account_number']);
     }
 
@@ -122,5 +122,54 @@ class AdminSettingsTest extends TestCase
         $this->assertDatabaseHas('store_settings', ['key' => 'bank_name', 'value' => 'Bank Central Asia (BCA)']);
         $this->assertDatabaseHas('store_settings', ['key' => 'bank_account_number', 'value' => '8295-0192-38']);
         $this->assertDatabaseHas('store_settings', ['key' => 'bank_account_holder', 'value' => 'ZYH CORNER PASTRY']);
+    }
+
+    public function test_cashier_self_profile_update_synchronizes_only_linked_profile_despite_email_drift(): void
+    {
+        $user = $this->createStaff(['role' => 'kasir']);
+        $other = $this->createStaff(['role' => 'kasir']);
+        $profile = \App\Models\Cassier::where('user_id', $user->user_id)->firstOrFail();
+        $otherProfile = \App\Models\Cassier::where('user_id', $other->user_id)->firstOrFail();
+        $profile->update(['email' => 'stale@example.test']);
+        $otherProfile->update(['email' => $user->email]);
+        $beforeOther = $otherProfile->fresh()->getAttributes();
+
+        $this->actingAs($user)->post(route('settings.profile.update'), ['nama' => 'Changed cashier', 'email' => 'changed@example.test', 'no_hp' => '081234567890'])
+            ->assertRedirect(route('settings.index'))->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('users', ['user_id' => $user->user_id, 'nama' => 'Changed cashier', 'email' => 'changed@example.test']);
+        $this->assertDatabaseHas('cassiers', ['id' => $profile->id, 'user_id' => $user->user_id, 'name' => 'Changed cashier', 'email' => 'changed@example.test']);
+        $this->assertSame($beforeOther, $otherProfile->fresh()->getAttributes());
+    }
+
+    public function test_cashier_self_profile_failure_rolls_back_user_and_profile_changes(): void
+    {
+        $user = $this->createStaff(['role' => 'kasir']);
+        $profile = \App\Models\Cassier::where('user_id', $user->user_id)->firstOrFail();
+        $beforeUser = $user->fresh()->getAttributes();
+        $beforeProfile = $profile->fresh()->getAttributes();
+        $this->actingAs($user);
+        $dispatcher = \App\Models\Cassier::getEventDispatcher();
+        \App\Models\Cassier::setEventDispatcher(clone $dispatcher);
+        \App\Models\Cassier::updated(static fn () => throw new \RuntimeException('Profile update failed'));
+        try {
+            $this->post(route('settings.profile.update'), ['nama' => 'Failed', 'email' => 'failed@example.test'])->assertServerError();
+        } finally {
+            \App\Models\Cassier::setEventDispatcher($dispatcher);
+        }
+        $this->assertSame($beforeUser, $user->fresh()->getAttributes());
+        $this->assertSame($beforeProfile, $profile->fresh()->getAttributes());
+    }
+
+    public function test_cashier_self_password_change_updates_only_user_credentials(): void
+    {
+        $user = $this->createStaff(['role' => 'kasir', 'password' => Hash::make('original123')]);
+        $profile = \App\Models\Cassier::where('user_id', $user->user_id)->firstOrFail();
+        $beforeProfile = $profile->fresh()->getAttributes();
+        $this->actingAs($user)->post(route('settings.password.update'), ['current_password' => 'original123', 'new_password' => 'replacement123', 'new_password_confirmation' => 'replacement123'])
+            ->assertRedirect(route('settings.index'))->assertSessionHasNoErrors();
+
+        $this->assertTrue(Hash::check('replacement123', $user->fresh()->password));
+        $this->assertSame($beforeProfile, $profile->fresh()->getAttributes());
     }
 }

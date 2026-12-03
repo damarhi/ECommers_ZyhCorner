@@ -6,7 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class Cassier extends Model
 {
-    protected $fillable = ['name', 'email', 'password', 'status', 'image'];
+    protected $fillable = ['user_id', 'name', 'email', 'status', 'image'];
 
-    protected $hidden = ['password'];
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id', 'user_id');
+    }
 }

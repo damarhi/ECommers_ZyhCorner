@@ -420,7 +420,7 @@ class ProductManagementTest extends CatalogTestCase
     {
         $custom = $this->product(['jenis_produk' => 'kustom']);
         $showcase = $this->product(['nama_produk' => 'Protected Showcase']);
-        $this->actingAs(User::factory()->create(['role' => 'kasir']));
+        $this->actingAs($this->createStaff(['role' => 'kasir']));
         $this->get(route('products.custom'))->assertRedirect(route('orders.index'));
         $this->get(route('products.create', ['jenis' => 'kustom']))->assertRedirect(route('orders.index'));
         $this->get(route('products.edit', $custom))->assertRedirect(route('orders.index'));

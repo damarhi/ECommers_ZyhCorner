@@ -6,7 +6,7 @@ use App\Models\{Cassier, ContactMessage, Customer, Kategori, Pesanan, Produk, Pr
 use App\Mail\PesananBaruKasirMail;
 use App\Services\NotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\{Hash, Mail};
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class OperationsRegressionTest extends TestCase
@@ -131,7 +131,7 @@ class OperationsRegressionTest extends TestCase
     {
         StoreSetting::set('store_phone', '081111111111', 'Telepon Toko', 'contact');
 
-        $kasir = User::factory()->create([
+        $kasir = $this->createStaff([
             'nama' => 'Kasir Satu',
             'email' => 'kasir1@zyhcorner.com',
             'no_hp' => '082222222222',
@@ -171,38 +171,17 @@ class OperationsRegressionTest extends TestCase
 
         $this->assertDatabaseHas('pesanans', ['id' => $order->id]);
     }
-    public function test_deactivated_cashier_is_excluded_from_notification_recipients(): void
+    public function test_only_users_with_active_linked_cashier_profiles_receive_notifications(): void
     {
         Mail::fake();
-
-        Cassier::create([
-            'name' => 'Kasir Nonaktif',
-            'email' => 'deactive.kasir@zyhcorner.com',
-            'password' => Hash::make('secret123'),
-            'status' => 'Deactive',
-        ]);
-
-        User::factory()->create([
-            'nama' => 'Kasir Nonaktif',
-            'email' => 'deactive.kasir@zyhcorner.com',
-            'password' => Hash::make('secret123'),
-            'role' => 'kasir',
-        ]);
-
-        Cassier::create([
-            'name' => 'Kasir Aktif',
-            'email' => 'active.kasir@zyhcorner.com',
-            'password' => Hash::make('secret123'),
-            'status' => 'Active',
-        ]);
-
-        User::factory()->create([
-            'nama' => 'Kasir Aktif',
-            'email' => 'active.kasir@zyhcorner.com',
-            'password' => Hash::make('secret123'),
-            'role' => 'kasir',
-        ]);
-
+        $inactive = $this->createStaff(['role' => 'kasir', 'email' => 'deactive.kasir@zyhcorner.com']);
+        $active = $this->createStaff(['role' => 'kasir', 'email' => 'active.kasir@zyhcorner.com']);
+        $missing = User::factory()->create(['role' => 'kasir', 'email' => 'missing@example.test']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $activeProfile = Cassier::where('user_id', $active->user_id)->firstOrFail();
+        $inactiveProfile = Cassier::where('user_id', $inactive->user_id)->firstOrFail();
+        $activeProfile->update(['email' => $admin->email]);
+        $inactiveProfile->update(['email' => $active->email, 'status' => 'Deactive']);
         $pesanan = Pesanan::create([
             'order_number' => '#TESTWV2',
             'jenis_penjualan' => 'Online',
@@ -216,11 +195,12 @@ class OperationsRegressionTest extends TestCase
 
         NotificationService::sendToKasir(new PesananBaruKasirMail($pesanan));
 
-        Mail::assertSent(PesananBaruKasirMail::class, function ($mail) {
-            return $mail->hasTo('active.kasir@zyhcorner.com')
-                && !$mail->hasTo('deactive.kasir@zyhcorner.com');
+        Mail::assertSent(PesananBaruKasirMail::class, function ($mail) use ($active, $inactive, $missing, $admin) {
+            return $mail->hasTo($active->email)
+                && !$mail->hasTo($inactive->email)
+                && !$mail->hasTo($missing->email)
+                && !$mail->hasTo($admin->email);
         });
-        Mail::assertNotSent(PesananBaruKasirMail::class, fn ($mail) => $mail->hasTo('deactive.kasir@zyhcorner.com'));
         Mail::assertSentCount(1);
     }
     public function test_customer_crud_preserves_separate_login_and_filters_actual_records(): void
@@ -242,5 +222,18 @@ class OperationsRegressionTest extends TestCase
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']))->postJson(route('customers.store'), ['name' => 'Invalid', 'status' => 'Unknown', 'orders_count' => -1, 'spent' => -1])->assertUnprocessable()->assertJsonValidationErrors(['status', 'orders_count', 'spent']);
         $this->assertDatabaseCount('customers', 0);
+    }
+
+    public function test_no_cashier_notification_is_sent_when_every_profile_is_missing_or_inactive(): void
+    {
+        Mail::fake();
+        $inactive = $this->createStaff(['role' => 'kasir']);
+        Cassier::where('user_id', $inactive->user_id)->update(['status' => 'Deactive']);
+        User::factory()->create(['role' => 'kasir']);
+        $order = Pesanan::create(['order_number' => '#NO-ACTIVE', 'customer_name' => 'Buyer', 'total' => 50000, 'items' => []]);
+
+        NotificationService::sendToKasir(new PesananBaruKasirMail($order));
+
+        Mail::assertNothingSent();
     }
 }

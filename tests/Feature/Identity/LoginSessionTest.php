@@ -105,4 +105,17 @@ class LoginSessionTest extends IdentityTestCase
         $this->assertGuest();
         $this->getJson(route('customer.addresses.index'))->assertUnauthorized();
     }
+
+    public function test_cashier_login_uses_user_credentials_and_linked_active_profile_not_email_match(): void
+    {
+        $user = $this->identity(['role' => 'kasir']);
+        $profile = Cassier::where('user_id', $user->user_id)->firstOrFail();
+        $profile->update(['email' => 'stale-mirror@example.test']);
+        $other = $this->identity(['role' => 'kasir']);
+        Cassier::where('user_id', $other->user_id)->update(['email' => $user->email, 'status' => 'Deactive']);
+
+        $this->post(route('login.post'), ['email' => $user->email, 'password' => 'secret123'])->assertRedirect('/admin/dashboard');
+        $this->assertAuthenticatedAs($user);
+        $this->get(route('orders.index'))->assertOk();
+    }
 }

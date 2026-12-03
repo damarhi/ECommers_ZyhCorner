@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use App\Models\Cassier;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class CassierSeeder extends Seeder
@@ -46,27 +47,26 @@ class CassierSeeder extends Seeder
         ];
 
         foreach ($cassiers as $c) {
-            Cassier::updateOrCreate(
-                ['email' => $c['email']],
-                [
-                    'name'     => $c['name'],
-                    'email'    => $c['email'],
+            DB::transaction(function () use ($c) {
+                $user = User::where('email', $c['email'])->first();
+                if ($user && $user->role !== 'kasir') {
+                    throw new \RuntimeException('Seed cashier email belongs to a non-cashier user.');
+                }
+                $user ??= new User();
+                $user->forceFill([
+                    'nama' => $c['name'],
+                    'email' => $c['email'],
                     'password' => Hash::make($c['password']),
-                    'status'   => $c['status'],
-                    'image'    => null,
-                ]
-            );
-
-            // Also ensure corresponding User record with role kasir exists
-            User::unguarded(function () use ($c) {
-                User::updateOrCreate(
-                    ['email' => $c['email']],
+                    'role' => 'kasir',
+                    'no_hp' => $c['no_hp'],
+                ])->save();
+                Cassier::updateOrCreate(
+                    ['user_id' => $user->user_id],
                     [
-                        'nama'     => $c['name'],
-                        'email'    => $c['email'],
-                        'password' => Hash::make($c['password']),
-                        'role'     => 'kasir',
-                        'no_hp'    => $c['no_hp'],
+                        'name' => $user->nama,
+                        'email' => $user->email,
+                        'status' => $c['status'],
+                        'image' => null,
                     ]
                 );
             });

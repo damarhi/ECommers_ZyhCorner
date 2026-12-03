@@ -178,7 +178,7 @@ class BannerManagementTest extends CatalogTestCase
     public function test_cashier_cannot_manage_banner(): void
     {
         $banner = $this->banner();
-        $this->actingAs(User::factory()->create(['role' => 'kasir']));
+        $this->actingAs($this->createStaff(['role' => 'kasir']));
         $this->getJson(route('banners.index'))->assertForbidden();
         $this->postJson(route('banners.toggle', $banner))->assertForbidden();
         $this->deleteJson(route('banners.destroy', $banner))->assertForbidden();

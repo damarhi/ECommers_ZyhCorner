@@ -37,6 +37,11 @@ class User extends Authenticatable
         ];
     }
 
+    public function cassier()
+    {
+        return $this->hasOne(Cassier::class, 'user_id', 'user_id');
+    }
+
     public function customer()
     {
         return $this->hasOne(Customer::class, 'user_id');
@@ -64,9 +69,7 @@ class User extends Authenticatable
     public function isBlocked(): bool
     {
         if ($this->role === 'kasir') {
-            return Cassier::where('email', $this->email)
-                ->where('status', 'Deactive')
-                ->exists();
+            return ! $this->cassier()->where('status', 'Active')->exists();
         }
 
         if ($this->role !== 'pelanggan') {

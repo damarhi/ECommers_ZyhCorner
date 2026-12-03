@@ -8,6 +8,21 @@ use RuntimeException;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function createStaff(array $attributes = []): \App\Models\User
+    {
+        $user = \App\Models\User::factory()->create($attributes);
+        if ($user->role === 'kasir') {
+            \App\Models\Cassier::create([
+                'user_id' => $user->user_id,
+                'name' => $user->nama,
+                'email' => $user->email,
+                'status' => 'Active',
+            ]);
+        }
+
+        return $user;
+    }
+
     public function createApplication()
     {
         $app = parent::createApplication();

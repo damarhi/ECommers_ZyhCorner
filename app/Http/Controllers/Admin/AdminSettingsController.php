@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Cassier;
 use App\Models\StoreSetting;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 class AdminSettingsController extends Controller
@@ -35,13 +35,13 @@ class AdminSettingsController extends Controller
     public function updateProfile(Request $request)
     {
         $admin = auth()->user();
-        $oldEmail = $admin->email;
+        $existingCassier = null;
 
         $emailRules = ['required', 'email', 'unique:users,email,' . $admin->user_id . ',user_id'];
         if ($admin->role === 'kasir') {
-            $existingCassier = Cassier::where('email', $oldEmail)->first();
-            $cassierIgnore = $existingCassier ? (',' . $existingCassier->id) : '';
-            $emailRules[] = 'unique:cassiers,email' . $cassierIgnore;
+            $existingCassier = $admin->cassier;
+            abort_unless($existingCassier && $existingCassier->status === 'Active', 403);
+            $emailRules[] = 'unique:cassiers,email,' . $existingCassier->id;
         }
 
         $validated = $request->validate([
@@ -51,24 +51,30 @@ class AdminSettingsController extends Controller
             'foto' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|extensions:jpeg,png,jpg,gif,webp|max:4096',
         ]);
 
+        $oldPhoto = $admin->foto;
+        $oldAvatar = $admin->avatar;
         if ($request->hasFile('foto')) {
-            if ($admin->foto && Storage::disk('public')->exists($admin->foto)) {
-                Storage::disk('public')->delete($admin->foto);
-            } elseif ($admin->avatar && str_starts_with($admin->avatar, 'uploads/avatars/') && !str_contains($admin->avatar, '..') && is_file(public_path($admin->avatar))) {
-                @unlink(public_path($admin->avatar));
-            }
             $storedProfile = $request->file('foto')->store('profiles', 'public');
             $validated['avatar'] = 'storage/' . $storedProfile;
         }
         unset($validated['foto']);
 
-        $admin->update($validated);
+        DB::transaction(function () use ($admin, $validated, $existingCassier) {
+            $admin->update($validated);
+            if ($existingCassier) {
+                $existingCassier->update([
+                    'name' => $validated['nama'],
+                    'email' => $validated['email'],
+                ]);
+            }
+        });
 
-        if ($admin->role === 'kasir') {
-            Cassier::where('email', $oldEmail)->update([
-                'name' => $validated['nama'],
-                'email' => $validated['email'],
-            ]);
+        if ($request->hasFile('foto')) {
+            if ($oldPhoto && Storage::disk('public')->exists($oldPhoto)) {
+                Storage::disk('public')->delete($oldPhoto);
+            } elseif ($oldAvatar && str_starts_with($oldAvatar, 'uploads/avatars/') && !str_contains($oldAvatar, '..') && is_file(public_path($oldAvatar))) {
+                @unlink(public_path($oldAvatar));
+            }
         }
 
         if ($admin->role === 'admin' && !empty($validated['no_hp'])) {
@@ -81,6 +87,9 @@ class AdminSettingsController extends Controller
     public function updatePassword(Request $request)
     {
         $admin = auth()->user();
+        if ($admin->role === 'kasir') {
+            abort_unless($admin->cassier && $admin->cassier->status === 'Active', 403);
+        }
 
         $validated = $request->validate([
             'current_password' => 'required|string',

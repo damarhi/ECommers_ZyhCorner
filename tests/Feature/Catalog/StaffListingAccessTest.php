@@ -55,7 +55,7 @@ class StaffListingAccessTest extends CatalogTestCase
             $this->product(['nama_produk' => sprintf('POS Pastry %02d', $i), 'id_kategori' => $category->id_kategori, 'created_at' => now()->subMinutes($i)]);
         }
         $this->product(['nama_produk' => 'Excluded POS Cake']);
-        $this->actingAs(User::factory()->create(['role' => 'kasir']));
+        $this->actingAs($this->createStaff(['role' => 'kasir']));
         $query = ['kategori' => [$category->id_kategori]];
         $response = $this->get(route('pos.index', $query))->assertOk()->assertDontSee('Excluded POS Cake')->assertSee('kategori%5B0%5D=' . $category->id_kategori, false);
         $firstIds = $response->viewData('products')->pluck('id_produk')->all();
@@ -68,7 +68,7 @@ class StaffListingAccessTest extends CatalogTestCase
 
     public function test_cashier_can_read_operational_listings_but_not_private_admin_entities(): void
     {
-        $this->actingAs(User::factory()->create(['role' => 'kasir']));
+        $this->actingAs($this->createStaff(['role' => 'kasir']));
         foreach (['pos.index', 'products.index', 'messages.index', 'all-sales.index'] as $route) {
             $this->get(route($route))->assertOk();
         }
@@ -82,7 +82,7 @@ class StaffListingAccessTest extends CatalogTestCase
     {
         $this->get(route('checkout'))->assertRedirect(route('login'));
         foreach (['admin', 'kasir'] as $role) {
-            $this->actingAs(User::factory()->create(['role' => $role]))->get(route('checkout'))->assertForbidden();
+            $this->actingAs($this->createStaff(['role' => $role]))->get(route('checkout'))->assertForbidden();
         }
         $this->actingAs(User::factory()->create(['role' => 'pelanggan']))->get(route('checkout'))->assertOk()->assertSee('Ringkasan Pesanan');
     }

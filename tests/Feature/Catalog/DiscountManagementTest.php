@@ -144,7 +144,7 @@ class DiscountManagementTest extends CatalogTestCase
     {
         $product = $this->product();
         $discount = Diskon::create($this->discountInput(['id_produk' => $product->id_produk]));
-        $this->actingAs(User::factory()->create(['role' => 'kasir']));
+        $this->actingAs($this->createStaff(['role' => 'kasir']));
         $this->getJson(route('discounts.index'))->assertForbidden();
         $this->postJson(route('discounts.toggle', $discount))->assertForbidden();
         $this->deleteJson(route('discounts.destroy', $discount))->assertForbidden();

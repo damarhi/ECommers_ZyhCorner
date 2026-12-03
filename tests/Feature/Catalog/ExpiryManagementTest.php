@@ -180,7 +180,7 @@ class ExpiryManagementTest extends CatalogTestCase
     public function test_cashier_can_read_but_not_mutate_expiry_record(): void
     {
         $this->product(['tanggal_expired' => '2026-08-14']);
-        $this->actingAs(User::factory()->create(['role' => 'kasir']));
+        $this->actingAs($this->createStaff(['role' => 'kasir']));
         $this->get(route('products.expired.index'))->assertOk()->assertSee('Butter Croissant');
         $record = ProdukKadaluarsa::sole();
         $this->putJson(route('products.expired.update', $record), ['status_tindakan' => 'Dimusnahkan'])->assertForbidden();

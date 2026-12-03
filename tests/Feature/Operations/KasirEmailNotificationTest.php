@@ -23,7 +23,7 @@ class KasirEmailNotificationTest extends TestCase
         Mail::fake();
         config(['services.notifications.kasir_email' => 'qwertyuiopxaw@gmail.com']);
 
-        $kasir = User::factory()->create([
+        $kasir = $this->createStaff([
             'nama' => 'Kasir Zyh',
             'email' => 'kasir@zyhcorner.com',
             'no_hp' => '08123456789',

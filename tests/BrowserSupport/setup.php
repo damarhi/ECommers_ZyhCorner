@@ -49,7 +49,7 @@ foreach ([['admin', 1], ['kasir', 2], ['customer', 3], ['blocked', 4], ['inactiv
     $user = new User();
     $user->forceFill(['user_id' => $id, 'nama' => 'Browser ' . ucfirst($name), 'email' => $name . '@example.test', 'no_hp' => '08123456000' . $id, 'password' => $password, 'role' => $role, 'alamat' => 'Jalan Browser Rumah 1'])->save();
     if ($role === 'kasir') {
-        Cassier::create(['name' => $user->nama, 'email' => $user->email, 'password' => $password, 'status' => $name === 'inactive' ? 'Deactive' : 'Active']);
+        Cassier::create(['user_id' => $user->user_id, 'name' => $user->nama, 'email' => $user->email, 'status' => $name === 'inactive' ? 'Deactive' : 'Active']);
     } elseif ($role === 'pelanggan') {
         Customer::create(['user_id' => $id, 'name' => $user->nama, 'contact' => $user->no_hp, 'status' => $name === 'blocked' ? 'Blocked' : 'Active']);
     }

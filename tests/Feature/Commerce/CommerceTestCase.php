@@ -37,7 +37,7 @@ abstract class CommerceTestCase extends TestCase
 
     protected function staff(string $role = 'admin'): User
     {
-        return User::factory()->create(['role' => $role]);
+        return $this->createStaff(['role' => $role]);
     }
 
     protected function product(array $attributes = []): Produk

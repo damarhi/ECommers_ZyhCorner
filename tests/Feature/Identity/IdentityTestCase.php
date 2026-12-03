@@ -26,7 +26,7 @@ abstract class IdentityTestCase extends TestCase
     {
         $number = User::count() + 1;
 
-        return User::factory()->create(array_replace([
+        return $this->createStaff(array_replace([
             'nama' => 'Customer '.$number,
             'email' => 'identity'.$number.'@example.com',
             'no_hp' => '081200000'.str_pad((string) $number, 3, '0', STR_PAD_LEFT),

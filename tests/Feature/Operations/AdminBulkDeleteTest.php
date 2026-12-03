@@ -91,12 +91,16 @@ class AdminBulkDeleteTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
-        $cas1 = Cassier::create(['name' => 'Kasir 1', 'email' => 'kasir1@test.com', 'password' => bcrypt('password'), 'status' => 'Active']);
-        $cas2 = Cassier::create(['name' => 'Kasir 2', 'email' => 'kasir2@test.com', 'password' => bcrypt('password'), 'status' => 'Active']);
-
-        $untouched = $cas1->replicate();
-        $untouched->email = 'unselected@example.test';
-        $untouched->save();
+        $user1 = $this->createStaff(['role' => 'kasir', 'email' => 'kasir1@test.com']);
+        $user2 = $this->createStaff(['role' => 'kasir', 'email' => 'kasir2@test.com']);
+        $other = $this->createStaff(['role' => 'kasir', 'email' => 'unselected@example.test']);
+        $cas1 = Cassier::where('user_id', $user1->user_id)->firstOrFail();
+        $cas2 = Cassier::where('user_id', $user2->user_id)->firstOrFail();
+        $untouched = Cassier::where('user_id', $other->user_id)->firstOrFail();
+        $untouched->update(['email' => 'unselected-mirror@example.test']);
+        $cas1->update(['email' => $other->email]);
+        $protected = User::factory()->create(['role' => 'admin', 'email' => 'protected@example.test']);
+        $cas2->update(['email' => $protected->email]);
 
         $response = $this->actingAs($admin)->post(route('cassiers.bulk-delete'), [
             'ids' => [$cas1->id, $cas2->id]
@@ -106,6 +110,10 @@ class AdminBulkDeleteTest extends TestCase
         $this->assertDatabaseMissing('cassiers', ['id' => $cas1->id]);
         $this->assertDatabaseMissing('cassiers', ['id' => $cas2->id]);
         $this->assertDatabaseHas('cassiers', ['id' => $untouched->id]);
+        $this->assertDatabaseMissing('users', ['user_id' => $user1->user_id]);
+        $this->assertDatabaseMissing('users', ['user_id' => $user2->user_id]);
+        $this->assertDatabaseHas('users', ['user_id' => $other->user_id]);
+        $this->assertDatabaseHas('users', ['user_id' => $protected->user_id, 'role' => 'admin']);
     }
 
     public function test_admin_can_bulk_delete_orders(): void
@@ -182,7 +190,7 @@ class AdminBulkDeleteTest extends TestCase
             ['products.bulk-delete', Produk::create(['nama_produk' => 'Keep product', 'harga' => 10000, 'status_produk' => '5']), 'produks', 'id_produk'],
             ['categories.bulk-delete', Kategori::create(['nama_kategori' => 'Keep category', 'gambar_kategori' => 'dummy.png']), 'kategoris', 'id_kategori'],
             ['customers.bulk-delete', Customer::create(['name' => 'Keep customer', 'status' => 'Active']), 'customers', 'id'],
-            ['cassiers.bulk-delete', Cassier::create(['name' => 'Keep cashier', 'email' => 'keep@example.test', 'password' => bcrypt('password'), 'status' => 'Active']), 'cassiers', 'id'],
+            ['cassiers.bulk-delete', Cassier::where('user_id', $this->createStaff(['role' => 'kasir'])->user_id)->firstOrFail(), 'cassiers', 'id'],
             ['orders.bulk-delete', Pesanan::create(['order_number' => 'KEEP-ORDER', 'customer_name' => 'Buyer', 'total' => 10000]), 'pesanans', 'id'],
             ['returs.bulk-delete', Retur::create(['order_id' => 'KEEP-RETURN', 'customer_name' => 'Buyer', 'product_name' => 'Cake', 'reason' => 'Damaged', 'return_date' => '2026-11-25', 'status' => 'New']), 'returs', 'id'],
         ];
@@ -194,6 +202,30 @@ class AdminBulkDeleteTest extends TestCase
             }
             $this->postJson(route($route), ['ids' => [$id, 999999]])->assertUnprocessable()->assertJsonValidationErrors('ids.1');
             $this->assertDatabaseHas($table, [$key => $id]);
+        }
+    }
+
+    public function test_cashier_bulk_deletion_failure_rolls_back_all_selected_identities(): void
+    {
+        $first = $this->createStaff(['role' => 'kasir']);
+        $second = $this->createStaff(['role' => 'kasir']);
+        $profiles = Cassier::whereIn('user_id', [$first->user_id, $second->user_id])->get();
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $dispatcher = User::getEventDispatcher();
+        User::setEventDispatcher(clone $dispatcher);
+        User::deleted(static function (User $user) use ($second): void {
+            if ($user->user_id === $second->user_id) {
+                throw new \RuntimeException('Second user deletion failed');
+            }
+        });
+        try {
+            $this->post(route('cassiers.bulk-delete'), ['ids' => $profiles->modelKeys()])->assertServerError();
+        } finally {
+            User::setEventDispatcher($dispatcher);
+        }
+        foreach ($profiles as $profile) {
+            $this->assertDatabaseHas('cassiers', ['id' => $profile->id, 'user_id' => $profile->user_id]);
+            $this->assertDatabaseHas('users', ['user_id' => $profile->user_id]);
         }
     }
 }

@@ -109,7 +109,7 @@ class CategoryManagementTest extends CatalogTestCase
         $category = $this->category();
         $this->get(route('categories.index'))->assertRedirect(route('login'));
         foreach (['pelanggan', 'kasir'] as $role) {
-            $this->actingAs(User::factory()->create(['role' => $role]));
+            $this->actingAs($this->createStaff(['role' => $role]));
             $this->getJson(route('categories.index'))->assertForbidden();
             $this->putJson(route('categories.update', $category), ['nama_kategori' => 'Tampered'])->assertForbidden();
             $this->deleteJson(route('categories.destroy', $category))->assertForbidden();

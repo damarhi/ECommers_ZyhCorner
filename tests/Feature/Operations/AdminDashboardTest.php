@@ -26,7 +26,7 @@ class AdminDashboardTest extends TestCase
 
     public function test_kasir_sees_shift_dashboard_without_owner_weekly_omzet(): void
     {
-        $kasir = User::factory()->create(['role' => 'kasir', 'nama' => 'Kasir Shift Pagi']);
+        $kasir = $this->createStaff(['role' => 'kasir', 'nama' => 'Kasir Shift Pagi']);
 
         Pesanan::create([
             'order_number' => 'POS-SHIFT-01',

@@ -65,7 +65,7 @@ class ExportRowsTest extends TestCase
 
     public function test_cashier_cannot_download_owner_sales_or_customer_exports(): void
     {
-        $this->actingAs(User::factory()->create(['role' => 'kasir']));
+        $this->actingAs($this->createStaff(['role' => 'kasir']));
         $this->getJson(route('export.all-sales'))->assertForbidden();
         $this->getJson(route('export.customers'))->assertForbidden();
     }

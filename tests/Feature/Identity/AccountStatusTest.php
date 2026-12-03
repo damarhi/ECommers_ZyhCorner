@@ -71,7 +71,8 @@ class AccountStatusTest extends IdentityTestCase
     public function test_deactivated_cashier_cannot_login_and_reactivation_restores_access(): void
     {
         $user = $this->identity(['role' => 'kasir']);
-        $cashier = Cassier::create(['name' => $user->nama, 'email' => $user->email, 'password' => $user->password, 'status' => 'Deactive']);
+        $cashier = Cassier::where('user_id', $user->user_id)->firstOrFail();
+        $cashier->update(['email' => 'stale-profile@example.test', 'status' => 'Deactive']);
         $this->post(route('login.post'), ['email' => $user->email, 'password' => 'secret123'])->assertSessionHasErrors('email');
         $this->assertGuest();
         $cashier->update(['status' => 'Active']);
@@ -99,5 +100,46 @@ class AccountStatusTest extends IdentityTestCase
         }
         $this->assertGuest();
         $this->assertDatabaseCount('user_addresses', 0);
+    }
+
+    public function test_cashier_without_profile_cannot_login_even_when_another_active_profile_matches_email(): void
+    {
+        $user = $this->identity(['role' => 'kasir']);
+        Cassier::where('user_id', $user->user_id)->delete();
+        $other = $this->identity(['role' => 'kasir']);
+        Cassier::where('user_id', $other->user_id)->update(['email' => $user->email]);
+
+        $this->post(route('login.post'), ['email' => $user->email, 'password' => 'secret123'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public static function unavailableProfiles(): array
+    {
+        return [
+            'inactive html' => ['Deactive', 'html'],
+            'inactive json' => ['Deactive', 'json'],
+            'missing html' => [null, 'html'],
+            'missing json' => [null, 'json'],
+        ];
+    }
+
+    #[DataProvider('unavailableProfiles')]
+    public function test_unavailable_cashier_profile_terminates_existing_session(?string $status, string $format): void
+    {
+        $user = $this->identity(['role' => 'kasir']);
+        $cashier = Cassier::where('user_id', $user->user_id)->firstOrFail();
+        $this->actingAs($user)->get(route('orders.index'))->assertOk();
+        if ($status === null) {
+            $cashier->delete();
+        } else {
+            $cashier->update(['status' => $status]);
+        }
+        $response = $format === 'json' ? $this->getJson(route('orders.index')) : $this->get(route('orders.index'));
+        if ($format === 'json') {
+            $response->assertForbidden()->assertJsonStructure(['message']);
+        } else {
+            $response->assertRedirect(route('login'))->assertSessionHasErrors('email');
+        }
+        $this->assertGuest();
     }
 }

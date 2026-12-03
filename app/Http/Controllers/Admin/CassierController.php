@@ -36,14 +36,6 @@ class CassierController extends Controller
         $hashedPassword = Hash::make($request->password);
 
         DB::transaction(function () use ($request, $imagePath, $hashedPassword) {
-            Cassier::create([
-                'name' => $request->name,
-                'email' => $request->email,
-                'password' => $hashedPassword,
-                'status' => $request->status,
-                'image' => $imagePath,
-            ]);
-
             $user = new User();
             $user->forceFill([
                 'nama' => $request->name,
@@ -52,6 +44,13 @@ class CassierController extends Controller
                 'role' => 'kasir',
                 'no_hp' => null,
             ])->save();
+            Cassier::create([
+                'user_id' => $user->user_id,
+                'name' => $request->name,
+                'email' => $request->email,
+                'status' => $request->status,
+                'image' => $imagePath,
+            ]);
         });
 
         return redirect()->route('cassiers.index')->with('success', 'Cassier added successfully!');
@@ -60,9 +59,9 @@ class CassierController extends Controller
     public function update(Request $request, $id)
     {
         $cassier = Cassier::findOrFail($id);
-        $user = User::where('email', $cassier->email)->where('role', 'kasir')->first()
-            ?? User::where('email', $cassier->email)->first();
-        $userId = $user ? $user->user_id : 'NULL';
+        $user = $cassier->user;
+        abort_unless($user && $user->role === 'kasir', 409, 'Akun pengguna kasir tidak valid.');
+        $userId = $user->user_id;
 
         $request->validate([
             'name' => 'required|string|max:255',
@@ -72,10 +71,8 @@ class CassierController extends Controller
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|extensions:jpeg,png,jpg,gif,webp|max:2048'
         ]);
 
+        $oldImage = $cassier->image;
         if ($request->hasFile('image')) {
-            if ($cassier->image) {
-                Storage::disk('public')->delete($cassier->image);
-            }
             $cassier->image = $request->file('image')->store('cassier_images', 'public');
         }
 
@@ -84,30 +81,20 @@ class CassierController extends Controller
         DB::transaction(function () use ($request, $cassier, $user, $hashedPassword) {
             $cassier->name = $request->name;
             $cassier->email = $request->email;
-            if ($hashedPassword !== null) {
-                $cassier->password = $hashedPassword;
-            }
             $cassier->status = $request->status;
             $cassier->save();
 
-            if ($user) {
-                $user->nama = $request->name;
-                $user->email = $request->email;
-                if ($hashedPassword !== null) {
-                    $user->password = $hashedPassword;
-                }
-                $user->save();
-            } else {
-                $newUser = new User();
-                $newUser->forceFill([
-                    'nama' => $request->name,
-                    'email' => $request->email,
-                    'password' => $hashedPassword ?? $cassier->password,
-                    'role' => 'kasir',
-                    'no_hp' => null,
-                ])->save();
+            $user->nama = $request->name;
+            $user->email = $request->email;
+            if ($hashedPassword !== null) {
+                $user->password = $hashedPassword;
             }
+            $user->save();
         });
+
+        if ($request->hasFile('image') && $oldImage) {
+            Storage::disk('public')->delete($oldImage);
+        }
 
         return redirect()->route('cassiers.index')->with('success', 'Cassier updated successfully!');
     }
@@ -115,17 +102,15 @@ class CassierController extends Controller
     public function destroy($id)
     {
         $cassier = Cassier::findOrFail($id);
+        $user = $cassier->user;
+        abort_unless($user && $user->role === 'kasir', 409, 'Akun pengguna kasir tidak valid.');
+        DB::transaction(function () use ($cassier, $user) {
+            $cassier->delete();
+            $user->delete();
+        });
         if ($cassier->image) {
             Storage::disk('public')->delete($cassier->image);
         }
-
-        DB::transaction(function () use ($cassier) {
-            User::where('email', $cassier->email)
-                ->where('role', 'kasir')
-                ->delete();
-
-            $cassier->delete();
-        });
 
         return redirect()->route('cassiers.index')->with('success', 'Cassier deleted successfully!');
     }
@@ -137,22 +122,20 @@ class CassierController extends Controller
             'ids.*' => 'exists:cassiers,id',
         ]);
 
-        $cassiers = Cassier::whereIn('id', $validated['ids'])->get();
-        foreach ($cassiers as $c) {
-            if ($c->image) {
-                Storage::disk('public')->delete($c->image);
-            }
-        }
-
+        $cassiers = Cassier::with('user')->whereIn('id', $validated['ids'])->get();
         DB::transaction(function () use ($cassiers) {
-            foreach ($cassiers as $c) {
-                User::where('email', $c->email)
-                    ->where('role', 'kasir')
-                    ->delete();
-                $c->delete();
+            foreach ($cassiers as $cassier) {
+                $user = $cassier->user;
+                abort_unless($user && $user->role === 'kasir', 409, 'Akun pengguna kasir tidak valid.');
+                $cassier->delete();
+                $user->delete();
             }
         });
-
+        foreach ($cassiers as $cassier) {
+            if ($cassier->image) {
+                Storage::disk('public')->delete($cassier->image);
+            }
+        }
         $count = count($validated['ids']);
         return redirect()->route('cassiers.index')->with('success', "{$count} akun kasir berhasil dihapus.");
     }

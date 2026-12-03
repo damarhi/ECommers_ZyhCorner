@@ -171,7 +171,7 @@ class AdminContactMessageTest extends TestCase
 
     public function test_reading_message_marks_unread_but_never_regresses_replied_status(): void
     {
-        $staff = User::factory()->create(['role' => 'kasir']);
+        $staff = $this->createStaff(['role' => 'kasir']);
         foreach (['Belum Dibaca' => 'Dibaca', 'Dibalas' => 'Dibalas'] as $before => $after) {
             $message = ContactMessage::create(['nama' => 'Reader', 'email' => 'reader@example.test', 'subjek' => 'Question', 'pesan' => 'Message body', 'status' => $before]);
             $this->actingAs($staff)->getJson(route('messages.show', $message->id))->assertOk()->assertJsonPath('data.status', $after)->assertJsonPath('data.pesan', 'Message body');
@@ -182,7 +182,7 @@ class AdminContactMessageTest extends TestCase
     public function test_cashier_cannot_delete_messages_individually_or_in_bulk(): void
     {
         $message = ContactMessage::create(['nama' => 'Protected', 'email' => 'protected@example.test', 'subjek' => 'Question', 'pesan' => 'Keep me', 'status' => 'Dibalas']);
-        $this->actingAs(User::factory()->create(['role' => 'kasir']))->deleteJson(route('messages.destroy', $message->id))->assertForbidden();
+        $this->actingAs($this->createStaff(['role' => 'kasir']))->deleteJson(route('messages.destroy', $message->id))->assertForbidden();
         $this->postJson(route('messages.bulk-delete'), ['ids' => [$message->id]])->assertForbidden();
         $this->assertDatabaseHas('contact_messages', ['id' => $message->id, 'status' => 'Dibalas']);
     }

@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Cassier;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -20,14 +19,9 @@ class NotificationService
         try {
             $configuredEmail = config('services.notifications.kasir_email');
 
-            $deactiveKasirEmails = Cassier::where('status', 'Deactive')
-                ->pluck('email')
-                ->filter()
-                ->toArray();
-
             $activeKasirEmails = User::where('role', 'kasir')
-                ->when(!empty($deactiveKasirEmails), function ($query) use ($deactiveKasirEmails) {
-                    $query->whereNotIn('email', $deactiveKasirEmails);
+                ->whereHas('cassier', function ($query) {
+                    $query->where('status', 'Active');
                 })
                 ->pluck('email')
                 ->filter()
