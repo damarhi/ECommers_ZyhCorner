@@ -3,8 +3,8 @@
 namespace Tests\Feature\Operations;
 
 use App\Models\Pesanan;
-use App\Models\StoreSetting;
-use App\Models\User;
+use App\Models\PengaturanToko;
+use App\Models\Pengguna;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -26,7 +26,7 @@ class AdminDashboardTest extends TestCase
 
     public function test_kasir_sees_shift_dashboard_without_owner_weekly_omzet(): void
     {
-        $kasir = $this->createStaff(['role' => 'kasir', 'nama' => 'Kasir Shift Pagi']);
+        $kasir = $this->createStaff(['role' => 'kasir', 'name' => 'Kasir Shift Pagi']);
 
         Pesanan::create([
             'order_number' => 'POS-SHIFT-01',
@@ -34,7 +34,7 @@ class AdminDashboardTest extends TestCase
             'total' => 85000,
             'payment_status' => 'Paid',
             'order_status' => 'selesai',
-            'jenis_penjualan' => 'Offline',
+            'sales_type' => 'Offline',
             'payment_method' => 'Cash',
         ])->storeItemSnapshots([
             ['name' => 'Roti Keju', 'price' => 85000, 'qty' => 1],
@@ -42,7 +42,7 @@ class AdminDashboardTest extends TestCase
 
         $response = $this->actingAs($kasir)->get(route('admin.dashboard'));
         $response->assertStatus(200);
-        $response->assertSee('Dashboard Shift Kasir');
+        $response->assertSee('Dashboard Giliran Kasir');
         $response->assertSee('Setoran POS Hari Ini');
         $response->assertSee('Rp 85.000');
         $response->assertDontSee('Penjualan Mingguan');
@@ -50,7 +50,7 @@ class AdminDashboardTest extends TestCase
 
     public function test_admin_can_access_dashboard_with_dynamic_data(): void
     {
-        $admin = User::factory()->create(['role' => 'admin', 'nama' => 'Admin Utama']);
+        $admin = Pengguna::factory()->create(['role' => 'admin', 'name' => 'Admin Utama']);
 
         // Create paid order this week
         Pesanan::create([
@@ -59,7 +59,7 @@ class AdminDashboardTest extends TestCase
             'total' => 250000,
             'payment_status' => 'Paid',
             'order_status' => 'selesai',
-            'jenis_penjualan' => 'Online',
+            'sales_type' => 'Online',
             'payment_method' => 'Midtrans',
         ])->storeItemSnapshots([
             ['name' => 'Kue Coklat', 'price' => 250000, 'qty' => 1],
@@ -78,10 +78,10 @@ class AdminDashboardTest extends TestCase
 
     public function test_invoice_renders_dynamic_store_settings(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
-        StoreSetting::set('store_name', 'Zyh Corner Official', 'Nama Toko');
-        StoreSetting::set('store_phone', '081299998888', 'No Toko');
-        StoreSetting::set('store_email', 'toko@zyhcorner.test', 'Email Toko');
+        $admin = Pengguna::factory()->create(['role' => 'admin']);
+        PengaturanToko::set('store_name', 'Zyh Corner Official', 'Nama Toko');
+        PengaturanToko::set('store_phone', '081299998888', 'No Toko');
+        PengaturanToko::set('store_email', 'toko@zyhcorner.test', 'Email Toko');
 
         $order = Pesanan::create([
             'order_number' => 'ORD-INV-999',
@@ -89,7 +89,7 @@ class AdminDashboardTest extends TestCase
             'total' => 100000,
             'payment_status' => 'Paid',
             'order_status' => 'selesai',
-            'jenis_penjualan' => 'Online',
+            'sales_type' => 'Online',
         ]);
         $order->storeItemSnapshots([['name' => 'Dessert Box', 'price' => 100000, 'qty' => 1]]);
 

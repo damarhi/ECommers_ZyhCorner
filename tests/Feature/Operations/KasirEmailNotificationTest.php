@@ -2,14 +2,14 @@
 
 namespace Tests\Feature\Operations;
 
-use App\Mail\PesananBaruKasirMail;
-use App\Mail\ProdukKadaluarsaKasirMail;
-use App\Mail\ReturProdukKasirMail;
+use App\Mail\SuratPesananBaruKasir;
+use App\Mail\SuratProdukKadaluarsaKasir;
+use App\Mail\SuratReturProdukKasir;
 use App\Models\Pesanan;
 use App\Models\Produk;
-use App\Models\ProdukKadaluarsa;
+use App\Models\ProdukKedaluwarsa;
 use App\Models\Retur;
-use App\Models\User;
+use App\Models\Pengguna;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -24,37 +24,37 @@ class KasirEmailNotificationTest extends TestCase
         config(['services.notifications.kasir_email' => 'qwertyuiopxaw@gmail.com']);
 
         $kasir = $this->createStaff([
-            'nama' => 'Kasir Zyh',
+            'name' => 'Kasir Zyh',
             'email' => 'kasir@zyhcorner.com',
-            'no_hp' => '08123456789',
+            'phone_number' => '08123456789',
             'password' => bcrypt('password'),
             'role' => 'kasir',
         ]);
 
         $kategori = \App\Models\Kategori::create([
-            'nama_kategori' => 'Kue Karamel Cat',
-            'gambar_kategori' => 'dummy.png',
+            'category_name' => 'Kue Karamel Cat',
+            'category_image' => 'dummy.png',
         ]);
 
         $product = Produk::create([
-            'id_kategori' => $kategori->id_kategori,
-            'nama_produk' => 'Kue Karamel',
-            'harga' => 50000,
-            'status_produk' => '10',
-            'jenis_produk' => 'showcase',
+            'category_id' => $kategori->category_id,
+            'product_name' => 'Kue Karamel',
+            'price' => 50000,
+            'product_status' => '10',
+            'product_type' => 'showcase',
         ]);
 
-        $pelanggan = User::factory()->create([
-            'nama' => 'Pelanggan Zyh',
+        $pelanggan = Pengguna::factory()->create([
+            'name' => 'Pelanggan Zyh',
             'email' => 'pembeli@zyhcorner.com',
-            'no_hp' => '08123456799',
+            'phone_number' => '08123456799',
             'password' => bcrypt('password'),
             'role' => 'pelanggan',
         ]);
 
         $response = $this->actingAs($pelanggan)->postJson('/checkout', [
             'items' => [
-                ['id' => $product->id_produk, 'qty' => 1]
+                ['id' => $product->product_id, 'qty' => 1]
             ],
             'payment_method' => 'COD',
             'address' => 'Jl. Test No. 123',
@@ -62,7 +62,7 @@ class KasirEmailNotificationTest extends TestCase
 
         $response->assertStatus(200);
 
-        Mail::assertSent(PesananBaruKasirMail::class, function ($mail) {
+        Mail::assertSent(SuratPesananBaruKasir::class, function ($mail) {
             return $mail->hasTo('qwertyuiopxaw@gmail.com') && $mail->hasTo('kasir@zyhcorner.com');
         });
     }
@@ -73,20 +73,20 @@ class KasirEmailNotificationTest extends TestCase
         config(['services.notifications.kasir_email' => 'qwertyuiopxaw@gmail.com']);
         \Illuminate\Support\Facades\Storage::fake('public');
 
-        $user = User::create([
-            'nama' => 'Pelanggan Test',
+        $user = Pengguna::create([
+            'name' => 'Pelanggan Test',
             'email' => 'pelanggan@gmail.com',
-            'no_hp' => '08123456780',
+            'phone_number' => '08123456780',
             'password' => bcrypt('password'),
             'role' => 'pelanggan',
         ]);
 
         $order = Pesanan::create([
             'order_number' => '#TEST12',
-            'jenis_penjualan' => 'Online',
+            'sales_type' => 'Online',
             'payment_method' => 'COD',
             'customer_name' => 'Pelanggan Test',
-            'email_pembeli' => 'pelanggan@gmail.com',
+            'buyer_email' => 'pelanggan@gmail.com',
             'payment_status' => 'Paid',
             'order_status' => 'selesai',
             'total' => 50000,
@@ -102,24 +102,24 @@ class KasirEmailNotificationTest extends TestCase
 
         $response->assertStatus(200);
 
-        $this->assertDatabaseHas('returs', [
+        $this->assertDatabaseHas('retur', [
             'customer_name' => 'Pelanggan Test',
             'order_id' => '#TEST12',
         ]);
 
         $retur = Retur::where('order_id', '#TEST12')->first();
-        $this->assertNotNull($retur->foto_retur);
-        $this->assertStringContainsString('uploads/returs/', $retur->foto_retur);
+        $this->assertNotNull($retur->return_photo);
+        $this->assertStringContainsString('uploads/retur/', $retur->return_photo);
 
-        Mail::assertSent(ReturProdukKasirMail::class, function ($mail) {
+        Mail::assertSent(SuratReturProdukKasir::class, function ($mail) {
             return $mail->hasTo('qwertyuiopxaw@gmail.com');
         });
 
         // Test admin updating return status maintains foto_retur intact
-        $admin = User::factory()->create([
-            'nama' => 'Admin Test',
+        $admin = Pengguna::factory()->create([
+            'name' => 'Admin Test',
             'email' => 'admin_test@gmail.com',
-            'no_hp' => '081234567899',
+            'phone_number' => '081234567899',
             'password' => bcrypt('password'),
             'role' => 'admin',
         ]);
@@ -133,11 +133,11 @@ class KasirEmailNotificationTest extends TestCase
             'status' => 'Accepted',
         ]);
 
-        $updateResponse->assertRedirect(route('returs.index'));
+        $updateResponse->assertRedirect(route('retur.index'));
         $retur->refresh();
         $this->assertEquals('Accepted', $retur->status);
-        $this->assertNotNull($retur->foto_retur);
-        $this->assertStringContainsString('uploads/returs/', $retur->foto_retur);
+        $this->assertNotNull($retur->return_photo);
+        $this->assertStringContainsString('uploads/retur/', $retur->return_photo);
     }
 
     public function test_produk_kadaluarsa_triggers_kasir_email_notification()
@@ -146,17 +146,17 @@ class KasirEmailNotificationTest extends TestCase
         config(['services.notifications.kasir_email' => 'qwertyuiopxaw@gmail.com']);
 
         $product = Produk::create([
-            'nama_produk' => 'Kue Expired Test',
-            'harga' => 30000,
+            'product_name' => 'Kue Expired Test',
+            'price' => 30000,
             'stok' => 5,
-            'status_produk' => 'Tersedia',
-            'jenis_produk' => 'showcase',
-            'tanggal_expired' => now()->subDay()->toDateString(),
+            'product_status' => 'Tersedia',
+            'product_type' => 'showcase',
+            'expiry_date' => now()->subDay()->toDateString(),
         ]);
 
         Produk::checkAndEmptyExpiredProducts();
 
-        Mail::assertSent(ProdukKadaluarsaKasirMail::class, function ($mail) {
+        Mail::assertSent(SuratProdukKadaluarsaKasir::class, function ($mail) {
             return $mail->hasTo('qwertyuiopxaw@gmail.com');
         });
     }

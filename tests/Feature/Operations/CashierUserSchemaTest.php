@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Operations;
 
-use App\Models\User;
+use App\Models\Pengguna;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +15,7 @@ class CashierUserSchemaTest extends TestCase
 
     private function insertProfile(?int $userId, string $email = 'profile@example.test'): void
     {
-        DB::table('cassiers')->insert(['user_id' => $userId, 'name' => 'Cashier', 'email' => $email, 'status' => 'Active']);
+        DB::table('kasir')->insert(['user_id' => $userId, 'name' => 'Cashier', 'email' => $email, 'status' => 'Active']);
     }
 
     public function test_cashier_profile_requires_user_id(): void
@@ -41,21 +41,21 @@ class CashierUserSchemaTest extends TestCase
     {
         $user = $this->createStaff(['role' => 'kasir']);
         $this->expectException(QueryException::class);
-        DB::table('users')->where('user_id', $user->user_id)->delete();
+        DB::table('pengguna')->where('user_id', $user->user_id)->delete();
     }
 
     public function test_final_schema_removes_duplicate_password_and_accepts_linked_profiles(): void
     {
         $final = require database_path('migrations/2026_12_03_000002_require_cashier_user_and_remove_duplicate_password.php');
         $final->down();
-        $user = User::factory()->create(['role' => 'kasir']);
-        DB::table('cassiers')->insert(['user_id' => $user->user_id, 'name' => 'Cashier', 'email' => $user->email, 'password' => 'legacy', 'status' => 'Active']);
+        $user = Pengguna::factory()->create(['role' => 'kasir']);
+        DB::table('kasir')->insert(['user_id' => $user->user_id, 'name' => 'Cashier', 'email' => $user->email, 'password' => 'legacy', 'status' => 'Active']);
         $final->up();
 
-        $this->assertFalse(Schema::hasColumn('cassiers', 'password'));
-        $this->assertDatabaseHas('cassiers', ['user_id' => $user->user_id]);
-        DB::table('cassiers')->where('user_id', $user->user_id)->delete();
-        $this->assertSame(1, DB::table('users')->where('user_id', $user->user_id)->delete());
+        $this->assertFalse(Schema::hasColumn('kasir', 'password'));
+        $this->assertDatabaseHas('kasir', ['user_id' => $user->user_id]);
+        DB::table('kasir')->where('user_id', $user->user_id)->delete();
+        $this->assertSame(1, DB::table('pengguna')->where('user_id', $user->user_id)->delete());
     }
     public function test_final_migration_rejects_unresolved_profiles_without_dropping_password(): void
     {
@@ -66,8 +66,8 @@ class CashierUserSchemaTest extends TestCase
             $final->up();
             $this->fail('Finalization accepted an unresolved cashier.');
         } catch (\RuntimeException $error) {
-            $this->assertTrue(Schema::hasColumn('cassiers', 'password'));
-            $this->assertDatabaseHas('cassiers', ['user_id' => null]);
+            $this->assertTrue(Schema::hasColumn('kasir', 'password'));
+            $this->assertDatabaseHas('kasir', ['user_id' => null]);
         }
     }
 
@@ -75,7 +75,7 @@ class CashierUserSchemaTest extends TestCase
     {
         $final = require database_path('migrations/2026_12_03_000002_require_cashier_user_and_remove_duplicate_password.php');
         $final->down();
-        User::factory()->create(['role' => 'kasir']);
+        Pengguna::factory()->create(['role' => 'kasir']);
         $this->expectException(\RuntimeException::class);
         $final->up();
     }

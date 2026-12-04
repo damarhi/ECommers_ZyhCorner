@@ -2,10 +2,10 @@
 
 namespace Tests\Feature\Identity;
 
-use App\Models\Customer;
-use App\Models\Otp;
-use App\Models\User;
-use App\Models\UserAddress;
+use App\Models\Pelanggan;
+use App\Models\VerifikasiOtp;
+use App\Models\Pengguna;
+use App\Models\AlamatPengguna;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -22,49 +22,49 @@ abstract class IdentityTestCase extends TestCase
         Mail::fake();
     }
 
-    protected function identity(array $attributes = []): User
+    protected function identity(array $attributes = []): Pengguna
     {
-        $number = User::count() + 1;
+        $number = Pengguna::count() + 1;
 
         return $this->createStaff(array_replace([
-            'nama' => 'Customer '.$number,
+            'name' => 'Pelanggan '.$number,
             'email' => 'identity'.$number.'@example.com',
-            'no_hp' => '081200000'.str_pad((string) $number, 3, '0', STR_PAD_LEFT),
+            'phone_number' => '081200000'.str_pad((string) $number, 3, '0', STR_PAD_LEFT),
             'role' => 'pelanggan',
             'password' => Hash::make('secret123'),
         ], $attributes));
     }
 
-    protected function customer(User $user, array $attributes = []): Customer
+    protected function customer(Pengguna $user, array $attributes = []): Pelanggan
     {
-        return Customer::create(array_replace([
+        return Pelanggan::create(array_replace([
             'user_id' => $user->user_id,
-            'name' => $user->nama,
-            'contact' => $user->no_hp,
+            'name' => $user->name,
+            'contact' => $user->phone_number,
             'status' => 'Active',
         ], $attributes));
     }
 
-    protected function address(User $user, array $attributes = []): UserAddress
+    protected function address(Pengguna $user, array $attributes = []): AlamatPengguna
     {
-        return UserAddress::create(array_replace([
+        return AlamatPengguna::create(array_replace([
             'user_id' => $user->user_id,
             'label' => 'Rumah',
-            'recipient_name' => $user->nama,
-            'recipient_phone' => $user->no_hp,
+            'recipient_name' => $user->name,
+            'recipient_phone' => $user->phone_number,
             'street_address' => 'Jl. Melati No. 1',
             'is_default' => true,
         ], $attributes));
     }
 
-    protected function pendingOtp(string $flow = 'register', array $attributes = []): Otp
+    protected function pendingOtp(string $flow = 'register', array $attributes = []): VerifikasiOtp
     {
         $pending = $flow === 'register'
-            ? ['nama' => 'New Customer', 'email' => 'new@example.com', 'no_hp' => '081234567890', 'password_hash' => Hash::make('secret123')]
-            : ['nama' => 'New Customer', 'email' => 'new@example.com', 'google_id' => 'google-new'];
+            ? ['name' => 'New Pelanggan', 'email' => 'new@example.com', 'phone_number' => '081234567890', 'password_hash' => Hash::make('secret123')]
+            : ['name' => 'New Pelanggan', 'email' => 'new@example.com', 'google_id' => 'google-new'];
         $this->withSession([$flow === 'register' ? 'register_pending' : 'google_register_pending' => $pending]);
 
-        return Otp::create(array_replace([
+        return VerifikasiOtp::create(array_replace([
             'email' => $pending['email'],
             'otp_code' => '654321',
             'attempts' => 0,

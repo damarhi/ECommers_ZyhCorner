@@ -189,7 +189,7 @@ function initModalLeafletMap(type, latVal, lngVal) {
 
 window.locateUserPosition = function(type) {
     if (!navigator.geolocation) {
-        Swal.fire({ title: 'Info', text: 'Geolocation tidak didukung oleh browser Anda.', icon: 'info' });
+        Swal.fire({ title: 'Info', text: 'Peramban Anda tidak mendukung deteksi lokasi.', icon: 'info' });
         return;
     }
 
@@ -233,7 +233,7 @@ window.locateUserPosition = function(type) {
             Swal.close();
             Swal.fire({
                 title: 'Lokasi Tidak Ditemukan',
-                text: 'Harap izinkan akses lokasi pada browser Anda.',
+                text: 'Izinkan akses lokasi di peramban Anda.',
                 icon: 'warning'
             });
         },
@@ -418,7 +418,7 @@ window.openEditAddress = function(addr) {
 
     if (idEl) idEl.value = targetAddr ? (targetAddr.id || '') : '';
     if (labelEl) labelEl.value = targetAddr ? (targetAddr.label || 'Alamat Utama') : 'Alamat Utama';
-    if (nameEl) nameEl.value = targetAddr ? (targetAddr.recipient_name || config.userNama || '') : (config.userNama || '');
+    if (nameEl) nameEl.value = targetAddr ? (targetAddr.recipient_name || config.userName || '') : (config.userName || '');
     if (phoneEl) phoneEl.value = targetAddr ? (targetAddr.recipient_phone || config.userPhone || '') : (config.userPhone || '');
     if (areaSearchEl) areaSearchEl.value = targetAddr ? (targetAddr.destination_area_name || '') : '';
     if (areaIdEl) areaIdEl.value = targetAddr ? (targetAddr.destination_area_id || '') : '';
@@ -428,7 +428,7 @@ window.openEditAddress = function(addr) {
     if (defaultEl) defaultEl.checked = targetAddr ? !!targetAddr.is_default : true;
 
     if (headerTitle) {
-        headerTitle.textContent = targetAddr && targetAddr.label ? `Edit ${targetAddr.label}` : 'Edit Alamat Pengiriman';
+        headerTitle.textContent = targetAddr && targetAddr.label ? `Ubah ${targetAddr.label}` : 'Ubah Alamat Pengiriman';
     }
 
     // Mirrored compatibility fields
@@ -467,7 +467,7 @@ window.saveAddress = function(e) {
     const id = document.getElementById('editAddrId')?.value;
 
     const streetAddress = document.getElementById('editAddrStreetAddress')?.value.trim() || document.getElementById('inputBillingAddress')?.value.trim() || '';
-    const recipientName = document.getElementById('editAddrRecipientName')?.value.trim() || config.userNama || '';
+    const recipientName = document.getElementById('editAddrRecipientName')?.value.trim() || config.userName || '';
     const recipientPhone = document.getElementById('editAddrRecipientPhone')?.value.trim() || config.userPhone || '';
     const label = document.getElementById('editAddrLabel')?.value.trim() || 'Alamat Utama';
     const areaName = document.getElementById('editAddrAreaSearch')?.value.trim() || '';
@@ -577,7 +577,7 @@ window.openAddAddressModal = function() {
     const defaultEl = document.getElementById('newAddrIsDefault');
 
     if (labelEl) labelEl.value = 'Alamat Rumah';
-    if (nameEl) nameEl.value = config.userNama || '';
+    if (nameEl) nameEl.value = config.userName || '';
     if (phoneEl) phoneEl.value = config.userPhone || '';
     if (areaSearchEl) areaSearchEl.value = '';
     if (areaIdEl) areaIdEl.value = '';
@@ -656,7 +656,7 @@ window.submitNewAddress = function(e) {
     .catch(err => {
         Swal.close();
         console.error(err);
-        Swal.fire({ title: 'Error', text: 'Koneksi ke server gagal.', icon: 'error' });
+        Swal.fire({ title: 'Kesalahan', text: 'Koneksi ke server gagal.', icon: 'error' });
     });
 };
 
@@ -1032,10 +1032,10 @@ window.openDashboardTrackingModal = function(data) {
     // Header & Meta
     const orderNumEl = document.getElementById('modalOrderNumberDisplay');
     if (orderNumEl) orderNumEl.textContent = data.order_number || '-';
-    const resiDisplayEl = document.getElementById('modalResiCodeDisplay');
-    if (resiDisplayEl) resiDisplayEl.textContent = data.resi_code || '-';
-    const resiTextEl = document.getElementById('modalResiCodeText');
-    if (resiTextEl) resiTextEl.textContent = data.resi_code || '-';
+    const trackingNumberDisplay = document.getElementById('modalResiCodeDisplay');
+    if (trackingNumberDisplay) trackingNumberDisplay.textContent = data.resi_code || '-';
+    const trackingNumberText = document.getElementById('modalResiCodeText');
+    if (trackingNumberText) trackingNumberText.textContent = data.resi_code || '-';
 
     // Courier & Recipient
     const iconEl = document.getElementById('modalCourierIcon');
@@ -1131,7 +1131,7 @@ window.openDashboardTrackingModal = function(data) {
                         <i class="fa-solid fa-flag-checkered"></i>
                     </div>
                     <div class="timeline-content">
-                        <div class="timeline-title">Pesanan Telah Tiba di Tujuan (Delivered)</div>
+                        <div class="timeline-title">Pesanan Tiba di Tujuan</div>
                         <div class="timeline-time">${data.is_completed ? (data.updated_at_formatted || 'Hari ini') + ' WIB' : 'Menunggu pesanan selesai'}</div>
                         <div class="timeline-desc">${data.is_completed ? 'Pesanan telah selesai. Terima kasih telah berbelanja di Zyh Corner!' : 'Pesanan belum selesai.'}</div>
                     </div>
@@ -1160,33 +1160,33 @@ window.closeBiteshipTrackingModal = function() {
     }
 };
 
-window.copyModalResi = function() {
+window.copyModalTrackingNumber = function() {
     if (!currentTrackingData || !currentTrackingData.resi_code) return;
     const code = currentTrackingData.resi_code;
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(code).then(() => {
-            window.showResiToast(code);
-        }).catch(() => window.fallbackCopyResi(code));
+            window.showTrackingNumberToast(code);
+        }).catch(() => window.fallbackCopyTrackingNumber(code));
     } else {
-        window.fallbackCopyResi(code);
+        window.fallbackCopyTrackingNumber(code);
     }
 };
 
-window.fallbackCopyResi = function(code) {
+window.fallbackCopyTrackingNumber = function(code) {
     const temp = document.createElement('input');
     temp.value = code;
     document.body.appendChild(temp);
     temp.select();
     try {
         document.execCommand('copy');
-        window.showResiToast(code);
+        window.showTrackingNumberToast(code);
     } catch (e) {
         console.warn('Gagal menyalin resi:', e);
     }
     document.body.removeChild(temp);
 };
 
-window.showResiToast = function(code) {
+window.showTrackingNumberToast = function(code) {
     if (typeof Swal !== 'undefined') {
         Swal.fire({
             toast: true,

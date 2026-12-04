@@ -6,16 +6,18 @@ use Illuminate\Database\Eloquent\Model;
 
 class Retur extends Model
 {
+    protected $table = 'retur';
+
     protected $fillable = [
-        'user_id', 'customer_name', 'order_id', 'reason', 'return_date', 'product_name', 'status', 'catatan_admin', 'foto_retur'
+        'user_id', 'customer_name', 'order_id', 'reason', 'return_date', 'product_name', 'status', 'admin_notes', 'return_photo'
     ];
 
     public function user()
     {
-        return $this->belongsTo(User::class, 'user_id', 'user_id');
+        return $this->belongsTo(Pengguna::class, 'user_id', 'user_id');
     }
 
-    public function scopeOwnedBy($query, User $user)
+    public function scopeOwnedBy($query, Pengguna $user)
     {
         $ownedOrderNumbers = Pesanan::ownedBy($user)
             ->pluck('order_number')
@@ -87,25 +89,12 @@ class Retur extends Model
         };
     }
 
-    /**
-     * Alias accessors for backward compatibility and Indonesian attributes
-     */
-    public function getNamaPelangganAttribute(): ?string
-    {
-        return $this->customer_name;
-    }
-
     public function getOrderNumberAttribute(): ?string
     {
         return $this->order_id;
     }
 
-    public function getAlasanAttribute(): ?string
-    {
-        return $this->reason;
-    }
-
-    public function getStatusReturAttribute(): ?string
+    public function getReturnStatusAttribute(): ?string
     {
         return $this->status;
     }

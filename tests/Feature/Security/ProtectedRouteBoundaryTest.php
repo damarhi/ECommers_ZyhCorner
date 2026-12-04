@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Security;
 
-use App\Models\User;
+use App\Models\Pengguna;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -20,10 +20,10 @@ class ProtectedRouteBoundaryTest extends TestCase
 
     public function test_every_admin_route_rejects_customer_even_with_forged_payload(): void
     {
-        $this->assertProtectedRoutesReject(User::factory()->create(), 'admin/');
+        $this->assertProtectedRoutesReject(Pengguna::factory()->create(), 'admin/');
     }
 
-    private function assertProtectedRoutesReject(?User $user, ?string $prefix = null): void
+    private function assertProtectedRoutesReject(?Pengguna $user, ?string $prefix = null): void
     {
         $customerRoutes = [
             'checkout', 'checkout.post', 'order.success', 'dashboard', 'order.history', 'order.detail',
@@ -33,12 +33,12 @@ class ProtectedRouteBoundaryTest extends TestCase
             'customer.addresses.update', 'customer.addresses.destroy', 'customer.addresses.setDefault',
         ];
         // Bind existing resources so a missing model cannot mask role enforcement.
-        \App\Models\Produk::create(['nama_produk' => 'Protected cake', 'harga' => 10000, 'status_produk' => '5']);
-        \App\Models\Kategori::create(['nama_kategori' => 'Protected category', 'gambar_kategori' => 'fixture.png']);
-        \App\Models\Diskon::create(['id_produk' => 1, 'nama_diskon' => 'Protected promo', 'tipe_diskon' => 'persen', 'nilai_diskon' => 10, 'status' => 'Aktif']);
-        \App\Models\Banner::create(['judul_banner' => 'Protected banner', 'gambar_banner' => 'fixture.png', 'posisi_banner' => 'home_hero', 'status' => 'Aktif']);
+        \App\Models\Produk::create(['product_name' => 'Protected cake', 'price' => 10000, 'product_status' => '5']);
+        \App\Models\Kategori::create(['category_name' => 'Protected category', 'category_image' => 'fixture.png']);
+        \App\Models\Diskon::create(['product_id' => 1, 'discount_name' => 'Protected promo', 'discount_type' => 'persen', 'discount_value' => 10, 'status' => 'Aktif']);
+        \App\Models\Spanduk::create(['banner_title' => 'Protected banner', 'banner_image' => 'fixture.png', 'banner_position' => 'home_hero', 'status' => 'Aktif']);
         \App\Models\Retur::create(['customer_name' => 'Buyer', 'order_id' => '#BOUNDARY', 'product_name' => 'Cake', 'reason' => 'Damaged', 'return_date' => now()->toDateString(), 'status' => 'New']);
-        $tables = ['users', 'customers', 'cassiers', 'produks', 'pesanans', 'returs', 'user_addresses', 'contact_messages'];
+        $tables = ['pengguna', 'pelanggan', 'kasir', 'produk', 'pesanan', 'retur', 'alamat_pengguna', 'pesan_kontak'];
         $before = [];
         foreach ($tables as $table) {
             $before[$table] = DB::table($table)->get()->toJson();

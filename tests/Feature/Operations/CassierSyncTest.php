@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Operations;
 
-use App\Models\Cassier;
-use App\Models\User;
+use App\Models\Kasir;
+use App\Models\Pengguna;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -15,16 +15,16 @@ class CassierSyncTest extends TestCase
 
     public function test_adding_cassier_creates_linked_user_with_authoritative_credentials(): void
     {
-        $this->actingAs(User::factory()->create(['role' => 'admin']))
+        $this->actingAs(Pengguna::factory()->create(['role' => 'admin']))
             ->post(route('cassiers.store'), ['name' => 'Budi Kasir', 'email' => 'budi@example.test', 'password' => 'password123', 'status' => 'Active'])
-            ->assertRedirect(route('cassiers.index'));
+            ->assertRedirect(route('kasir.index'));
 
-        $cassier = Cassier::where('email', 'budi@example.test')->firstOrFail();
-        $user = User::findOrFail($cassier->user_id);
-        $this->assertSame('Budi Kasir', $user->nama);
+        $cassier = Kasir::where('email', 'budi@example.test')->firstOrFail();
+        $user = Pengguna::findOrFail($cassier->user_id);
+        $this->assertSame('Budi Kasir', $user->name);
         $this->assertSame($user->email, $cassier->email);
         $this->assertSame('kasir', $user->role);
-        $this->assertNull($user->no_hp);
+        $this->assertNull($user->phone_number);
         $this->assertTrue(Hash::check('password123', $user->password));
     }
 
@@ -36,32 +36,32 @@ class CassierSyncTest extends TestCase
     #[DataProvider('protectedRoles')]
     public function test_adding_cassier_cannot_take_over_an_existing_account(string $role): void
     {
-        $protected = User::factory()->create(['role' => $role, 'email' => 'taken@example.test']);
+        $protected = Pengguna::factory()->create(['role' => $role, 'email' => 'taken@example.test']);
         $before = $protected->fresh()->getAttributes();
-        $this->actingAs(User::factory()->create(['role' => 'admin']))
+        $this->actingAs(Pengguna::factory()->create(['role' => 'admin']))
             ->post(route('cassiers.store'), ['name' => 'Intruder', 'email' => $protected->email, 'password' => 'password123', 'status' => 'Active'])
             ->assertSessionHasErrors('email');
 
         $this->assertSame($before, $protected->fresh()->getAttributes());
-        $this->assertDatabaseCount('cassiers', 0);
-        $this->assertDatabaseCount('users', 2);
+        $this->assertDatabaseCount('kasir', 0);
+        $this->assertDatabaseCount('pengguna', 2);
     }
 
     #[DataProvider('protectedRoles')]
     public function test_update_uses_linked_id_despite_profile_email_matching_another_role(string $role): void
     {
-        $protected = User::factory()->create(['role' => $role, 'email' => 'collision@example.test']);
+        $protected = Pengguna::factory()->create(['role' => $role, 'email' => 'collision@example.test']);
         $before = $protected->fresh()->getAttributes();
         $user = $this->createStaff(['role' => 'kasir', 'email' => 'actual@example.test']);
-        $cassier = Cassier::where('user_id', $user->user_id)->firstOrFail();
+        $cassier = Kasir::where('user_id', $user->user_id)->firstOrFail();
         $cassier->update(['email' => $protected->email]);
 
-        $this->actingAs(User::factory()->create(['role' => 'admin']))
+        $this->actingAs(Pengguna::factory()->create(['role' => 'admin']))
             ->put(route('cassiers.update', $cassier->id), ['name' => 'Renamed Cashier', 'email' => 'changed@example.test', 'password' => 'new-password123', 'status' => 'Deactive'])
-            ->assertRedirect(route('cassiers.index'));
+            ->assertRedirect(route('kasir.index'));
 
-        $this->assertDatabaseHas('cassiers', ['id' => $cassier->id, 'user_id' => $user->user_id, 'name' => 'Renamed Cashier', 'email' => 'changed@example.test', 'status' => 'Deactive']);
-        $this->assertSame('Renamed Cashier', $user->fresh()->nama);
+        $this->assertDatabaseHas('kasir', ['id' => $cassier->id, 'user_id' => $user->user_id, 'name' => 'Renamed Cashier', 'email' => 'changed@example.test', 'status' => 'Deactive']);
+        $this->assertSame('Renamed Cashier', $user->fresh()->name);
         $this->assertSame('changed@example.test', $user->fresh()->email);
         $this->assertTrue(Hash::check('new-password123', $user->fresh()->password));
         $this->assertSame($before, $protected->fresh()->getAttributes());
@@ -70,14 +70,14 @@ class CassierSyncTest extends TestCase
     #[DataProvider('protectedRoles')]
     public function test_update_cannot_change_cashier_email_to_another_accounts_email(string $role): void
     {
-        $protected = User::factory()->create(['role' => $role]);
+        $protected = Pengguna::factory()->create(['role' => $role]);
         $user = $this->createStaff(['role' => 'kasir']);
-        $cassier = Cassier::where('user_id', $user->user_id)->firstOrFail();
+        $cassier = Kasir::where('user_id', $user->user_id)->firstOrFail();
         $beforeUser = $user->fresh()->getAttributes();
         $beforeCassier = $cassier->fresh()->getAttributes();
         $beforeProtected = $protected->fresh()->getAttributes();
 
-        $this->actingAs(User::factory()->create(['role' => 'admin']))
+        $this->actingAs(Pengguna::factory()->create(['role' => 'admin']))
             ->put(route('cassiers.update', $cassier->id), ['name' => 'Intruder', 'email' => $protected->email, 'password' => 'new-password123', 'status' => 'Deactive'])
             ->assertSessionHasErrors('email');
 
@@ -90,50 +90,50 @@ class CassierSyncTest extends TestCase
     {
         $user = $this->createStaff(['role' => 'kasir']);
         $other = $this->createStaff(['role' => 'kasir']);
-        $cassier = Cassier::where('user_id', $user->user_id)->firstOrFail();
-        $otherCassier = Cassier::where('user_id', $other->user_id)->firstOrFail();
+        $cassier = Kasir::where('user_id', $user->user_id)->firstOrFail();
+        $otherCassier = Kasir::where('user_id', $other->user_id)->firstOrFail();
         $otherCassier->update(['email' => 'other-mirror@example.test']);
         $cassier->update(['email' => $other->email]);
 
-        $this->actingAs(User::factory()->create(['role' => 'admin']))
-            ->delete(route('cassiers.destroy', $cassier->id))->assertRedirect(route('cassiers.index'));
+        $this->actingAs(Pengguna::factory()->create(['role' => 'admin']))
+            ->delete(route('cassiers.destroy', $cassier->id))->assertRedirect(route('kasir.index'));
 
-        $this->assertDatabaseMissing('cassiers', ['id' => $cassier->id]);
-        $this->assertDatabaseMissing('users', ['user_id' => $user->user_id]);
-        $this->assertDatabaseHas('users', ['user_id' => $other->user_id]);
-        $this->assertDatabaseHas('cassiers', ['id' => $otherCassier->id, 'user_id' => $other->user_id]);
+        $this->assertDatabaseMissing('kasir', ['id' => $cassier->id]);
+        $this->assertDatabaseMissing('pengguna', ['user_id' => $user->user_id]);
+        $this->assertDatabaseHas('pengguna', ['user_id' => $other->user_id]);
+        $this->assertDatabaseHas('kasir', ['id' => $otherCassier->id, 'user_id' => $other->user_id]);
     }
 
     #[DataProvider('protectedRoles')]
     public function test_deletion_never_removes_admin_or_customer_with_matching_profile_email(string $role): void
     {
-        $protected = User::factory()->create(['role' => $role]);
+        $protected = Pengguna::factory()->create(['role' => $role]);
         $before = $protected->fresh()->getAttributes();
         $user = $this->createStaff(['role' => 'kasir']);
-        $cassier = Cassier::where('user_id', $user->user_id)->firstOrFail();
+        $cassier = Kasir::where('user_id', $user->user_id)->firstOrFail();
         $cassier->update(['email' => $protected->email]);
-        $this->actingAs(User::factory()->create(['role' => 'admin']))
-            ->delete(route('cassiers.destroy', $cassier->id))->assertRedirect(route('cassiers.index'));
+        $this->actingAs(Pengguna::factory()->create(['role' => 'admin']))
+            ->delete(route('cassiers.destroy', $cassier->id))->assertRedirect(route('kasir.index'));
 
-        $this->assertDatabaseMissing('users', ['user_id' => $user->user_id]);
+        $this->assertDatabaseMissing('pengguna', ['user_id' => $user->user_id]);
         $this->assertSame($before, $protected->fresh()->getAttributes());
     }
 
     public function test_invalid_staff_payload_does_not_create_either_identity(): void
     {
-        $this->actingAs(User::factory()->create(['role' => 'admin']))
+        $this->actingAs(Pengguna::factory()->create(['role' => 'admin']))
             ->postJson(route('cassiers.store'), ['name' => '', 'email' => 'invalid', 'password' => '12345', 'status' => 'Blocked'])
             ->assertUnprocessable()->assertJsonValidationErrors(['name', 'email', 'password', 'status']);
-        $this->assertDatabaseCount('cassiers', 0);
-        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('kasir', 0);
+        $this->assertDatabaseCount('pengguna', 1);
     }
 
     public function test_blank_password_preserves_authoritative_user_password_when_editing_staff(): void
     {
         $user = $this->createStaff(['role' => 'kasir', 'password' => Hash::make('unchanged123')]);
-        $cassier = Cassier::where('user_id', $user->user_id)->firstOrFail();
+        $cassier = Kasir::where('user_id', $user->user_id)->firstOrFail();
         $hash = $user->password;
-        $this->actingAs(User::factory()->create(['role' => 'admin']))
+        $this->actingAs(Pengguna::factory()->create(['role' => 'admin']))
             ->put(route('cassiers.update', $cassier->id), ['name' => 'Renamed', 'email' => $user->email, 'password' => '', 'status' => 'Active'])
             ->assertSessionHasNoErrors();
         $this->assertSame($hash, $user->fresh()->password);
@@ -143,38 +143,38 @@ class CassierSyncTest extends TestCase
     {
         $this->actingAs($this->createStaff(['role' => 'kasir']))
             ->postJson(route('cassiers.store'), ['name' => 'Intruder', 'email' => 'intruder@example.test', 'password' => 'password123', 'status' => 'Active'])->assertForbidden();
-        $this->assertDatabaseMissing('cassiers', ['email' => 'intruder@example.test']);
+        $this->assertDatabaseMissing('kasir', ['email' => 'intruder@example.test']);
     }
 
     public function test_creation_failure_rolls_back_user_and_profile(): void
     {
-        $this->actingAs(User::factory()->create(['role' => 'admin']));
-        $dispatcher = Cassier::getEventDispatcher();
-        Cassier::setEventDispatcher(clone $dispatcher);
-        Cassier::created(static fn () => throw new \RuntimeException('Profile write failed'));
+        $this->actingAs(Pengguna::factory()->create(['role' => 'admin']));
+        $dispatcher = Kasir::getEventDispatcher();
+        Kasir::setEventDispatcher(clone $dispatcher);
+        Kasir::created(static fn () => throw new \RuntimeException('Profile write failed'));
         try {
             $this->post(route('cassiers.store'), ['name' => 'Failed', 'email' => 'failed@example.test', 'password' => 'password123', 'status' => 'Active'])->assertServerError();
         } finally {
-            Cassier::setEventDispatcher($dispatcher);
+            Kasir::setEventDispatcher($dispatcher);
         }
-        $this->assertDatabaseMissing('users', ['email' => 'failed@example.test']);
-        $this->assertDatabaseMissing('cassiers', ['email' => 'failed@example.test']);
+        $this->assertDatabaseMissing('pengguna', ['email' => 'failed@example.test']);
+        $this->assertDatabaseMissing('kasir', ['email' => 'failed@example.test']);
     }
 
     public function test_update_failure_rolls_back_both_identity_mirrors_and_password(): void
     {
         $user = $this->createStaff(['role' => 'kasir']);
-        $cassier = Cassier::where('user_id', $user->user_id)->firstOrFail();
+        $cassier = Kasir::where('user_id', $user->user_id)->firstOrFail();
         $beforeUser = $user->fresh()->getAttributes();
         $beforeCassier = $cassier->fresh()->getAttributes();
-        $this->actingAs(User::factory()->create(['role' => 'admin']));
-        $dispatcher = Cassier::getEventDispatcher();
-        Cassier::setEventDispatcher(clone $dispatcher);
-        Cassier::updated(static fn () => throw new \RuntimeException('Profile write failed'));
+        $this->actingAs(Pengguna::factory()->create(['role' => 'admin']));
+        $dispatcher = Kasir::getEventDispatcher();
+        Kasir::setEventDispatcher(clone $dispatcher);
+        Kasir::updated(static fn () => throw new \RuntimeException('Profile write failed'));
         try {
             $this->put(route('cassiers.update', $cassier->id), ['name' => 'Failed', 'email' => 'failed@example.test', 'password' => 'new-password123', 'status' => 'Deactive'])->assertServerError();
         } finally {
-            Cassier::setEventDispatcher($dispatcher);
+            Kasir::setEventDispatcher($dispatcher);
         }
         $this->assertSame($beforeUser, $user->fresh()->getAttributes());
         $this->assertSame($beforeCassier, $cassier->fresh()->getAttributes());
@@ -183,17 +183,17 @@ class CassierSyncTest extends TestCase
     public function test_user_deletion_failure_restores_deleted_profile(): void
     {
         $user = $this->createStaff(['role' => 'kasir']);
-        $cassier = Cassier::where('user_id', $user->user_id)->firstOrFail();
-        $this->actingAs(User::factory()->create(['role' => 'admin']));
-        $dispatcher = User::getEventDispatcher();
-        User::setEventDispatcher(clone $dispatcher);
-        User::deleted(static fn () => throw new \RuntimeException('User deletion failed'));
+        $cassier = Kasir::where('user_id', $user->user_id)->firstOrFail();
+        $this->actingAs(Pengguna::factory()->create(['role' => 'admin']));
+        $dispatcher = Pengguna::getEventDispatcher();
+        Pengguna::setEventDispatcher(clone $dispatcher);
+        Pengguna::deleted(static fn () => throw new \RuntimeException('Pengguna deletion failed'));
         try {
             $this->delete(route('cassiers.destroy', $cassier->id))->assertServerError();
         } finally {
-            User::setEventDispatcher($dispatcher);
+            Pengguna::setEventDispatcher($dispatcher);
         }
-        $this->assertDatabaseHas('users', ['user_id' => $user->user_id]);
-        $this->assertDatabaseHas('cassiers', ['id' => $cassier->id, 'user_id' => $user->user_id]);
+        $this->assertDatabaseHas('pengguna', ['user_id' => $user->user_id]);
+        $this->assertDatabaseHas('kasir', ['id' => $cassier->id, 'user_id' => $user->user_id]);
     }
 }

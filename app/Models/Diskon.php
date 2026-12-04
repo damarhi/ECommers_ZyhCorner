@@ -7,52 +7,54 @@ use Illuminate\Database\Eloquent\Model;
 
 class Diskon extends Model
 {
+    protected $table = 'diskon';
+
     use HasFactory;
 
-    protected $primaryKey = 'id_diskon';
+    protected $primaryKey = 'discount_id';
 
     protected $fillable = [
-        'id_produk',
-        'nama_diskon',
-        'tipe_diskon',
-        'nilai_diskon',
-        'tanggal_mulai',
-        'tanggal_selesai',
+        'product_id',
+        'discount_name',
+        'discount_type',
+        'discount_value',
+        'start_date',
+        'end_date',
         'status',
     ];
 
-    public function produk()
+    public function product()
     {
-        return $this->belongsTo(Produk::class, 'id_produk', 'id_produk');
+        return $this->belongsTo(Produk::class, 'product_id', 'product_id');
     }
 
-    public function getHargaSetelahDiskonAttribute()
+    public function getDiscountedPriceAttribute()
     {
-        if (!$this->produk) {
+        if (!$this->product) {
             return 0;
         }
 
-        $hargaAwal = $this->produk->harga;
-        if ($this->tipe_diskon === 'persen') {
-            $potongan = ($hargaAwal * $this->nilai_diskon) / 100;
+        $originalPrice = $this->product->price;
+        if ($this->discount_type === 'persen') {
+            $discountAmount = ($originalPrice * $this->discount_value) / 100;
         } else {
-            $potongan = $this->nilai_diskon;
+            $discountAmount = $this->discount_value;
         }
 
-        $hargaAkhir = $hargaAwal - $potongan;
-        return max(0, $hargaAkhir);
+        $finalPrice = $originalPrice - $discountAmount;
+        return max(0, $finalPrice);
     }
 
-    public function getNominalPotonganAttribute()
+    public function getDiscountAmountAttribute()
     {
-        if (!$this->produk) {
+        if (!$this->product) {
             return 0;
         }
 
-        $hargaAwal = $this->produk->harga;
-        if ($this->tipe_diskon === 'persen') {
-            return ($hargaAwal * $this->nilai_diskon) / 100;
+        $originalPrice = $this->product->price;
+        if ($this->discount_type === 'persen') {
+            return ($originalPrice * $this->discount_value) / 100;
         }
-        return $this->nilai_diskon;
+        return $this->discount_value;
     }
 }

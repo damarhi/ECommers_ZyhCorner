@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Security;
 
-use App\Services\GeoLocationService;
+use App\Services\LayananGeolokasi;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -16,8 +16,8 @@ class GeolocationBoundaryTest extends TestCase
         ])]);
 
         $expected = ['place_name' => 'Bakery', 'road' => 'Jalan Cake', 'area' => 'Village, City, Riau', 'postal_code' => '28654', 'display_name' => 'Bakery, Jalan Cake, Riau'];
-        $this->assertSame($expected, GeoLocationService::reverseGeocode(0.40384, 101.85588));
-        $this->assertSame($expected, GeoLocationService::reverseGeocode('0.40384', '101.85588'));
+        $this->assertSame($expected, LayananGeolokasi::reverseGeocode(0.40384, 101.85588));
+        $this->assertSame($expected, LayananGeolokasi::reverseGeocode('0.40384', '101.85588'));
         Http::assertSentCount(1);
         Http::assertSent(fn ($request) => $request['lat'] === 0.40384 && $request['lon'] === 101.85588);
     }
@@ -29,17 +29,17 @@ class GeolocationBoundaryTest extends TestCase
             ->pushStatus(503)
             ->push(['address' => ['road' => 'Recovered street']])]);
 
-        $this->assertNull(GeoLocationService::reverseGeocode(1, 2));
-        $this->assertNull(GeoLocationService::reverseGeocode(1, 2));
+        $this->assertNull(LayananGeolokasi::reverseGeocode(1, 2));
+        $this->assertNull(LayananGeolokasi::reverseGeocode(1, 2));
         Http::assertSentCount(1);
         $this->travel(16)->minutes();
-        $this->assertSame('Recovered street', GeoLocationService::reverseGeocode(1, 2)['road']);
+        $this->assertSame('Recovered street', LayananGeolokasi::reverseGeocode(1, 2)['road']);
         Http::assertSentCount(2);
     }
 
     public function test_zero_coordinates_do_not_contact_provider(): void
     {
-        $this->assertNull(GeoLocationService::reverseGeocode(0, 0));
+        $this->assertNull(LayananGeolokasi::reverseGeocode(0, 0));
         Http::assertNothingSent();
     }
 }

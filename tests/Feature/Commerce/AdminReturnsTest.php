@@ -17,18 +17,18 @@ class AdminReturnsTest extends CommerceTestCase
     {
         $this->actingAs($this->staff())->post(route('returs.store'), $this->payload(['photo' => UploadedFile::fake()->image('first.png')]))->assertRedirect(route('returs.index'));
         $retur = Retur::sole();
-        $oldPath = substr($retur->foto_retur, 8);
+        $oldPath = substr($retur->return_photo, 8);
         Storage::disk('public')->assertExists($oldPath);
         $this->put(route('returs.update', $retur), ['status' => 'Rejected', 'catatan_admin' => 'Outside policy', 'foto_retur' => UploadedFile::fake()->image('replacement.png')])->assertRedirect(route('returs.index'));
         $retur->refresh();
         $this->assertSame('Rejected', $retur->status);
-        $this->assertSame('Outside policy', $retur->catatan_admin);
+        $this->assertSame('Outside policy', $retur->admin_notes);
         $this->assertSame('Budi Santoso', $retur->customer_name);
         $this->assertSame('Brownies', $retur->product_name);
         Storage::disk('public')->assertMissing($oldPath);
-        Storage::disk('public')->assertExists(substr($retur->foto_retur, 8));
+        Storage::disk('public')->assertExists(substr($retur->return_photo, 8));
         $this->delete(route('returs.destroy', $retur))->assertRedirect(route('returs.index'));
-        $this->assertDatabaseCount('returs', 0);
+        $this->assertDatabaseCount('retur', 0);
         $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
@@ -41,18 +41,18 @@ class AdminReturnsTest extends CommerceTestCase
             foreach ([[], ['filter' => ''], ['filter' => 'All']] as $filter) {
                 $this->get(route('returs.index', array_merge(['search' => $search], $filter)))
                     ->assertOk()
-                    ->assertViewHas('returs', fn ($rows) => $rows->pluck('id')->all() === [$first->id])
+                    ->assertViewHas('returns', fn ($rows) => $rows->pluck('id')->all() === [$first->id])
                     ->assertDontSee('name="filter"', false);
             }
         }
-        $this->get(route('returs.index', ['filter' => 'Done']))->assertOk()->assertViewHas('returs', fn ($rows) => $rows->pluck('id')->all() === [$second->id]);
-        $this->get(route('returs.index', ['status' => ['New'], 'search' => 'Budi']))->assertOk()->assertViewHas('returs', fn ($rows) => $rows->pluck('id')->all() === [$first->id]);
-        $this->get(route('returs.index', ['filter' => 'Done', 'search' => 'Budi']))->assertOk()->assertViewHas('returs', fn ($rows) => $rows->isEmpty());
+        $this->get(route('returs.index', ['filter' => 'Done']))->assertOk()->assertViewHas('returns', fn ($rows) => $rows->pluck('id')->all() === [$second->id]);
+        $this->get(route('returs.index', ['status' => ['New'], 'search' => 'Budi']))->assertOk()->assertViewHas('returns', fn ($rows) => $rows->pluck('id')->all() === [$first->id]);
+        $this->get(route('returs.index', ['filter' => 'Done', 'search' => 'Budi']))->assertOk()->assertViewHas('returns', fn ($rows) => $rows->isEmpty());
         $this->get(route('returs.index', ['filter' => 'Done', 'search' => 'Siti']))->assertOk()
-            ->assertViewHas('returs', fn ($rows) => $rows->pluck('id')->all() === [$second->id])
+            ->assertViewHas('returns', fn ($rows) => $rows->pluck('id')->all() === [$second->id])
             ->assertSee('name="filter" value="Done"', false);
         $this->get(route('returs.index', ['filter' => 'Done', 'status' => ['New', 'Accepted'], 'search' => 'Budi']))
-            ->assertOk()->assertViewHas('returs', fn ($rows) => $rows->pluck('id')->all() === [$first->id]);
+            ->assertOk()->assertViewHas('returns', fn ($rows) => $rows->pluck('id')->all() === [$first->id]);
         foreach (['Accepted', 'Done', 'rejected'] as $status) {
             $this->patch(route('returs.update-status', $first), ['status' => $status])->assertRedirect();
             $this->assertSame(ucfirst($status), $first->fresh()->status);
@@ -63,10 +63,10 @@ class AdminReturnsTest extends CommerceTestCase
             $first->save();
             $this->assertSame($expected, $first->fresh()->status);
         }
-        $this->assertSame($first->customer_name, $first->nama_pelanggan);
+        $this->assertSame($first->customer_name, $first->customer_name);
         $this->assertSame($first->order_id, $first->order_number);
-        $this->assertSame($first->reason, $first->alasan);
-        $this->assertSame($first->status, $first->status_retur);
+        $this->assertSame($first->reason, $first->reason);
+        $this->assertSame($first->status, $first->return_status);
     }
 
     public function test_return_search_and_status_filters_survive_pagination_and_reset(): void
@@ -81,20 +81,20 @@ class AdminReturnsTest extends CommerceTestCase
         foreach ([['filter' => ''], ['filter' => 'All'], ['filter' => 'Done', 'status' => ['New', 'Accepted']]] as $filter) {
             $query = array_merge(['search' => 'Budi'], $filter);
             $response = $this->get(route('returs.index', $query))->assertOk();
-            $rows = $response->viewData('returs');
+            $rows = $response->viewData('returns');
             $this->assertSame(12, $rows->total());
             $nextUrl = $rows->nextPageUrl();
             parse_str(parse_url($nextUrl, PHP_URL_QUERY), $nextQuery);
             $expectedQuery = array_filter($query, fn ($value) => $value !== '');
             $this->assertSame(array_merge($expectedQuery, ['page' => '2']), $nextQuery);
-            $nextRows = $this->get($nextUrl)->assertOk()->viewData('returs');
+            $nextRows = $this->get($nextUrl)->assertOk()->viewData('returns');
             $actualIds = array_merge($rows->pluck('id')->all(), $nextRows->pluck('id')->all());
             $this->assertEqualsCanonicalizing($matchingIds, $actualIds);
-            $this->get(route('returs.index', $query))->assertOk()->assertViewHas('returs', fn ($reloaded) => $reloaded->pluck('id')->all() === $rows->pluck('id')->all());
+            $this->get(route('returs.index', $query))->assertOk()->assertViewHas('returns', fn ($reloaded) => $reloaded->pluck('id')->all() === $rows->pluck('id')->all());
         }
 
-        $this->get(route('returs.index'))->assertOk()->assertViewHas('returs', fn ($rows) => $rows->total() === 13);
-        $this->assertDatabaseCount('returs', 13);
+        $this->get(route('returs.index'))->assertOk()->assertViewHas('returns', fn ($rows) => $rows->total() === 13);
+        $this->assertDatabaseCount('retur', 13);
     }
 
     public function test_validation_and_bulk_delete_are_atomic_and_leave_unselected_record(): void
@@ -106,10 +106,10 @@ class AdminReturnsTest extends CommerceTestCase
         $this->putJson(route('returs.update', $first), ['status' => 'Accepted', 'catatan_admin' => str_repeat('x', 2001)])->assertUnprocessable();
         $this->postJson(route('returs.bulk-delete'), ['ids' => [$first->id, 99999]])->assertUnprocessable();
         $this->assertSame('New', $first->fresh()->status);
-        $this->assertDatabaseCount('returs', 2);
+        $this->assertDatabaseCount('retur', 2);
         $this->post(route('returs.bulk-delete'), ['ids' => [$first->id]])->assertRedirect(route('returs.index'));
-        $this->assertDatabaseMissing('returs', ['id' => $first->id]);
-        $this->assertDatabaseHas('returs', ['id' => $second->id]);
+        $this->assertDatabaseMissing('retur', ['id' => $first->id]);
+        $this->assertDatabaseHas('retur', ['id' => $second->id]);
     }
 
     public function test_export_contains_return_values_and_escapes_formula_cells(): void

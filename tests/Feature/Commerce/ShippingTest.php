@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Commerce;
 
-use App\Services\BiteshipService;
+use App\Services\LayananBiteship;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -95,12 +95,12 @@ class ShippingTest extends CommerceTestCase
 
     public function test_tracking_service_returns_provider_milestones_or_explicit_internal_fallback(): void
     {
-        $fallback = BiteshipService::getTracking('WAYBILL99', 'jne');
+        $fallback = LayananBiteship::getTracking('WAYBILL99', 'jne');
         $this->assertFalse($fallback['success']);
         $this->assertEquals('WAYBILL99', $fallback['waybill_id']);
         config(['services.biteship.api_key' => 'commerce-biteship-key']);
         Http::fake(['https://api.biteship.com/v1/trackings/WAYBILL99/couriers/jne' => Http::response(['status' => 'delivered', 'history' => [['status' => 'delivered', 'note' => 'Received by owner']]])]);
-        $tracking = BiteshipService::getTracking('WAYBILL99', 'JNE');
+        $tracking = LayananBiteship::getTracking('WAYBILL99', 'JNE');
         $this->assertTrue($tracking['success']);
         $this->assertEquals('biteship_api', $tracking['source']);
         $this->assertEquals('Received by owner', $tracking['data']['history'][0]['note']);

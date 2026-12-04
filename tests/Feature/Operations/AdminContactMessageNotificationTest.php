@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Operations;
 
-use App\Mail\PesanKontakBaruAdminMail;
-use App\Models\ContactMessage;
-use App\Models\User;
+use App\Mail\SuratPesanKontakBaruAdmin;
+use App\Models\PesanKontak;
+use App\Models\Pengguna;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -17,7 +17,7 @@ class AdminContactMessageNotificationTest extends TestCase
     {
         Mail::fake();
 
-        $admin = User::factory()->create([
+        $admin = Pengguna::factory()->create([
             'role' => 'admin',
             'email' => 'admin_test@zyhcorner.com',
         ]);
@@ -31,14 +31,14 @@ class AdminContactMessageNotificationTest extends TestCase
 
         $response->assertSessionHas('success');
 
-        $this->assertDatabaseHas('contact_messages', [
-            'nama' => 'Budi Santoso',
+        $this->assertDatabaseHas('pesan_kontak', [
+            'name' => 'Budi Santoso',
             'email' => 'budi@example.com',
-            'subjek' => 'Pertanyaan Pemesanan Kue Ultah',
+            'subject' => 'Pertanyaan Pemesanan Kue Ultah',
             'status' => 'Belum Dibaca',
         ]);
 
-        Mail::assertSent(PesanKontakBaruAdminMail::class, function ($mail) use ($admin) {
+        Mail::assertSent(SuratPesanKontakBaruAdmin::class, function ($mail) use ($admin) {
             return $mail->hasTo($admin->email) &&
                    $mail->messageData->email === 'budi@example.com';
         });
@@ -48,7 +48,7 @@ class AdminContactMessageNotificationTest extends TestCase
     {
         Mail::fake();
 
-        User::factory()->create([
+        Pengguna::factory()->create([
             'role' => 'admin',
             'email' => 'admin_ajax@zyhcorner.com',
         ]);
@@ -65,28 +65,28 @@ class AdminContactMessageNotificationTest extends TestCase
             'success' => true,
         ]);
 
-        $this->assertDatabaseHas('contact_messages', [
-            'nama' => 'Siti Nurhaliza',
+        $this->assertDatabaseHas('pesan_kontak', [
+            'name' => 'Siti Nurhaliza',
             'email' => 'siti@example.com',
         ]);
 
-        Mail::assertSent(PesanKontakBaruAdminMail::class, function ($mail) {
+        Mail::assertSent(SuratPesanKontakBaruAdmin::class, function ($mail) {
             return $mail->messageData->email === 'siti@example.com' &&
-                   $mail->messageData->subjek === 'Kerjasama Catering Acara';
+                   $mail->messageData->subject === 'Kerjasama Catering Acara';
         });
     }
 
     public function test_mailable_renders_expected_content_and_subject(): void
     {
-        $message = ContactMessage::create([
-            'nama' => 'Dewi Lestari',
+        $message = PesanKontak::create([
+            'name' => 'Dewi Lestari',
             'email' => 'dewi@example.com',
-            'subjek' => 'Kue Kering Lebaran',
-            'pesan' => 'Apakah ada paket hampers kue kering untuk lebaran?',
+            'subject' => 'Kue Kering Lebaran',
+            'message' => 'Apakah ada paket hampers kue kering untuk lebaran?',
             'status' => 'Belum Dibaca',
         ]);
 
-        $mailable = new PesanKontakBaruAdminMail($message);
+        $mailable = new SuratPesanKontakBaruAdmin($message);
         $mailable->build();
 
         $this->assertEquals('[Zyh Corner] Pesan Kontak Baru: Kue Kering Lebaran', $mailable->subject);
@@ -105,7 +105,7 @@ class AdminContactMessageNotificationTest extends TestCase
     {
         Mail::fake();
         $this->postJson(route('contact.send'), ['nama' => '', 'email' => 'invalid', 'subjek' => '', 'pesan' => ''])->assertUnprocessable()->assertJsonValidationErrors(['nama', 'email', 'subjek', 'pesan']);
-        $this->assertDatabaseCount('contact_messages', 0);
+        $this->assertDatabaseCount('pesan_kontak', 0);
         Mail::assertNothingSent();
     }
 
@@ -113,6 +113,6 @@ class AdminContactMessageNotificationTest extends TestCase
     {
         Mail::shouldReceive('to')->once()->andThrow(new \RuntimeException('Transport unavailable'));
         $this->postJson(route('contact.send'), ['nama' => 'Sender', 'email' => 'sender@example.test', 'subjek' => 'Delivery question', 'pesan' => 'Please confirm delivery availability.'])->assertOk()->assertJsonPath('success', true);
-        $this->assertDatabaseHas('contact_messages', ['email' => 'sender@example.test', 'status' => 'Belum Dibaca']);
+        $this->assertDatabaseHas('pesan_kontak', ['email' => 'sender@example.test', 'status' => 'Belum Dibaca']);
     }
 }

@@ -1,7 +1,7 @@
 <?php
 
-use App\Providers\AppServiceProvider;
+use App\Providers\PenyediaLayananAplikasi;
 
 return [
-    AppServiceProvider::class,
+    PenyediaLayananAplikasi::class,
 ];

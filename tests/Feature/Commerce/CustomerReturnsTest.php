@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Commerce;
 
-use App\Mail\ReturProdukKasirMail;
+use App\Mail\SuratReturProdukKasir;
 use App\Models\Retur;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -31,9 +31,9 @@ class CustomerReturnsTest extends CommerceTestCase
         $this->assertSame('Historical Brownies', $retur->product_name);
         $this->assertSame('Damaged cake - Packaging crushed', $retur->reason);
         $this->assertSame('New', $retur->status);
-        Storage::disk('public')->assertExists(substr($retur->foto_retur, 8));
+        Storage::disk('public')->assertExists(substr($retur->return_photo, 8));
         $this->postJson(route('order.return.submit', $order), ['reason' => 'Again'])->assertStatus(400);
-        $this->assertDatabaseCount('returs', 1);
+        $this->assertDatabaseCount('retur', 1);
         $this->get(route('order.return', $order))->assertRedirect(route('order.detail', $order));
         $this->get(route('return.detail', $retur))->assertOk()->assertViewHas('items', fn ($items) => count($items) === 1 && $items[0]['qty'] === 2 && $items[0]['subtotal'] === 100000.0);
     }
@@ -45,7 +45,7 @@ class CustomerReturnsTest extends CommerceTestCase
         $order = $this->order($owner, ['order_status' => 'selesai', 'updated_at' => now()->subSeconds($seconds)]);
         $response = $this->actingAs($owner)->postJson(route('order.return.submit', $order), ['reason' => 'Damaged']);
         $response->assertStatus($allowed ? 200 : 400);
-        $this->assertDatabaseCount('returs', $allowed ? 1 : 0);
+        $this->assertDatabaseCount('retur', $allowed ? 1 : 0);
     }
 
     public static function timeBoundaries(): array
@@ -59,11 +59,11 @@ class CustomerReturnsTest extends CommerceTestCase
         $order = $this->order($owner);
         $this->actingAs($owner)->postJson(route('order.return.submit', $order), ['reason' => 'Damaged'])->assertStatus(400);
         $this->get(route('order.return', $order))->assertRedirect(route('order.detail', $order));
-        $retur = Retur::create(['user_id' => $owner->user_id, 'customer_name' => $owner->nama, 'order_id' => $order->order_number, 'reason' => 'Damaged', 'product_name' => 'Brownies', 'return_date' => now(), 'status' => 'New']);
+        $retur = Retur::create(['user_id' => $owner->user_id, 'customer_name' => $owner->name, 'order_id' => $order->order_number, 'reason' => 'Damaged', 'product_name' => 'Brownies', 'return_date' => now(), 'status' => 'New']);
         $this->actingAs($this->customer())->get(route('return.detail', $retur))->assertNotFound();
         $this->get(route('order.return', $order))->assertNotFound();
         $this->postJson(route('order.return.submit', $order), ['reason' => 'Damaged'])->assertNotFound();
-        $this->assertDatabaseCount('returs', 1);
+        $this->assertDatabaseCount('retur', 1);
     }
 
     public function test_invalid_reason_description_and_uploads_leave_no_return_or_files(): void
@@ -71,28 +71,28 @@ class CustomerReturnsTest extends CommerceTestCase
         $owner = $this->customer();
         $order = $this->order($owner, ['order_status' => 'selesai']);
         $this->actingAs($owner);
-        foreach ([[], ['reason' => str_repeat('a', 256)], ['reason' => 'Damage', 'description' => str_repeat('a', 1001)], ['reason' => 'Damage', 'photo' => UploadedFile::fake()->create('bad.php', 1, 'application/x-php')], ['reason' => 'Damage', 'foto_retur' => UploadedFile::fake()->image('large.jpg')->size(5121)], ['reason' => 'Damage', 'unexpected' => UploadedFile::fake()->image('other.png')]] as $payload) {
+        foreach ([[], ['reason' => str_repeat('a', 256)], ['reason' => 'Damage', 'description' => str_repeat('a', 1001)], ['reason' => 'Damage', 'photo' => UploadedFile::fake()->create('bad.php', 1, 'application/x-php')], ['reason' => 'Damage', 'return_photo' => UploadedFile::fake()->image('large.jpg')->size(5121)], ['reason' => 'Damage', 'unexpected' => UploadedFile::fake()->image('other.png')]] as $payload) {
             $this->postJson(route('order.return.submit', $order), $payload)->assertUnprocessable();
         }
-        $this->assertDatabaseCount('returs', 0);
+        $this->assertDatabaseCount('retur', 0);
         $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
     public function test_database_failure_after_insert_rolls_back_return_and_removes_only_new_evidence(): void
     {
         $owner = $this->customer();
-        $product = $this->product(['status_produk' => '7']);
+        $product = $this->product(['product_status' => '7']);
         $order = $this->order($owner, [
             'order_status' => 'selesai', 'payment_status' => 'Paid',
-            'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]],
+            'items' => [['id' => $product->product_id, 'name' => $product->product_name, 'price' => 50000, 'qty' => 2]],
         ]);
         $originalOrder = $order->fresh()->getAttributes();
         $originalItems = $order->itemSnapshots();
         Storage::disk('public')->put('uploads/returs/existing.png', 'existing evidence');
         $insertObserved = false;
         Event::listen('eloquent.created: '.Retur::class, function (Retur $retur) use (&$insertObserved): void {
-            $this->assertDatabaseHas('returs', ['id' => $retur->id]);
-            Storage::disk('public')->assertExists(substr($retur->foto_retur, 8));
+            $this->assertDatabaseHas('retur', ['id' => $retur->id]);
+            Storage::disk('public')->assertExists(substr($retur->return_photo, 8));
             $insertObserved = true;
             DB::statement('INSERT INTO missing_return_submission_table (id) VALUES (1)');
         });
@@ -102,12 +102,12 @@ class CustomerReturnsTest extends CommerceTestCase
         ])->assertStatus(500)->assertJsonPath('success', false);
 
         $this->assertTrue($insertObserved, 'The injected database failure must occur after the return was inserted.');
-        $this->assertDatabaseCount('returs', 0);
-        $this->assertSame(['uploads/returs/existing.png'], Storage::disk('public')->allFiles());
+        $this->assertDatabaseCount('retur', 0);
+        $this->assertSame(['uploads/retur/existing.png'], Storage::disk('public')->allFiles());
         $this->assertSame('existing evidence', Storage::disk('public')->get('uploads/returs/existing.png'));
         $this->assertSame($originalOrder, $order->fresh()->getAttributes());
         $this->assertSame($originalItems, $order->fresh()->itemSnapshots());
-        $this->assertSame(7, $product->fresh()->stok);
+        $this->assertSame(7, $product->fresh()->stock);
         Mail::assertNothingSent();
     }
 
@@ -130,7 +130,7 @@ class CustomerReturnsTest extends CommerceTestCase
             'reason' => 'Damaged', 'foto_retur' => UploadedFile::fake()->image('evidence.png'),
         ])->assertStatus(500)->assertJsonPath('success', false);
 
-        $this->assertDatabaseCount('returs', 0);
+        $this->assertDatabaseCount('retur', 0);
         $this->assertSame([], $publicDisk->allFiles());
         Mail::assertNothingSent();
     }
@@ -143,10 +143,10 @@ class CustomerReturnsTest extends CommerceTestCase
     public function test_notification_failure_happens_after_commit_and_preserves_return_evidence_and_business_state(): void
     {
         $owner = $this->customer();
-        $product = $this->product(['status_produk' => '7']);
+        $product = $this->product(['product_status' => '7']);
         $order = $this->order($owner, [
             'order_status' => 'selesai', 'payment_status' => 'Paid',
-            'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]],
+            'items' => [['id' => $product->product_id, 'name' => $product->product_name, 'price' => 50000, 'qty' => 2]],
         ]);
         $originalOrder = $order->fresh()->getAttributes();
         $originalItems = $order->itemSnapshots();
@@ -154,11 +154,11 @@ class CustomerReturnsTest extends CommerceTestCase
         $notificationObserved = false;
         config(['services.notifications.kasir_email' => 'cashier@example.test']);
         Mail::shouldReceive('to')->once()->with(['cashier@example.test'])->andReturnSelf();
-        Mail::shouldReceive('send')->once()->with(Mockery::type(ReturProdukKasirMail::class))
-            ->andReturnUsing(function (ReturProdukKasirMail $mail) use (&$notificationObserved, $transactionLevel): void {
+        Mail::shouldReceive('send')->once()->with(Mockery::type(SuratReturProdukKasir::class))
+            ->andReturnUsing(function (SuratReturProdukKasir $mail) use (&$notificationObserved, $transactionLevel): void {
                 $this->assertSame($transactionLevel, DB::transactionLevel(), 'Notification must run outside the return business transaction.');
-                $this->assertDatabaseHas('returs', ['id' => $mail->retur->id]);
-                Storage::disk('public')->assertExists(substr($mail->retur->foto_retur, 8));
+                $this->assertDatabaseHas('retur', ['id' => $mail->return->id]);
+                Storage::disk('public')->assertExists(substr($mail->return->return_photo, 8));
                 $notificationObserved = true;
                 throw new RuntimeException('Notification transport unavailable.');
             });
@@ -170,10 +170,10 @@ class CustomerReturnsTest extends CommerceTestCase
         $this->assertTrue($notificationObserved);
         $retur = Retur::sole();
         $this->assertSame('New', $retur->status);
-        Storage::disk('public')->assertExists(substr($retur->foto_retur, 8));
+        Storage::disk('public')->assertExists(substr($retur->return_photo, 8));
         $this->assertSame($originalOrder, $order->fresh()->getAttributes());
         $this->assertSame($originalItems, $order->fresh()->itemSnapshots());
-        $this->assertSame(7, $product->fresh()->stok);
+        $this->assertSame(7, $product->fresh()->stock);
     }
 
     #[DataProvider('existingReturnStatuses')]
@@ -182,7 +182,7 @@ class CustomerReturnsTest extends CommerceTestCase
         $owner = $this->customer();
         $order = $this->order($owner, ['order_status' => 'selesai', 'payment_status' => 'Paid']);
         $retur = Retur::create([
-            'user_id' => $owner->user_id, 'customer_name' => $owner->nama,
+            'user_id' => $owner->user_id, 'customer_name' => $owner->name,
             'order_id' => $order->order_number, 'reason' => 'Existing return',
             'product_name' => 'Historical Brownies', 'return_date' => now()->toDateString(), 'status' => $status,
         ]);
@@ -192,7 +192,7 @@ class CustomerReturnsTest extends CommerceTestCase
             'reason' => 'Again', 'photo' => UploadedFile::fake()->image('duplicate.png'),
         ])->assertStatus(400)->assertJsonPath('message', 'Pesanan ini sudah pernah diajukan retur.');
 
-        $this->assertDatabaseCount('returs', 1);
+        $this->assertDatabaseCount('retur', 1);
         $this->assertSame($status, $retur->fresh()->status);
         $this->assertSame($originalOrder, $order->fresh()->getAttributes());
         $this->assertSame([], Storage::disk('public')->allFiles());

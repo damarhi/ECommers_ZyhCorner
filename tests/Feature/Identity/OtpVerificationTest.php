@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Identity;
 
-use App\Models\Otp;
-use App\Models\User;
+use App\Models\VerifikasiOtp;
+use App\Models\Pengguna;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -31,20 +31,20 @@ class OtpVerificationTest extends IdentityTestCase
         $this->pendingOtp($flow);
         $this->get($this->routeFor($flow, 'form'))->assertOk()->assertSee('new@example.com');
         $this->post($this->routeFor($flow), ['otp' => '654321'])->assertRedirect('/')->assertSessionMissing($this->pendingKey($flow));
-        $user = User::where('email', 'new@example.com')->firstOrFail();
+        $user = Pengguna::where('email', 'new@example.com')->firstOrFail();
         $this->assertSame('pelanggan', $user->role);
-        $this->assertSame('New Customer', $user->nama);
+        $this->assertSame('New Pelanggan', $user->name);
         $this->assertAuthenticatedAs($user);
         if ($flow === 'register') {
             $this->assertTrue(Hash::check('secret123', $user->password));
         } else {
             $this->assertSame('google-new', $user->google_id);
         }
-        $this->assertDatabaseCount('otp_verifications', 0);
+        $this->assertDatabaseCount('verifikasi_otp', 0);
         $this->post(route('logout'));
         $this->post($this->routeFor($flow), ['otp' => '654321'])
             ->assertRedirect(route($flow === 'register' ? 'register' : 'login'))->assertSessionHasErrors('email');
-        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('pengguna', 1);
         $this->assertGuest();
     }
 
@@ -65,13 +65,13 @@ class OtpVerificationTest extends IdentityTestCase
         if ($accepted) {
             $response->assertRedirect('/');
             $this->assertAuthenticated();
-            $this->assertDatabaseCount('users', 1);
+            $this->assertDatabaseCount('pengguna', 1);
         } else {
             $response->assertSessionHasErrors('otp');
             $this->assertGuest();
-            $this->assertDatabaseCount('users', 0);
+            $this->assertDatabaseCount('pengguna', 0);
         }
-        $this->assertDatabaseCount('otp_verifications', 0);
+        $this->assertDatabaseCount('verifikasi_otp', 0);
     }
 
     #[DataProvider('flows')]
@@ -81,12 +81,12 @@ class OtpVerificationTest extends IdentityTestCase
         for ($attempt = 1; $attempt <= 5; $attempt++) {
             $this->post($this->routeFor($flow), ['otp' => '111111'])->assertSessionHasErrors('otp');
             if ($attempt < 5) {
-                $this->assertSame($attempt, Otp::findOrFail('new@example.com')->attempts);
+                $this->assertSame($attempt, VerifikasiOtp::findOrFail('new@example.com')->attempts);
             }
         }
-        $this->assertDatabaseCount('otp_verifications', 0);
+        $this->assertDatabaseCount('verifikasi_otp', 0);
         $this->post($this->routeFor($flow), ['otp' => '654321'])->assertSessionHasErrors('otp');
-        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('pengguna', 0);
         $this->assertGuest();
     }
 
@@ -106,8 +106,8 @@ class OtpVerificationTest extends IdentityTestCase
     {
         $this->pendingOtp($flow);
         $this->postJson($this->routeFor($flow), ['otp' => $code])->assertUnprocessable()->assertJsonValidationErrors('otp');
-        $this->assertSame(0, Otp::findOrFail('new@example.com')->attempts);
-        $this->assertDatabaseCount('users', 0);
+        $this->assertSame(0, VerifikasiOtp::findOrFail('new@example.com')->attempts);
+        $this->assertDatabaseCount('pengguna', 0);
         $this->assertGuest();
     }
 
@@ -118,8 +118,8 @@ class OtpVerificationTest extends IdentityTestCase
         $this->get($this->routeFor($flow, 'form'))->assertRedirect($destination)->assertSessionHasErrors('email');
         $this->post($this->routeFor($flow), ['otp' => '654321'])->assertRedirect($destination)->assertSessionHasErrors('email');
         $this->postJson($this->routeFor($flow, 'resend'))->assertUnprocessable()->assertJsonPath('success', false);
-        $this->assertDatabaseCount('users', 0);
-        $this->assertDatabaseCount('otp_verifications', 0);
+        $this->assertDatabaseCount('pengguna', 0);
+        $this->assertDatabaseCount('verifikasi_otp', 0);
     }
 
     #[DataProvider('flows')]
@@ -131,16 +131,16 @@ class OtpVerificationTest extends IdentityTestCase
         $this->travel(29)->seconds();
         $this->postJson($this->routeFor($flow, 'resend'))->assertTooManyRequests()->assertJsonPath('success', false);
         Http::assertNothingSent();
-        $this->assertSame(3, Otp::findOrFail('new@example.com')->attempts);
+        $this->assertSame(3, VerifikasiOtp::findOrFail('new@example.com')->attempts);
         $this->travel(1)->seconds();
         $this->postJson($this->routeFor($flow, 'resend'))->assertOk()->assertJsonPath('success', true);
-        $otp = Otp::findOrFail('new@example.com');
+        $otp = VerifikasiOtp::findOrFail('new@example.com');
         $this->assertSame(0, $otp->attempts);
         $this->assertNotSame('000000', (string) $otp->otp_code);
         $this->assertTrue($otp->expires_at->equalTo(now()->addMinutes(5)));
         Http::assertSent(fn ($request) => $request['to'][0]['email'] === 'new@example.com' && str_contains($request['htmlContent'], (string) $otp->otp_code));
         $this->post($this->routeFor($flow), ['otp' => '000000'])->assertSessionHasErrors('otp');
-        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('pengguna', 0);
         $this->post($this->routeFor($flow), ['otp' => (string) $otp->otp_code])->assertRedirect('/');
         $this->assertAuthenticated();
     }
@@ -153,7 +153,7 @@ class OtpVerificationTest extends IdentityTestCase
         $this->pendingOtp($flow);
         $this->travel(30)->seconds();
         $this->postJson($this->routeFor($flow, 'resend'))->assertStatus(500)->assertJsonPath('success', false);
-        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('pengguna', 0);
         $this->assertGuest();
     }
 
@@ -164,7 +164,7 @@ class OtpVerificationTest extends IdentityTestCase
             $this->post($this->routeFor($flow), ['otp' => '654321'])->assertRedirect();
         }
         $this->post($this->routeFor($flow), ['otp' => '654321'])->assertTooManyRequests();
-        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('pengguna', 0);
     }
 
     #[DataProvider('flows')]

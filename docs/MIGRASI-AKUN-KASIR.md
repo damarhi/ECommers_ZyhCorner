@@ -1,6 +1,6 @@
 # Akun kasir
 
-Identitas kasir menggunakan `cassiers.user_id`, bukan kesamaan email. Akun login dan password berasal dari `users`; `cassiers` menyimpan status serta salinan nama/email yang diperbarui bersama akun. Setiap profil wajib terhubung ke satu akun berperan `kasir`. Kasir tanpa profil aktif tidak dapat mengakses aplikasi.
+Identitas kasir menggunakan `kasir.user_id`, bukan kesamaan email. Akun login dan password berasal dari `pengguna`; `kasir` menyimpan status serta salinan nama/email yang diperbarui bersama akun. Setiap profil wajib terhubung ke satu akun berperan `kasir`. Kasir tanpa profil aktif tidak dapat mengakses aplikasi.
 
 ## Status migrasi
 
@@ -12,4 +12,4 @@ Database lama dari lingkungan lain atau backup sebelum perubahan tidak lagi dapa
 
 ## Aturan hubungan
 
-`user_id` wajib diisi dan unik. Foreign key RESTRICT mencegah penghapusan akun yang masih memiliki profil. Fitur hapus kasir menghapus profil lalu akun dalam satu transaksi. Kolom password duplikat pada `cassiers` sudah dihapus; kredensial login hanya berada di `users`.
+`user_id` wajib diisi dan unik. Foreign key RESTRICT mencegah penghapusan akun yang masih memiliki profil. Fitur hapus kasir menghapus profil lalu akun dalam satu transaksi. Kolom password duplikat pada `kasir` sudah dihapus; kredensial login hanya berada di `pengguna`.

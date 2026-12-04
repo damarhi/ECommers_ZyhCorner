@@ -4,7 +4,7 @@ namespace Tests\Feature\Identity;
 
 use App\Models\Pesanan;
 use App\Models\Produk;
-use App\Models\UserAddress;
+use App\Models\AlamatPengguna;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class AddressBookTest extends IdentityTestCase
@@ -28,19 +28,19 @@ class AddressBookTest extends IdentityTestCase
 
     public function test_first_address_is_forced_default_full_fields_round_trip_and_owner_cannot_be_forged(): void
     {
-        $user = $this->identity(['alamat' => null]);
+        $user = $this->identity(['address' => null]);
         $other = $this->identity();
         $customer = $this->customer($user);
         $response = $this->actingAs($user)->postJson(route('customer.addresses.store'), $this->payload(['user_id' => $other->user_id]))
             ->assertOk()->assertJsonPath('success', true)->assertJsonPath('address.is_default', true)->assertJsonPath('address.user_id', $user->user_id);
         $id = $response->json('address.id');
-        $this->assertDatabaseHas('user_addresses', ['id' => $id, 'postal_code' => '28288', 'notes' => 'Pagar putih', 'latitude' => 0.51234567, 'longitude' => 101.4456789]);
-        $this->assertSame('Jl. Sudirman No. 10', $user->fresh()->alamat);
+        $this->assertDatabaseHas('alamat_pengguna', ['id' => $id, 'postal_code' => '28288', 'notes' => 'Pagar putih', 'latitude' => 0.51234567, 'longitude' => 101.4456789]);
+        $this->assertSame('Jl. Sudirman No. 10', $user->fresh()->address);
         $this->assertSame('Jl. Sudirman No. 10', $customer->fresh()->location);
         $this->putJson(route('customer.addresses.update', $id), $this->payload(['label' => 'Villa Utama', 'recipient_name' => 'Budi Updated', 'recipient_phone' => '081299990000', 'street_address' => 'Jl. Baru', 'notes' => 'Gerbang timur', 'latitude' => 0.509, 'longitude' => 101.455, 'is_default' => true]))
             ->assertOk()->assertJsonPath('address.label', 'Villa Utama')->assertJsonPath('address.notes', 'Gerbang timur');
-        $this->assertDatabaseHas('user_addresses', ['id' => $id, 'recipient_name' => 'Budi Updated', 'recipient_phone' => '081299990000', 'latitude' => 0.509, 'longitude' => 101.455]);
-        $this->assertSame('Jl. Baru', $user->fresh()->alamat);
+        $this->assertDatabaseHas('alamat_pengguna', ['id' => $id, 'recipient_name' => 'Budi Updated', 'recipient_phone' => '081299990000', 'latitude' => 0.509, 'longitude' => 101.455]);
+        $this->assertSame('Jl. Baru', $user->fresh()->address);
         $this->assertSame('Jl. Baru', $customer->fresh()->location);
     }
 
@@ -55,48 +55,48 @@ class AddressBookTest extends IdentityTestCase
         $this->assertFalse($original->fresh()->is_default);
         $this->assertSame('New Default', $customer->fresh()->location);
         $this->putJson(route('customer.addresses.update', $original->id), $this->payload(['street_address' => 'Updated Default', 'is_default' => true]))->assertOk();
-        $this->assertFalse(UserAddress::findOrFail($created)->is_default);
+        $this->assertFalse(AlamatPengguna::findOrFail($created)->is_default);
         $this->postJson(route('customer.addresses.setDefault', $created))->assertOk()->assertJsonPath('address.is_default', true);
         $this->assertFalse($original->fresh()->is_default);
-        $this->assertSame('New Default', $user->fresh()->alamat);
+        $this->assertSame('New Default', $user->fresh()->address);
         $this->assertSame('New Default', $customer->fresh()->location);
         $this->assertTrue($otherDefault->fresh()->is_default);
-        $this->assertSame(1, UserAddress::where('user_id', $user->user_id)->where('is_default', true)->count());
+        $this->assertSame(1, AlamatPengguna::where('user_id', $user->user_id)->where('is_default', true)->count());
     }
 
     public function test_nondefault_address_changes_do_not_replace_primary_profile_address(): void
     {
-        $user = $this->identity(['alamat' => 'Primary']);
+        $user = $this->identity(['address' => 'Primary']);
         $customer = $this->customer($user, ['location' => 'Primary']);
         $this->address($user, ['street_address' => 'Primary']);
         $id = $this->actingAs($user)->postJson(route('customer.addresses.store'), $this->payload())->assertOk()->assertJsonPath('address.is_default', false)->json('address.id');
         $this->putJson(route('customer.addresses.update', $id), $this->payload(['street_address' => 'Secondary Update']))->assertOk();
         $this->deleteJson(route('customer.addresses.destroy', $id))->assertOk();
-        $this->assertSame('Primary', $user->fresh()->alamat);
+        $this->assertSame('Primary', $user->fresh()->address);
         $this->assertSame('Primary', $customer->fresh()->location);
     }
 
     public function test_deleting_default_promotes_newest_remaining_address_and_synchronizes_both_profiles(): void
     {
-        $user = $this->identity(['alamat' => 'Old Default']);
+        $user = $this->identity(['address' => 'Old Default']);
         $customer = $this->customer($user, ['location' => 'Old Default']);
         $default = $this->address($user, ['street_address' => 'Old Default']);
         $this->address($user, ['street_address' => 'Older Remaining', 'is_default' => false]);
         $newest = $this->address($user, ['street_address' => 'Newest Remaining', 'is_default' => false]);
         $this->actingAs($user)->deleteJson(route('customer.addresses.destroy', $default->id))->assertOk()->assertJsonPath('success', true);
-        $this->assertDatabaseMissing('user_addresses', ['id' => $default->id]);
+        $this->assertDatabaseMissing('alamat_pengguna', ['id' => $default->id]);
         $this->assertTrue($newest->fresh()->is_default);
-        $this->assertSame('Newest Remaining', $user->fresh()->alamat);
+        $this->assertSame('Newest Remaining', $user->fresh()->address);
         $this->assertSame('Newest Remaining', $customer->fresh()->location);
     }
 
     public function test_deleting_last_default_clears_both_profiles(): void
     {
-        $user = $this->identity(['alamat' => 'Last Street']);
+        $user = $this->identity(['address' => 'Last Street']);
         $customer = $this->customer($user, ['location' => 'Last Street']);
         $address = $this->address($user);
         $this->actingAs($user)->deleteJson(route('customer.addresses.destroy', $address->id))->assertOk();
-        $this->assertNull($user->fresh()->alamat);
+        $this->assertNull($user->fresh()->address);
         $this->assertNull($customer->fresh()->location);
         $this->getJson(route('customer.addresses.index'))->assertOk()->assertJsonCount(0, 'addresses');
     }
@@ -109,8 +109,8 @@ class AddressBookTest extends IdentityTestCase
     #[DataProvider('inaccessibleAddresses')]
     public function test_foreign_and_missing_address_mutations_return_not_found_without_changing_owner(string $resource, string $action): void
     {
-        $owner = $this->identity(['alamat' => 'Owner Street']);
-        $attacker = $this->identity(['alamat' => 'Attacker Street']);
+        $owner = $this->identity(['address' => 'Owner Street']);
+        $attacker = $this->identity(['address' => 'Attacker Street']);
         $address = $this->address($owner, ['street_address' => 'Owner Street']);
         $id = $resource === 'foreign' ? $address->id : 999999;
         $this->actingAs($attacker);
@@ -121,8 +121,8 @@ class AddressBookTest extends IdentityTestCase
         };
         $response->assertNotFound();
         $this->assertSame('Owner Street', $address->fresh()->street_address);
-        $this->assertSame('Owner Street', $owner->fresh()->alamat);
-        $this->assertSame('Attacker Street', $attacker->fresh()->alamat);
+        $this->assertSame('Owner Street', $owner->fresh()->address);
+        $this->assertSame('Attacker Street', $attacker->fresh()->address);
         $this->assertTrue($address->fresh()->is_default);
     }
 
@@ -145,14 +145,14 @@ class AddressBookTest extends IdentityTestCase
     #[DataProvider('invalidAddresses')]
     public function test_invalid_create_and_update_leave_address_and_default_state_unchanged(array $changes, array $errors): void
     {
-        $user = $this->identity(['alamat' => 'Original']);
+        $user = $this->identity(['address' => 'Original']);
         $address = $this->address($user, ['street_address' => 'Original']);
         $this->actingAs($user)->postJson(route('customer.addresses.store'), $this->payload($changes))->assertUnprocessable()->assertJsonValidationErrors($errors);
         $this->putJson(route('customer.addresses.update', $address->id), $this->payload($changes))->assertUnprocessable()->assertJsonValidationErrors($errors);
-        $this->assertDatabaseCount('user_addresses', 1);
+        $this->assertDatabaseCount('alamat_pengguna', 1);
         $this->assertSame('Original', $address->fresh()->street_address);
         $this->assertTrue($address->fresh()->is_default);
-        $this->assertSame('Original', $user->fresh()->alamat);
+        $this->assertSame('Original', $user->fresh()->address);
     }
 
     public function test_address_field_maxima_are_accepted_and_notes_can_be_cleared_without_losing_default(): void
@@ -175,17 +175,17 @@ class AddressBookTest extends IdentityTestCase
     public function test_checkout_saves_requested_address_with_gps_and_persists_delivery_snapshot(): void
     {
         config(['services.biteship.api_key' => '']);
-        $user = $this->identity(['alamat' => null]);
-        $product = Produk::create(['nama_produk' => 'Bento Cake Matcha', 'harga' => 50000, 'status_produk' => '10', 'jenis_produk' => 'showcase']);
+        $user = $this->identity(['address' => null]);
+        $product = Produk::create(['product_name' => 'Bento Cake Matcha', 'price' => 50000, 'product_status' => '10', 'product_type' => 'showcase']);
         $payload = $this->payload();
         unset($payload['street_address'], $payload['label'], $payload['is_default']);
-        $this->actingAs($user)->postJson(route('checkout.post'), array_replace($payload, ['items' => [['id' => $product->id_produk, 'qty' => 1]], 'address' => 'Jl. Sudirman No. 10', 'address_label' => 'Rumah Mertua', 'payment_method' => 'COD', 'shipping_method' => 'Maxim', 'shipping_cost' => 15000, 'save_address' => true]))
+        $this->actingAs($user)->postJson(route('checkout.post'), array_replace($payload, ['items' => [['id' => $product->product_id, 'qty' => 1]], 'address' => 'Jl. Sudirman No. 10', 'address_label' => 'Rumah Mertua', 'payment_method' => 'COD', 'shipping_method' => 'Maxim', 'shipping_cost' => 15000, 'save_address' => true]))
             ->assertOk()->assertJsonPath('success', true);
-        $this->assertDatabaseHas('user_addresses', ['user_id' => $user->user_id, 'label' => 'Rumah Mertua', 'recipient_name' => 'Budi', 'street_address' => 'Jl. Sudirman No. 10', 'postal_code' => '28288', 'latitude' => 0.51234567, 'longitude' => 101.4456789]);
+        $this->assertDatabaseHas('alamat_pengguna', ['user_id' => $user->user_id, 'label' => 'Rumah Mertua', 'recipient_name' => 'Budi', 'street_address' => 'Jl. Sudirman No. 10', 'postal_code' => '28288', 'latitude' => 0.51234567, 'longitude' => 101.4456789]);
         $order = Pesanan::sole();
         $this->assertSame('Budi', $order->customer_name);
-        $this->assertSame('Jl. Sudirman No. 10 (Kode Pos: 28288)', $order->alamat_pengiriman);
-        $this->assertStringContainsString('Pagar putih', $order->catatan_pesanan);
-        $this->assertStringContainsString('https://maps.google.com/?q=0.51234567,101.4456789', $order->catatan_pesanan);
+        $this->assertSame('Jl. Sudirman No. 10 (Kode Pos: 28288)', $order->shipping_address);
+        $this->assertStringContainsString('Pagar putih', $order->order_notes);
+        $this->assertStringContainsString('https://maps.google.com/?q=0.51234567,101.4456789', $order->order_notes);
     }
 }

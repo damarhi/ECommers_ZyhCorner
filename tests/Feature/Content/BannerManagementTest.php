@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Content;
 
-use App\Models\Banner;
-use App\Models\User;
+use App\Models\Spanduk;
+use App\Models\Pengguna;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,45 +16,45 @@ class BannerManagementTest extends CatalogTestCase
         return array_replace(['judul_banner' => 'Seasonal Banner', 'subjudul' => 'Fresh Pastry Promotion', 'posisi_banner' => 'home_hero', 'link_url' => '/shop', 'urutan' => 1, 'status' => 'Aktif'], $attributes);
     }
 
-    private function banner(array $attributes = []): Banner
+    private function banner(array $attributes = []): Spanduk
     {
-        return Banner::create($this->bannerInput(array_replace(['gambar_banner' => 'banners/fixture.jpg'], $attributes)));
+        return Spanduk::create($this->bannerInput(array_replace(['banner_image' => 'spanduk/fixture.jpg'], $attributes)));
     }
 
     public function test_admin_creates_banner_and_public_home_observes_update_toggle_and_delete(): void
     {
         $this->admin();
         $this->post(route('banners.store'), $this->bannerInput(['gambar_banner' => UploadedFile::fake()->image('banner.jpg')]))
-            ->assertRedirect(route('banners.index'))->assertSessionHasNoErrors();
-        $banner = Banner::sole();
-        $image = $banner->gambar_banner;
+            ->assertRedirect(route('spanduk.index'))->assertSessionHasNoErrors();
+        $banner = Spanduk::sole();
+        $image = $banner->banner_image;
         Storage::disk('public')->assertExists($image);
-        $this->get(route('home'))->assertOk()->assertSee('Seasonal Banner')->assertSee('Fresh Pastry Promotion');
-        $this->put(route('banners.update', $banner), $this->bannerInput(['judul_banner' => 'Updated Public Banner']))->assertRedirect(route('banners.index'));
-        $this->assertSame($image, $banner->fresh()->gambar_banner);
-        $this->get(route('home'))->assertOk()->assertSee('Updated Public Banner')->assertDontSee('Seasonal Banner');
-        $this->post(route('banners.toggle', $banner))->assertRedirect(route('banners.index'));
-        $this->assertDatabaseHas('banners', ['id_banner' => $banner->id_banner, 'status' => 'Nonaktif']);
-        $this->get(route('home'))->assertOk()->assertDontSee('Updated Public Banner');
-        $this->post(route('banners.toggle', $banner))->assertRedirect(route('banners.index'));
-        $this->get(route('home'))->assertSee('Updated Public Banner');
-        $this->delete(route('banners.destroy', $banner))->assertRedirect(route('banners.index'));
-        $this->assertDatabaseCount('banners', 0);
+        $this->get(route('home'))->assertOk()->assertSee('Seasonal Spanduk')->assertSee('Fresh Pastry Promotion');
+        $this->put(route('banners.update', $banner), $this->bannerInput(['judul_banner' => 'Updated Public Banner']))->assertRedirect(route('spanduk.index'));
+        $this->assertSame($image, $banner->fresh()->banner_image);
+        $this->get(route('home'))->assertOk()->assertSee('Updated Public Spanduk')->assertDontSee('Seasonal Spanduk');
+        $this->post(route('banners.toggle', $banner))->assertRedirect(route('spanduk.index'));
+        $this->assertDatabaseHas('spanduk', ['banner_id' => $banner->banner_id, 'status' => 'Nonaktif']);
+        $this->get(route('home'))->assertOk()->assertDontSee('Updated Public Spanduk');
+        $this->post(route('banners.toggle', $banner))->assertRedirect(route('spanduk.index'));
+        $this->get(route('home'))->assertSee('Updated Public Spanduk');
+        $this->delete(route('banners.destroy', $banner))->assertRedirect(route('spanduk.index'));
+        $this->assertDatabaseCount('spanduk', 0);
         Storage::disk('public')->assertMissing($image);
-        $this->get(route('home'))->assertDontSee('Updated Public Banner');
+        $this->get(route('home'))->assertDontSee('Updated Public Spanduk');
     }
 
     public function test_replacement_deletes_old_image_and_keeps_unrelated_file(): void
     {
         $this->admin();
-        $banner = $this->banner(['gambar_banner' => 'banners/original.jpg']);
+        $banner = $this->banner(['banner_image' => 'spanduk/original.jpg']);
         Storage::disk('public')->put('banners/original.jpg', 'old');
         Storage::disk('public')->put('banners/unrelated.jpg', 'unrelated');
         $this->put(route('banners.update', $banner), $this->bannerInput(['gambar_banner' => UploadedFile::fake()->image('replacement.png')]))
-            ->assertRedirect(route('banners.index'));
-        Storage::disk('public')->assertMissing('banners/original.jpg');
-        Storage::disk('public')->assertExists($banner->fresh()->gambar_banner);
-        Storage::disk('public')->assertExists('banners/unrelated.jpg');
+            ->assertRedirect(route('spanduk.index'));
+        Storage::disk('public')->assertMissing('spanduk/original.jpg');
+        Storage::disk('public')->assertExists($banner->fresh()->banner_image);
+        Storage::disk('public')->assertExists('spanduk/unrelated.jpg');
     }
 
     public static function unsafeLinks(): array
@@ -69,7 +69,7 @@ class BannerManagementTest extends CatalogTestCase
         $banner = $this->banner();
         $this->post(route('banners.store'), $this->bannerInput(['link_url' => $link, 'gambar_banner' => UploadedFile::fake()->image('new.jpg')]))->assertSessionHasErrors('link_url');
         $this->putJson(route('banners.update', $banner), $this->bannerInput(['link_url' => $link]))->assertUnprocessable()->assertJsonValidationErrors('link_url');
-        $this->assertDatabaseCount('banners', 1);
+        $this->assertDatabaseCount('spanduk', 1);
         $this->assertSame('/shop', $banner->fresh()->link_url);
         $this->assertSame([], Storage::disk('public')->allFiles());
     }
@@ -84,54 +84,54 @@ class BannerManagementTest extends CatalogTestCase
     {
         $this->admin();
         $this->post(route('banners.store'), $this->bannerInput(['link_url' => $link, 'gambar_banner' => UploadedFile::fake()->image('banner.jpg')]))
-            ->assertRedirect(route('banners.index'))->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('banners', ['link_url' => $link]);
+            ->assertRedirect(route('spanduk.index'))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('spanduk', ['link_url' => $link]);
     }
 
     public function test_legacy_javascript_link_is_not_rendered_as_executable_destination(): void
     {
         $this->banner(['link_url' => 'javascript:alert(document.cookie)']);
-        $this->get(route('home'))->assertOk()->assertSee('Seasonal Banner')->assertDontSee('javascript:alert(document.cookie)', false);
+        $this->get(route('home'))->assertOk()->assertSee('Seasonal Spanduk')->assertDontSee('javascript:alert(document.cookie)', false);
     }
 
     public function test_public_banners_follow_position_status_and_display_order(): void
     {
-        $this->banner(['judul_banner' => 'Second Hero', 'urutan' => 2]);
-        $this->banner(['judul_banner' => 'First Hero', 'urutan' => 1]);
-        $this->banner(['judul_banner' => 'Inactive Hero', 'status' => 'Nonaktif']);
-        $this->banner(['judul_banner' => 'Shop Header Banner', 'posisi_banner' => 'shop_header']);
-        $this->banner(['judul_banner' => 'Custom Header Banner', 'posisi_banner' => 'custom_header']);
-        $this->banner(['judul_banner' => 'Popup Promotion', 'posisi_banner' => 'popup_promo']);
-        $home = $this->get(route('home'))->assertOk()->assertSeeInOrder(['First Hero', 'Second Hero'])->assertDontSee('Inactive Hero')->assertDontSee('Shop Header Banner')->assertDontSee('Custom Header Banner');
-        $this->assertSame('Popup Promotion', $home->viewData('popupBanner')->judul_banner);
-        $this->get(route('shop'))->assertOk()->assertSee('Shop Header Banner')->assertDontSee('First Hero')->assertDontSee('Custom Header Banner');
-        $this->get(route('custom-products'))->assertOk()->assertSee('Custom Header Banner')->assertDontSee('Shop Header Banner');
+        $this->banner(['banner_title' => 'Second Hero', 'sort_order' => 2]);
+        $this->banner(['banner_title' => 'First Hero', 'sort_order' => 1]);
+        $this->banner(['banner_title' => 'Inactive Hero', 'status' => 'Nonaktif']);
+        $this->banner(['banner_title' => 'Shop Header Spanduk', 'banner_position' => 'shop_header']);
+        $this->banner(['banner_title' => 'Custom Header Spanduk', 'banner_position' => 'custom_header']);
+        $this->banner(['banner_title' => 'Popup Promotion', 'banner_position' => 'popup_promo']);
+        $home = $this->get(route('home'))->assertOk()->assertSeeInOrder(['First Hero', 'Second Hero'])->assertDontSee('Inactive Hero')->assertDontSee('Shop Header Spanduk')->assertDontSee('Custom Header Spanduk');
+        $this->assertSame('Popup Promotion', $home->viewData('popupBanner')->banner_title);
+        $this->get(route('shop'))->assertOk()->assertSee('Shop Header Spanduk')->assertDontSee('First Hero')->assertDontSee('Custom Header Spanduk');
+        $this->get(route('custom-products'))->assertOk()->assertSee('Custom Header Spanduk')->assertDontSee('Shop Header Spanduk');
     }
 
     public function test_admin_filters_by_search_position_and_status_and_all_positions_remain_accessible(): void
     {
         $this->admin();
         foreach (['home_hero', 'shop_header', 'custom_header', 'popup_promo'] as $position) {
-            $this->banner(['judul_banner' => 'Banner ' . $position, 'posisi_banner' => $position]);
+            $this->banner(['banner_title' => 'Spanduk ' . $position, 'banner_position' => $position]);
         }
-        $this->banner(['judul_banner' => 'Disabled Shop Banner', 'posisi_banner' => 'shop_header', 'status' => 'Nonaktif']);
+        $this->banner(['banner_title' => 'Disabled Shop Spanduk', 'banner_position' => 'shop_header', 'status' => 'Nonaktif']);
         $response = $this->get(route('banners.index'))->assertOk();
         foreach (['home_hero', 'shop_header', 'custom_header', 'popup_promo'] as $position) {
-            $response->assertSee('Banner ' . $position);
+            $response->assertSee('Spanduk ' . $position);
         }
-        $this->get(route('banners.index', ['search' => 'Banner', 'posisi' => 'shop_header', 'status' => 'Aktif']))
-            ->assertOk()->assertSee('Banner shop_header')->assertDontSee('Banner home_hero')->assertDontSee('Disabled Shop Banner');
+        $this->get(route('banners.index', ['search' => 'Spanduk', 'posisi' => 'shop_header', 'status' => 'Aktif']))
+            ->assertOk()->assertSee('Spanduk shop_header')->assertDontSee('Spanduk home_hero')->assertDontSee('Disabled Shop Spanduk');
     }
 
     public static function invalidBanners(): array
     {
         return [
-            [['judul_banner' => null], 'judul_banner'],
-            [['judul_banner' => str_repeat('a', 256)], 'judul_banner'],
-            [['posisi_banner' => 'other'], 'posisi_banner'],
+            [['banner_title' => null], 'banner_title'],
+            [['banner_title' => str_repeat('a', 256)], 'banner_title'],
+            [['banner_position' => 'other'], 'banner_position'],
             [['status' => 'other'], 'status'],
-            [['urutan' => -1], 'urutan'],
-            [['urutan' => 1.5], 'urutan'],
+            [['sort_order' => -1], 'sort_order'],
+            [['sort_order' => 1.5], 'sort_order'],
         ];
     }
 
@@ -142,8 +142,8 @@ class BannerManagementTest extends CatalogTestCase
         $banner = $this->banner();
         $this->post(route('banners.store'), $this->bannerInput($changes + ['gambar_banner' => UploadedFile::fake()->image('new.jpg')]))->assertSessionHasErrors($field);
         $this->putJson(route('banners.update', $banner), $this->bannerInput($changes))->assertUnprocessable()->assertJsonValidationErrors($field);
-        $this->assertDatabaseCount('banners', 1);
-        $this->assertDatabaseHas('banners', ['id_banner' => $banner->id_banner, 'judul_banner' => 'Seasonal Banner']);
+        $this->assertDatabaseCount('spanduk', 1);
+        $this->assertDatabaseHas('spanduk', ['banner_id' => $banner->banner_id, 'banner_title' => 'Seasonal Spanduk']);
         $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
@@ -152,27 +152,27 @@ class BannerManagementTest extends CatalogTestCase
         $this->admin();
         $this->postJson(route('banners.store'), $this->bannerInput())->assertUnprocessable()->assertJsonValidationErrors('gambar_banner');
         foreach ([UploadedFile::fake()->create('shell.php', 1, 'application/x-php'), UploadedFile::fake()->image('large.jpg')->size(10241)] as $file) {
-            $this->post(route('banners.store'), $this->bannerInput(['gambar_banner' => $file]))->assertSessionHasErrors('gambar_banner');
+            $this->post(route('banners.store'), $this->bannerInput(['gambar_banner' => $file]))->assertSessionHasErrors('banner_image');
         }
-        $this->assertDatabaseCount('banners', 0);
+        $this->assertDatabaseCount('spanduk', 0);
     }
 
     public function test_bulk_delete_validates_selection_and_cleans_only_selected_images(): void
     {
         $this->admin();
-        $selected = $this->banner(['judul_banner' => 'Selected Banner', 'gambar_banner' => 'banners/selected.jpg']);
-        $other = $this->banner(['judul_banner' => 'Other Banner', 'gambar_banner' => 'banners/other.jpg']);
+        $selected = $this->banner(['banner_title' => 'Selected Spanduk', 'banner_image' => 'spanduk/selected.jpg']);
+        $other = $this->banner(['banner_title' => 'Other Spanduk', 'banner_image' => 'spanduk/other.jpg']);
         foreach ([$selected, $other] as $banner) {
-            Storage::disk('public')->put($banner->gambar_banner, 'image');
+            Storage::disk('public')->put($banner->banner_image, 'image');
         }
         $this->postJson(route('banners.bulk-delete'), ['ids' => []])->assertUnprocessable();
-        $this->postJson(route('banners.bulk-delete'), ['ids' => [$selected->id_banner, 999999]])->assertUnprocessable();
-        $this->assertDatabaseCount('banners', 2);
-        $this->post(route('banners.bulk-delete'), ['ids' => [$selected->id_banner]])->assertRedirect(route('banners.index'));
-        $this->assertDatabaseHas('banners', ['id_banner' => $other->id_banner]);
-        $this->assertDatabaseMissing('banners', ['id_banner' => $selected->id_banner]);
-        Storage::disk('public')->assertExists($other->gambar_banner);
-        Storage::disk('public')->assertMissing($selected->gambar_banner);
+        $this->postJson(route('banners.bulk-delete'), ['ids' => [$selected->banner_id, 999999]])->assertUnprocessable();
+        $this->assertDatabaseCount('spanduk', 2);
+        $this->post(route('banners.bulk-delete'), ['ids' => [$selected->banner_id]])->assertRedirect(route('spanduk.index'));
+        $this->assertDatabaseHas('spanduk', ['banner_id' => $other->banner_id]);
+        $this->assertDatabaseMissing('spanduk', ['banner_id' => $selected->banner_id]);
+        Storage::disk('public')->assertExists($other->banner_image);
+        Storage::disk('public')->assertMissing($selected->banner_image);
     }
 
     public function test_cashier_cannot_manage_banner(): void
@@ -182,6 +182,6 @@ class BannerManagementTest extends CatalogTestCase
         $this->getJson(route('banners.index'))->assertForbidden();
         $this->postJson(route('banners.toggle', $banner))->assertForbidden();
         $this->deleteJson(route('banners.destroy', $banner))->assertForbidden();
-        $this->assertDatabaseHas('banners', ['id_banner' => $banner->id_banner, 'status' => 'Aktif']);
+        $this->assertDatabaseHas('spanduk', ['banner_id' => $banner->banner_id, 'status' => 'Aktif']);
     }
 }

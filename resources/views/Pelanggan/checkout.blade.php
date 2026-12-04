@@ -1,15 +1,15 @@
-@extends('Layout.layout_pelanggan')
+@extends('tata-letak.pelanggan')
 
 @section('title', 'Checkout - Zyh Corner')
 
 @section('breadcrumb')
-    <a href="{{ route('userChart') }}">Shopping Cart</a>
+    <a href="{{ route('userChart') }}">Keranjang Belanja</a>
     <i class="fa-solid fa-chevron-right" style="font-size: 10px; color: #999;"></i>
     <span>Checkout</span>
 @endsection
 
 @section('styles')
-<link rel="stylesheet" href="{{ asset('css/css_checkout.css') }}?v={{ file_exists(public_path('css/css_checkout.css')) ? filemtime(public_path('css/css_checkout.css')) : time() }}">
+<link rel="stylesheet" href="{{ asset('css/checkout.css') }}?v={{ file_exists(public_path('css/checkout.css')) ? filemtime(public_path('css/checkout.css')) : time() }}">
 @endsection
 @section('content')
 <!-- Leaflet Map CSS & JS -->
@@ -87,9 +87,9 @@
                             <div class="checkout-accordion-summary" id="addressSummaryPreview">
                                 <div class="address-summary-pill">
                                     <i class="fa-solid fa-location-dot" style="color: #00b207;"></i>
-                                    <span class="summary-name" id="summaryRecipientName">{{ $defaultAddr->recipient_name ?? (Auth::user()->nama ?? 'Penerima') }}</span>
+                                    <span class="summary-name" id="summaryRecipientName">{{ $defaultAddr->recipient_name ?? (Auth::user()->name ?? 'Penerima') }}</span>
                                     <span class="summary-sep">&bull;</span>
-                                    <span class="summary-address" id="summaryStreetAddress">{{ $defaultAddr->street_address ?? (Auth::user()->alamat ?? 'Tulis rincian alamat...') }}</span>
+                                    <span class="summary-address" id="summaryStreetAddress">{{ $defaultAddr->street_address ?? (Auth::user()->address ?? 'Tulis rincian alamat...') }}</span>
                                     <span class="summary-badge-gps" id="summaryGpsBadge" style="{{ ($defaultAddr && $defaultAddr->latitude) ? '' : 'display: none;' }}">
                                         <i class="fa-solid fa-crosshairs"></i> GPS Terpasang
                                     </span>
@@ -111,13 +111,13 @@
                                         <label for="recipientName">
                                             <i class="fa-solid fa-user"></i> Nama Penerima
                                         </label>
-                                        <input type="text" id="recipientName" name="recipient_name" class="form-input-custom" value="{{ $defaultAddr->recipient_name ?? (Auth::user()->nama ?? '') }}" placeholder="Nama lengkap penerima pesanan" required>
+                                        <input type="text" id="recipientName" name="recipient_name" class="form-input-custom" value="{{ $defaultAddr->recipient_name ?? (Auth::user()->name ?? '') }}" placeholder="Nama lengkap penerima pesanan" required>
                                     </div>
                                     <div class="form-group-custom">
                                         <label for="recipientPhone">
                                             <i class="fa-solid fa-phone"></i> Nomor WhatsApp / HP
                                         </label>
-                                        <input type="tel" id="recipientPhone" name="recipient_phone" class="form-input-custom" value="{{ $defaultAddr->recipient_phone ?? (Auth::user()->no_hp ?? '') }}" placeholder="Contoh: 081234567890" required>
+                                        <input type="tel" id="recipientPhone" name="recipient_phone" class="form-input-custom" value="{{ $defaultAddr->recipient_phone ?? (Auth::user()->phone_number ?? '') }}" placeholder="Contoh: 081234567890" required>
                                     </div>
                                 </div>
 
@@ -144,7 +144,7 @@
                                     <label for="streetAddress">
                                         <i class="fa-solid fa-location-dot"></i> Detail Alamat Lengkap
                                     </label>
-                                    <input type="text" id="streetAddress" class="form-input-custom" value="{{ $defaultAddr->street_address ?? (Auth::user()->alamat ?? '') }}" placeholder="Detail jalan, nomor rumah, RT/RW, kelurahan, patokan lokasi" required>
+                                    <input type="text" id="streetAddress" class="form-input-custom" value="{{ $defaultAddr->street_address ?? (Auth::user()->address ?? '') }}" placeholder="Detail jalan, nomor rumah, RT/RW, kelurahan, patokan lokasi" required>
                                 </div>
 
                                 <!-- Row 4: Map & GPS Coordinate (Biteship Point B) -->
@@ -182,7 +182,7 @@
                                         <div id="map"></div>
                                         <div class="map-note">
                                             <i class="fa-solid fa-location-crosshairs"></i>
-                                            <span id="coordsDisplay">{{ ($defaultAddr && $defaultAddr->latitude) ? 'Titik koordinat tersimpan: ' . number_format($defaultAddr->latitude, 5) . ', ' . number_format($defaultAddr->longitude, 5) : 'Klik peta atau seret marker untuk menandai lokasi tepat Anda' }}</span>
+                                            <span id="coordsDisplay">{{ ($defaultAddr && $defaultAddr->latitude) ? 'Titik koordinat tersimpan: ' . number_format($defaultAddr->latitude, 5) . ', ' . number_format($defaultAddr->longitude, 5) : 'Klik peta atau seret penanda untuk menentukan lokasi Anda' }}</span>
                                         </div>
                                     </div>
                                     <input type="hidden" id="latitude" name="latitude" value="{{ $defaultAddr->latitude ?? '' }}">
@@ -271,9 +271,9 @@
                             <input type="radio" name="shippingGroup" value="Pick Up">
                             <div class="shipping-card-content-simple">
                                 <span class="shipping-courier-logo store-logo">
-                                    <img src="{{ asset('image/logo_circle.png') }}" alt="Pick Up" />
+                                    <img src="{{ asset('image/logo_circle.png') }}" alt="Ambil Sendiri" />
                                 </span>
-                                <span class="shipping-name">Pick Up di Tempat</span>
+                                <span class="shipping-name">Ambil Sendiri di Toko</span>
                                 <span class="shipping-badge free">Gratis</span>
                             </div>
                         </label>
@@ -339,7 +339,7 @@
                                 <input type="radio" id="payCod" name="paymentGroup" value="COD" checked>
                                 <label for="payCod" class="payment-option-label" style="cursor: pointer; display: flex; align-items: center; justify-content: space-between; width: 100%;">
                                     <div class="payment-option-text">
-                                        <div class="payment-title">Cash on Delivery (COD)</div>
+                                        <div class="payment-title">Bayar di Tempat (COD)</div>
                                         <div class="payment-subtitle">Bayar langsung tunai kepada kurir saat pesanan sampai</div>
                                     </div>
                                     <span class="payment-badge-tag"><i class="fa-solid fa-hand-holding-dollar"></i> Tunai</span>
@@ -353,8 +353,8 @@
                                 <input type="radio" id="payTransfer" name="paymentGroup" value="Transfer">
                                 <label for="payTransfer" class="payment-option-label" style="cursor: pointer; display: flex; align-items: center; justify-content: space-between; width: 100%;">
                                     <div class="payment-option-text">
-                                        <div class="payment-title">Transfer Bank & Virtual Account</div>
-                                        <div class="payment-subtitle">Transfer manual atau Virtual Account terverifikasi</div>
+                                        <div class="payment-title">Transfer Bank & Rekening Virtual</div>
+                                        <div class="payment-subtitle">Transfer manual atau rekening virtual terverifikasi</div>
                                     </div>
                                     <div class="payment-logos-preview">
                                         <span class="bank-pill">BCA</span>
@@ -371,7 +371,7 @@
                                 <input type="radio" id="payEwallet" name="paymentGroup" value="E-Wallet">
                                 <label for="payEwallet" class="payment-option-label" style="cursor: pointer; display: flex; align-items: center; justify-content: space-between; width: 100%;">
                                     <div class="payment-option-text">
-                                        <div class="payment-title">E-Wallet & QRIS Digital</div>
+                                        <div class="payment-title">Dompet Digital & QRIS</div>
                                     </div>
                                     <div class="payment-logos-preview">
                                         <span class="bank-pill qris">QRIS</span>
@@ -420,11 +420,11 @@
         orderSuccessRoute: "{{ route('order.success') }}",
         biteshipRatesRoute: "{{ route('biteship.rates') }}",
         biteshipAreasRoute: "{{ route('biteship.areas') }}",
-        defaultUserNama: "{{ Auth::user()->nama ?? '' }}",
-        defaultUserNoHp: "{{ Auth::user()->no_hp ?? '' }}",
+        defaultUserName: "{{ Auth::user()->name ?? '' }}",
+        defaultUserPhone: "{{ Auth::user()->phone_number ?? '' }}",
         customTextProductIds: @json($customTextProductIds ?? []),
         csrfToken: "{{ csrf_token() }}"
     };
 </script>
-<script src="{{ asset('js/js_checkout.js') }}?v={{ file_exists(public_path('js/js_checkout.js')) ? filemtime(public_path('js/js_checkout.js')) : time() }}"></script>
+<script src="{{ asset('js/checkout.js') }}?v={{ file_exists(public_path('js/checkout.js')) ? filemtime(public_path('js/checkout.js')) : time() }}"></script>
 @endsection

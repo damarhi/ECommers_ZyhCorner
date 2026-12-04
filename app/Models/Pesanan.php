@@ -3,18 +3,20 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use App\Services\GeoLocationService;
-use App\Models\User;
-use App\Models\UserAddress;
-use App\Models\Customer;
+use App\Services\LayananGeolokasi;
+use App\Models\Pengguna;
+use App\Models\AlamatPengguna;
+use App\Models\Pelanggan;
 
 class Pesanan extends Model
 {
-    public ?User $preloadedBuyerUser = null;
+    protected $table = 'pesanan';
+
+    public ?Pengguna $preloadedBuyerUser = null;
     public bool $hasPreloadedBuyerUser = false;
-    public ?UserAddress $preloadedDefaultAddress = null;
+    public ?AlamatPengguna $preloadedDefaultAddress = null;
     public bool $hasPreloadedDefaultAddress = false;
-    public ?Customer $preloadedCustomer = null;
+    public ?Pelanggan $preloadedCustomer = null;
     public bool $hasPreloadedCustomer = false;
 
     /**
@@ -33,15 +35,15 @@ class Pesanan extends Model
             if (!empty($order->user_id)) {
                 $userIds[] = (int) $order->user_id;
             }
-            if (!empty($order->email_pembeli)) {
-                $emails[] = (string) $order->email_pembeli;
+            if (!empty($order->buyer_email)) {
+                $emails[] = (string) $order->buyer_email;
             }
         }
 
         $usersById = collect();
         $usersByEmail = collect();
         if (!empty($userIds) || !empty($emails)) {
-            $users = User::query()
+            $users = Pengguna::query()
                 ->when(!empty($userIds), fn($q) => $q->whereIn('user_id', array_unique($userIds)))
                 ->when(!empty($emails), function ($q) use ($userIds, $emails) {
                     return !empty($userIds)
@@ -56,7 +58,7 @@ class Pesanan extends Model
 
         $resolvedUserIds = $usersById->keys()->all();
         $addressesByUserId = !empty($resolvedUserIds)
-            ? UserAddress::whereIn('user_id', $resolvedUserIds)
+            ? AlamatPengguna::whereIn('user_id', $resolvedUserIds)
             ->orderByDesc('is_default')
             ->orderByDesc('id')
             ->get()
@@ -65,15 +67,15 @@ class Pesanan extends Model
             : collect();
 
         $customersByUserId = !empty($resolvedUserIds)
-            ? Customer::whereIn('user_id', $resolvedUserIds)->get()->keyBy('user_id')
+            ? Pelanggan::whereIn('user_id', $resolvedUserIds)->get()->keyBy('user_id')
             : collect();
 
         foreach ($list as $order) {
             $matchedUser = null;
             if (!empty($order->user_id) && $usersById->has((int) $order->user_id)) {
                 $matchedUser = $usersById->get((int) $order->user_id);
-            } elseif (!empty($order->email_pembeli) && $usersByEmail->has((string) $order->email_pembeli)) {
-                $matchedUser = $usersByEmail->get((string) $order->email_pembeli);
+            } elseif (!empty($order->buyer_email) && $usersByEmail->has((string) $order->buyer_email)) {
+                $matchedUser = $usersByEmail->get((string) $order->buyer_email);
             }
 
             $order->preloadedBuyerUser = $matchedUser;
@@ -102,13 +104,13 @@ class Pesanan extends Model
         'user_id',
         'order_number',
         'midtrans_order_id',
-        'jenis_penjualan',
+        'sales_type',
         'payment_method',
         'shipping_method',
         'customer_name',
-        'email_pembeli',
-        'alamat_pengiriman',
-        'catatan_pesanan',
+        'buyer_email',
+        'shipping_address',
+        'order_notes',
         'payment_status',
         'snap_token',
         'order_status',
@@ -116,19 +118,19 @@ class Pesanan extends Model
         'shipping_cost',
         'cancel_reason',
         'stock_restored_at',
-        'bukti_pembayaran',
-        'bukti_pembayaran_uploaded_at',
-        'catatan_verifikasi_pembayaran',
+        'payment_proof',
+        'payment_proof_uploaded_at',
+        'payment_verification_notes',
     ];
 
     public function user()
     {
-        return $this->belongsTo(User::class, 'user_id', 'user_id');
+        return $this->belongsTo(Pengguna::class, 'user_id', 'user_id');
     }
 
-    public function detailPesanan()
+    public function orderDetails()
     {
-        return $this->hasMany(DetailPesanan::class, 'pesanan_id')->orderBy('urutan');
+        return $this->hasMany(DetailPesanan::class, 'order_id')->orderBy('sort_order');
     }
 
     public function storeItemSnapshots(array $items): void
@@ -136,31 +138,52 @@ class Pesanan extends Model
         $rows = [];
         foreach (array_values($items) as $index => $item) {
             $rows[] = [
-                'id_produk' => $item['id'] ?? $item['id_produk'] ?? null,
-                'nama_produk' => $item['name'] ?? $item['nama_produk'],
-                'jumlah' => $item['qty'] ?? $item['quantity'],
-                'harga_satuan' => $item['price'],
-                'harga_asli' => $item['original_price'] ?? null,
-                'teks_kustom' => $item['custom_text'] ?? null,
-                'gambar_produk' => $item['image'] ?? $item['img'] ?? null,
-                'urutan' => $index,
+                'product_id' => $item['id'] ?? $item['id_produk'] ?? null,
+                'product_name' => $item['name'] ?? $item['nama_produk'],
+                'quantity' => $item['qty'] ?? $item['quantity'],
+                'unit_price' => $item['price'],
+                'original_price' => $item['original_price'] ?? null,
+                'custom_text' => $item['custom_text'] ?? null,
+                'product_image' => $item['image'] ?? $item['img'] ?? null,
+                'sort_order' => $index,
             ];
         }
-        $this->setRelation('detailPesanan', $this->detailPesanan()->createMany($rows));
+        $this->setRelation('orderDetails', $this->orderDetails()->createMany($rows));
     }
 
     public function itemSnapshots(): array
     {
-        return $this->detailPesanan->map(static fn (DetailPesanan $detail) => $detail->snapshot())->all();
+        return $this->orderDetails->map(static fn (DetailPesanan $detail) => $detail->snapshot())->all();
     }
 
-    public function scopeOwnedBy($query, User $user)
+    public function wireAttributes(): array
+    {
+        $attributes = $this->attributesToArray();
+        foreach ([
+            'sales_type' => 'jenis_penjualan',
+            'buyer_email' => 'email_pembeli',
+            'shipping_address' => 'alamat_pengiriman',
+            'order_notes' => 'catatan_pesanan',
+            'payment_proof' => 'bukti_pembayaran',
+            'payment_proof_uploaded_at' => 'bukti_pembayaran_uploaded_at',
+            'payment_verification_notes' => 'catatan_verifikasi_pembayaran',
+        ] as $column => $key) {
+            if (array_key_exists($column, $attributes)) {
+                $attributes[$key] = $attributes[$column];
+                unset($attributes[$column]);
+            }
+        }
+        return $attributes;
+    }
+
+
+    public function scopeOwnedBy($query, Pengguna $user)
     {
         return $query->where(function ($q) use ($user) {
             $q->where('user_id', $user->user_id)
                 ->orWhere(function ($legacy) use ($user) {
                     $legacy->whereNull('user_id')
-                        ->where('email_pembeli', $user->email);
+                        ->where('buyer_email', $user->email);
                 });
         });
     }
@@ -273,7 +296,7 @@ class Pesanan extends Model
 
     public function getItemsSubtotalAttribute(): float
     {
-        return $this->detailPesanan->sum(static fn (DetailPesanan $detail) => $detail->jumlah * (float) $detail->harga_satuan);
+        return $this->orderDetails->sum(static fn (DetailPesanan $detail) => $detail->quantity * (float) $detail->unit_price);
     }
 
     public function getShippingCostAttribute(): float
@@ -287,18 +310,18 @@ class Pesanan extends Model
     }
     public function getHasPaymentProofAttribute(): bool
     {
-        return !empty($this->bukti_pembayaran);
+        return !empty($this->payment_proof);
     }
 
     public function getPaymentProofUrlAttribute(): ?string
     {
-        if (empty($this->bukti_pembayaran)) {
+        if (empty($this->payment_proof)) {
             return null;
         }
-        if (str_starts_with($this->bukti_pembayaran, 'http://') || str_starts_with($this->bukti_pembayaran, 'https://')) {
-            return $this->bukti_pembayaran;
+        if (str_starts_with($this->payment_proof, 'http://') || str_starts_with($this->payment_proof, 'https://')) {
+            return $this->payment_proof;
         }
-        return asset('storage/' . ltrim($this->bukti_pembayaran, '/'));
+        return asset('storage/' . ltrim($this->payment_proof, '/'));
     }
 
     public function getIsBankTransferAttribute(): bool
@@ -309,10 +332,10 @@ class Pesanan extends Model
 
     public function getIsPaymentProofRejectedAttribute(): bool
     {
-        if (empty($this->catatan_verifikasi_pembayaran)) {
+        if (empty($this->payment_verification_notes)) {
             return false;
         }
-        return str_contains(strtolower($this->catatan_verifikasi_pembayaran), 'ditolak') && empty($this->bukti_pembayaran);
+        return str_contains(strtolower($this->payment_verification_notes), 'ditolak') && empty($this->payment_proof);
     }
 
     public function getPaymentProofRejectionReasonAttribute(): ?string
@@ -320,7 +343,7 @@ class Pesanan extends Model
         if (!$this->is_payment_proof_rejected) {
             return null;
         }
-        $text = $this->catatan_verifikasi_pembayaran;
+        $text = $this->payment_verification_notes;
         // Format biasanya: "Bukti ditolak: <alasan> (<timestamp> WIB)"
         if (preg_match('/Bukti ditolak:\s*(.*?)(?:\s*\([^\)]+\))?$/i', $text, $matches)) {
             return trim($matches[1]);
@@ -329,7 +352,7 @@ class Pesanan extends Model
     }
     public function getCleanNotesAttribute(): string
     {
-        $raw = $this->catatan_pesanan ?? '';
+        $raw = $this->order_notes ?? '';
         $clean = preg_replace('/\[Penerima:\s*[^()]*\([^)]+\)\]/i', '', $raw);
         $clean = preg_replace('/\[Titik GPS:\s*[^\]]+\]/i', '', $clean);
         return trim($clean);
@@ -337,7 +360,7 @@ class Pesanan extends Model
 
     public function getCustomerPhoneAttribute(): ?string
     {
-        if (!empty($this->catatan_pesanan) && preg_match('/\[Penerima:\s*[^()]*\(([^)]+)\)\]/i', $this->catatan_pesanan, $m)) {
+        if (!empty($this->order_notes) && preg_match('/\[Penerima:\s*[^()]*\(([^)]+)\)\]/i', $this->order_notes, $m)) {
             return trim($m[1]);
         }
 
@@ -346,20 +369,20 @@ class Pesanan extends Model
         } else {
             $user = null;
             if (!empty($this->user_id)) {
-                $user = User::find($this->user_id);
+                $user = Pengguna::find($this->user_id);
             }
-            if (!$user && !empty($this->email_pembeli)) {
-                $user = User::where('email', $this->email_pembeli)->first();
+            if (!$user && !empty($this->buyer_email)) {
+                $user = Pengguna::where('email', $this->buyer_email)->first();
             }
         }
 
         if ($user) {
-            if (!empty($user->no_hp)) {
-                return (string) $user->no_hp;
+            if (!empty($user->phone_number)) {
+                return (string) $user->phone_number;
             }
             $customer = $this->hasPreloadedCustomer
                 ? $this->preloadedCustomer
-                : Customer::where('user_id', $user->user_id)->first();
+                : Pelanggan::where('user_id', $user->user_id)->first();
             if ($customer && !empty($customer->contact)) {
                 return (string) $customer->contact;
             }
@@ -371,7 +394,7 @@ class Pesanan extends Model
     public function getResolvedAddressAttribute(): array
     {
         $data = [
-            'street' => $this->alamat_pengiriman,
+            'street' => $this->shipping_address,
             'label' => null,
             'area' => null,
             'postal_code' => null,
@@ -386,30 +409,30 @@ class Pesanan extends Model
         ];
 
         // 1. Extract GPS from catatan_pesanan if available
-        if (!empty($this->catatan_pesanan) && preg_match('/\[Titik GPS:\s*([-\d.]+),\s*([-\d.]+)(?:\s*\|\s*([^\]]+))?\]/i', $this->catatan_pesanan, $m)) {
+        if (!empty($this->order_notes) && preg_match('/\[Titik GPS:\s*([-\d.]+),\s*([-\d.]+)(?:\s*\|\s*([^\]]+))?\]/i', $this->order_notes, $m)) {
             $data['gps'] = $m[1] . ', ' . $m[2];
             if (!empty($m[3]) && str_starts_with(trim($m[3]), 'http')) {
                 $data['maps_url'] = trim($m[3]);
             }
         }
 
-        // 2. If authenticated buyer exists (by user_id or email_pembeli ONLY; never loose name match), inspect UserAddress
+        // 2. If authenticated buyer exists (by user_id or email_pembeli ONLY; never loose name match), inspect AlamatPengguna
         if (empty($data['gps'])) {
             if ($this->hasPreloadedBuyerUser) {
                 $matchedUser = $this->preloadedBuyerUser;
             } else {
                 $matchedUser = null;
                 if (!empty($this->user_id)) {
-                    $matchedUser = User::find($this->user_id);
+                    $matchedUser = Pengguna::find($this->user_id);
                 }
-                if (!$matchedUser && !empty($this->email_pembeli)) {
-                    $matchedUser = User::where('email', $this->email_pembeli)->first();
+                if (!$matchedUser && !empty($this->buyer_email)) {
+                    $matchedUser = Pengguna::where('email', $this->buyer_email)->first();
                 }
             }
             if ($matchedUser) {
                 $userAddr = $this->hasPreloadedDefaultAddress
                     ? $this->preloadedDefaultAddress
-                    : UserAddress::where('user_id', $matchedUser->user_id)->orderByDesc('is_default')->first();
+                    : AlamatPengguna::where('user_id', $matchedUser->user_id)->orderByDesc('is_default')->first();
                 if ($userAddr) {
                     $data['label'] = $userAddr->label;
                     if (empty($data['street'])) {
@@ -430,13 +453,13 @@ class Pesanan extends Model
             $data['maps_url'] = 'https://maps.google.com/?q=' . urlencode($data['gps']);
         }
 
-        // 4. Reverse Geocode via GeoLocationService
+        // 4. Reverse Geocode via LayananGeolokasi
         if (!empty($data['gps'])) {
             $coords = explode(',', (string) $data['gps']);
             if (count($coords) === 2) {
                 $lat = trim($coords[0]);
                 $lng = trim($coords[1]);
-                $geoInfo = GeoLocationService::reverseGeocode($lat, $lng);
+                $geoInfo = LayananGeolokasi::reverseGeocode($lat, $lng);
                 if ($geoInfo) {
                     $data['detected_place'] = $geoInfo['place_name'];
                     $data['detected_road'] = $geoInfo['road'];
@@ -479,6 +502,6 @@ class Pesanan extends Model
 
     protected $casts = [
         'stock_restored_at' => 'datetime',
-        'bukti_pembayaran_uploaded_at' => 'datetime',
+        'payment_proof_uploaded_at' => 'datetime',
     ];
 }

@@ -32,13 +32,13 @@ final class DatabaseConstraintsTest extends DatabaseIntegrationTestCase
     public static function foreignKeyCases(): array
     {
         return [
-            'product category' => ['produks', 'id_kategori', 'kategoris', 'id_kategori'],
-            'discount product' => ['diskons', 'id_produk', 'produks', 'id_produk'],
-            'expiry product' => ['produk_kadaluarsas', 'id_produk', 'produks', 'id_produk'],
-            'order owner' => ['pesanans', 'user_id', 'users', 'user_id'],
-            'return owner' => ['returs', 'user_id', 'users', 'user_id'],
-            'customer account' => ['customers', 'user_id', 'users', 'user_id'],
-            'address owner' => ['user_addresses', 'user_id', 'users', 'user_id'],
+            'product category' => ['produk', 'category_id', 'kategori', 'category_id'],
+            'discount product' => ['diskon', 'product_id', 'produk', 'product_id'],
+            'expiry product' => ['produk_kedaluwarsa', 'product_id', 'produk', 'product_id'],
+            'order owner' => ['pesanan', 'user_id', 'pengguna', 'user_id'],
+            'return owner' => ['retur', 'user_id', 'pengguna', 'user_id'],
+            'customer account' => ['pelanggan', 'user_id', 'pengguna', 'user_id'],
+            'address owner' => ['alamat_pengguna', 'user_id', 'pengguna', 'user_id'],
         ];
     }
 
@@ -69,16 +69,16 @@ final class DatabaseConstraintsTest extends DatabaseIntegrationTestCase
     {
         DB::beginTransaction();
         $categoryId = $this->category();
-        $product = $this->product(9, ['id_kategori' => $categoryId]);
-        $before = DB::table('produks')->where('id_produk', $product->id_produk)->first();
+        $product = $this->product(9, ['category_id' => $categoryId]);
+        $before = DB::table('produk')->where('product_id', $product->product_id)->first();
 
-        DB::table('kategoris')->where('id_kategori', $categoryId)->delete();
+        DB::table('kategori')->where('category_id', $categoryId)->delete();
 
-        self::assertFalse(DB::table('kategoris')->where('id_kategori', $categoryId)->exists());
-        $after = DB::table('produks')->where('id_produk', $product->id_produk)->first();
+        self::assertFalse(DB::table('kategori')->where('category_id', $categoryId)->exists());
+        $after = DB::table('produk')->where('product_id', $product->product_id)->first();
         self::assertNotNull($after);
         $expected = (array) $before;
-        $expected['id_kategori'] = null;
+        $expected['category_id'] = null;
         self::assertSame($expected, (array) $after);
     }
 
@@ -86,32 +86,32 @@ final class DatabaseConstraintsTest extends DatabaseIntegrationTestCase
     {
         DB::beginTransaction();
         $product = $this->product(6);
-        $snapshot = [['id' => $product->id_produk, 'name' => 'Historical cake', 'price' => 12500, 'qty' => 2]];
+        $snapshot = [['id' => $product->product_id, 'name' => 'Historical cake', 'price' => 12500, 'qty' => 2]];
         $order = $this->order($snapshot);
-        $expected = $order->detailPesanan()->sole()->snapshot();
-        self::assertEquals($product->id_produk, $expected['id']);
-        $expected['id'] = $expected['id_produk'] = null;
-        $orderBefore = (array) DB::table('pesanans')->where('id', $order->id)->first();
-        $discountId = DB::table('diskons')->insertGetId(array_replace(
-            $this->childAttributes('diskons'),
-            ['id_produk' => $product->id_produk],
-        ), 'id_diskon');
-        $expiryId = DB::table('produk_kadaluarsas')->insertGetId(array_replace(
-            $this->childAttributes('produk_kadaluarsas'),
-            ['id_produk' => $product->id_produk],
-        ), 'id_expired');
-        self::assertTrue(DB::table('diskons')->where('id_diskon', $discountId)->exists());
-        self::assertTrue(DB::table('produk_kadaluarsas')->where('id_expired', $expiryId)->exists());
+        $expected = $order->orderDetails()->sole()->snapshot();
+        self::assertEquals($product->product_id, $expected['id']);
+        $expected['id'] = $expected['product_id'] = null;
+        $orderBefore = (array) DB::table('pesanan')->where('id', $order->id)->first();
+        $discountId = DB::table('diskon')->insertGetId(array_replace(
+            $this->childAttributes('diskon'),
+            ['product_id' => $product->product_id],
+        ), 'discount_id');
+        $expiryId = DB::table('produk_kedaluwarsa')->insertGetId(array_replace(
+            $this->childAttributes('produk_kedaluwarsa'),
+            ['product_id' => $product->product_id],
+        ), 'expiry_id');
+        self::assertTrue(DB::table('diskon')->where('discount_id', $discountId)->exists());
+        self::assertTrue(DB::table('produk_kedaluwarsa')->where('expiry_id', $expiryId)->exists());
 
-        DB::table('produks')->where('id_produk', $product->id_produk)->delete();
+        DB::table('produk')->where('product_id', $product->product_id)->delete();
 
-        self::assertFalse(DB::table('diskons')->where('id_diskon', $discountId)->exists());
-        self::assertFalse(DB::table('produk_kadaluarsas')->where('id_expired', $expiryId)->exists());
+        self::assertFalse(DB::table('diskon')->where('discount_id', $discountId)->exists());
+        self::assertFalse(DB::table('produk_kedaluwarsa')->where('expiry_id', $expiryId)->exists());
         self::assertSame([$expected], $order->fresh()->itemSnapshots());
-        self::assertSame($orderBefore, (array) DB::table('pesanans')->where('id', $order->id)->first());
+        self::assertSame($orderBefore, (array) DB::table('pesanan')->where('id', $order->id)->first());
 
-        DB::table('pesanans')->where('id', $order->id)->delete();
-        $this->assertDatabaseMissing('detail_pesanan', ['pesanan_id' => $order->id]);
+        DB::table('pesanan')->where('id', $order->id)->delete();
+        $this->assertDatabaseMissing('detail_pesanan', ['order_id' => $order->id]);
     }
 
     public function test_deleting_an_account_cascades_addresses_but_preserves_order_customer_and_return_history(): void
@@ -119,31 +119,31 @@ final class DatabaseConstraintsTest extends DatabaseIntegrationTestCase
         DB::beginTransaction();
         $userId = $this->buyer();
         $order = $this->order([], attributes: ['user_id' => $userId]);
-        $customerId = DB::table('customers')->insertGetId(array_replace(
-            $this->childAttributes('customers'),
+        $customerId = DB::table('pelanggan')->insertGetId(array_replace(
+            $this->childAttributes('pelanggan'),
             ['user_id' => $userId],
         ));
-        $returnId = DB::table('returs')->insertGetId(array_replace(
-            $this->childAttributes('returs'),
+        $returnId = DB::table('retur')->insertGetId(array_replace(
+            $this->childAttributes('retur'),
             ['user_id' => $userId, 'order_id' => $order->order_number],
         ));
-        $addressId = DB::table('user_addresses')->insertGetId(array_replace(
-            $this->childAttributes('user_addresses'),
+        $addressId = DB::table('alamat_pengguna')->insertGetId(array_replace(
+            $this->childAttributes('alamat_pengguna'),
             ['user_id' => $userId],
         ));
-        $orderBefore = (array) DB::table('pesanans')->where('id', $order->id)->first();
-        $customerBefore = (array) DB::table('customers')->where('id', $customerId)->first();
-        $returnBefore = (array) DB::table('returs')->where('id', $returnId)->first();
-        self::assertTrue(DB::table('user_addresses')->where('id', $addressId)->exists());
+        $orderBefore = (array) DB::table('pesanan')->where('id', $order->id)->first();
+        $customerBefore = (array) DB::table('pelanggan')->where('id', $customerId)->first();
+        $returnBefore = (array) DB::table('retur')->where('id', $returnId)->first();
+        self::assertTrue(DB::table('alamat_pengguna')->where('id', $addressId)->exists());
 
-        DB::table('users')->where('user_id', $userId)->delete();
+        DB::table('pengguna')->where('user_id', $userId)->delete();
 
-        self::assertFalse(DB::table('users')->where('user_id', $userId)->exists());
-        self::assertFalse(DB::table('user_addresses')->where('id', $addressId)->exists());
+        self::assertFalse(DB::table('pengguna')->where('user_id', $userId)->exists());
+        self::assertFalse(DB::table('alamat_pengguna')->where('id', $addressId)->exists());
         foreach ([
-            ['pesanans', $order->id, $orderBefore],
-            ['customers', $customerId, $customerBefore],
-            ['returs', $returnId, $returnBefore],
+            ['pesanan', $order->id, $orderBefore],
+            ['pelanggan', $customerId, $customerBefore],
+            ['retur', $returnId, $returnBefore],
         ] as [$table, $id, $before]) {
             $after = DB::table($table)->where('id', $id)->first();
             self::assertNotNull($after, $table.' history must survive account deletion.');
@@ -156,7 +156,7 @@ final class DatabaseConstraintsTest extends DatabaseIntegrationTestCase
     {
         $product = $this->product(7);
         $order = $this->order([], 'DB-UNIQUE-ORDER');
-        $before = (array) DB::table('pesanans')->where('id', $order->id)->first();
+        $before = (array) DB::table('pesanan')->where('id', $order->id)->first();
 
         $this->assertDatabaseFailure(function () use ($product, $order): void {
             DB::transaction(function () use ($product, $order): void {
@@ -165,43 +165,43 @@ final class DatabaseConstraintsTest extends DatabaseIntegrationTestCase
             });
         }, '23000', 1062);
 
-        self::assertSame(7, $product->fresh()->stok);
-        self::assertSame(1, DB::table('pesanans')->where('order_number', $order->order_number)->count());
-        self::assertSame($before, (array) DB::table('pesanans')->where('id', $order->id)->first());
+        self::assertSame(7, $product->fresh()->stock);
+        self::assertSame(1, DB::table('pesanan')->where('order_number', $order->order_number)->count());
+        self::assertSame($before, (array) DB::table('pesanan')->where('id', $order->id)->first());
         self::assertSame(0, DB::connection()->transactionLevel());
     }
 
     private function childAttributes(string $table): array
     {
         return match ($table) {
-            'produks' => [
-                'nama_produk' => 'Orphan cake',
-                'harga' => 12500,
-                'status_produk' => '3',
-                'jenis_produk' => 'showcase',
+            'produk' => [
+                'product_name' => 'Orphan cake',
+                'price' => 12500,
+                'product_status' => '3',
+                'product_type' => 'showcase',
             ],
-            'diskons' => [
-                'nama_diskon' => 'Integration discount',
-                'tipe_diskon' => 'persen',
-                'nilai_diskon' => 10,
+            'diskon' => [
+                'discount_name' => 'Integration discount',
+                'discount_type' => 'persen',
+                'discount_value' => 10,
             ],
-            'produk_kadaluarsas' => ['tanggal_expired' => '2026-12-02'],
-            'pesanans' => [
+            'produk_kedaluwarsa' => ['expiry_date' => '2026-12-02'],
+            'pesanan' => [
                 'order_number' => 'DB-ORPHAN-ORDER',
                 'customer_name' => 'Integration buyer',
                 'payment_status' => 'Pending',
                 'order_status' => 'Menunggu Konfirmasi',
                 'total' => 12500,
             ],
-            'returs' => [
+            'retur' => [
                 'customer_name' => 'Integration buyer',
                 'order_id' => 'DB-RETURN-SNAPSHOT',
                 'reason' => 'Integration return reason',
                 'return_date' => '2026-11-30',
                 'product_name' => 'Historical cake',
             ],
-            'customers' => ['name' => 'Integration buyer', 'contact' => 'integration@example.test'],
-            'user_addresses' => [
+            'pelanggan' => ['name' => 'Integration buyer', 'contact' => 'integration@example.test'],
+            'alamat_pengguna' => [
                 'recipient_name' => 'Integration buyer',
                 'recipient_phone' => '081234567890',
                 'street_address' => 'Integration delivery address',

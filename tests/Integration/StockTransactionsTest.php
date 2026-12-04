@@ -3,7 +3,7 @@
 namespace Tests\Integration;
 
 use App\Models\Produk;
-use App\Models\User;
+use App\Models\Pengguna;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -15,19 +15,19 @@ final class StockTransactionsTest extends DatabaseIntegrationTestCase
     public function test_competing_orders_cannot_both_buy_the_last_stock(): void
     {
         $product = $this->product(3);
-        $items = [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 12500, 'qty' => 3]];
+        $items = [['id' => $product->product_id, 'name' => $product->product_name, 'price' => 12500, 'qty' => 3]];
         $firstOrder = $this->order($items, 'DB-RACE-FIRST');
         $secondOrder = $this->order($items, 'DB-RACE-SECOND');
         $workers = [];
 
         try {
             DB::beginTransaction();
-            Produk::whereKey($product->id_produk)->lockForUpdate()->firstOrFail();
+            Produk::whereKey($product->product_id)->lockForUpdate()->firstOrFail();
             foreach ([$firstOrder, $secondOrder] as $order) {
                 $worker = StockWorker::start('reduce', $order->id);
                 $workers[] = $worker;
                 $worker->run();
-                $this->awaitRowLock($worker, 'produks');
+                $this->awaitRowLock($worker, 'produk');
             }
             DB::commit();
 
@@ -38,7 +38,7 @@ final class StockTransactionsTest extends DatabaseIntegrationTestCase
             $rejection = array_values(array_filter($results, static fn (array $result): bool => $result['outcome'] === 'rejected'))[0];
             self::assertSame(DomainException::class, $rejection['exception']);
             self::assertStringContainsString('tidak mencukupi', $rejection['message']);
-            self::assertSame(0, $product->fresh()->stok);
+            self::assertSame(0, $product->fresh()->stock);
             self::assertNull($firstOrder->fresh()->stock_restored_at);
             self::assertNull($secondOrder->fresh()->stock_restored_at);
         } finally {
@@ -53,38 +53,38 @@ final class StockTransactionsTest extends DatabaseIntegrationTestCase
         $first = $this->product(7);
         $second = $this->product(4);
         $order = $this->order([
-            ['id' => $first->id_produk, 'name' => $first->nama_produk, 'price' => 12500, 'qty' => 1],
-            ['id' => $first->id_produk, 'name' => $first->nama_produk, 'price' => 12500, 'qty' => 2],
-            ['id' => $second->id_produk, 'name' => $second->nama_produk, 'price' => 12500, 'qty' => 2],
+            ['id' => $first->product_id, 'name' => $first->product_name, 'price' => 12500, 'qty' => 1],
+            ['id' => $first->product_id, 'name' => $first->product_name, 'price' => 12500, 'qty' => 2],
+            ['id' => $second->product_id, 'name' => $second->product_name, 'price' => 12500, 'qty' => 2],
         ]);
         Produk::reduceStockForOrder($order);
-        self::assertSame(4, $first->fresh()->stok);
-        self::assertSame(2, $second->fresh()->stok);
+        self::assertSame(4, $first->fresh()->stock);
+        self::assertSame(2, $second->fresh()->stock);
         $workers = [];
 
         try {
             DB::beginTransaction();
-            DB::table('pesanans')->where('id', $order->id)->lockForUpdate()->first();
+            DB::table('pesanan')->where('id', $order->id)->lockForUpdate()->first();
             for ($attempt = 0; $attempt < 2; $attempt++) {
                 $worker = StockWorker::start('restore', $order->id);
                 $workers[] = $worker;
                 $worker->run();
-                $this->awaitRowLock($worker, 'pesanans');
+                $this->awaitRowLock($worker, 'pesanan');
             }
             DB::commit();
 
             foreach ($workers as $worker) {
                 self::assertSame('committed', $worker->result()['outcome']);
             }
-            self::assertSame(7, $first->fresh()->stok);
-            self::assertSame(4, $second->fresh()->stok);
+            self::assertSame(7, $first->fresh()->stock);
+            self::assertSame(4, $second->fresh()->stock);
             $stamp = $order->fresh()->stock_restored_at;
             self::assertNotNull($stamp);
 
             // This instance predates both workers; the persisted guard, not its stale state, wins.
             Produk::restoreStockForOrder($order);
-            self::assertSame(7, $first->fresh()->stok);
-            self::assertSame(4, $second->fresh()->stok);
+            self::assertSame(7, $first->fresh()->stock);
+            self::assertSame(4, $second->fresh()->stock);
             self::assertTrue($stamp->equalTo($order->fresh()->stock_restored_at));
         } finally {
             foreach ($workers as $worker) {
@@ -96,21 +96,21 @@ final class StockTransactionsTest extends DatabaseIntegrationTestCase
     public function test_sale_waiting_for_pos_restock_uses_the_committed_new_quantity(): void
     {
         $product = $this->product(2);
-        $order = $this->order([['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 12500, 'qty' => 4]]);
+        $order = $this->order([['id' => $product->product_id, 'name' => $product->product_name, 'price' => 12500, 'qty' => 4]]);
         $staffId = $this->buyer();
-        DB::table('users')->where('user_id', $staffId)->update(['role' => 'admin']);
+        DB::table('pengguna')->where('user_id', $staffId)->update(['role' => 'admin']);
         $worker = null;
 
         try {
             DB::beginTransaction();
-            Produk::whereKey($product->id_produk)->lockForUpdate()->firstOrFail();
+            Produk::whereKey($product->product_id)->lockForUpdate()->firstOrFail();
             $worker = StockWorker::start('reduce', $order->id);
             $worker->run();
-            $this->awaitRowLock($worker, 'produks');
+            $this->awaitRowLock($worker, 'produk');
 
-            $this->actingAs(User::findOrFail($staffId))
+            $this->actingAs(Pengguna::findOrFail($staffId))
                 ->withSession(['_token' => 'integration-restock-token'])
-                ->postJson(route('pos.add-stock', $product->id_produk), [
+                ->postJson(route('pos.add-stock', $product->product_id), [
                     'additional_stock' => 5,
                 ], ['X-CSRF-TOKEN' => 'integration-restock-token'])
                 ->assertOk()
@@ -119,7 +119,7 @@ final class StockTransactionsTest extends DatabaseIntegrationTestCase
             DB::commit();
 
             self::assertSame('committed', $worker->result()['outcome']);
-            self::assertSame(3, $product->fresh()->stok);
+            self::assertSame(3, $product->fresh()->stock);
         } finally {
             $worker?->close();
         }
@@ -146,14 +146,14 @@ final class StockTransactionsTest extends DatabaseIntegrationTestCase
                 // race must be detected while reducing the checkout quantities before insertion.
                 if ($failure === 'missing') {
                     $this->order([], $orderNumber);
-                    Produk::reduceStockForQuantities([$first->id_produk => 3, $second->id_produk => 2]);
+                    Produk::reduceStockForQuantities([$first->product_id => 3, $second->product_id => 2]);
 
                     return;
                 }
 
                 $order = $this->order([
-                    ['id' => $first->id_produk, 'name' => $first->nama_produk, 'price' => 12500, 'qty' => 3],
-                    ['id' => $second->id_produk, 'name' => $second->nama_produk, 'price' => 12500, 'qty' => 2],
+                    ['id' => $first->product_id, 'name' => $first->product_name, 'price' => 12500, 'qty' => 3],
+                    ['id' => $second->product_id, 'name' => $second->product_name, 'price' => 12500, 'qty' => 2],
                 ], $orderNumber);
                 Produk::reduceStockForOrder($order);
             });
@@ -165,11 +165,11 @@ final class StockTransactionsTest extends DatabaseIntegrationTestCase
             );
         }
 
-        self::assertSame(8, $first->fresh()->stok);
+        self::assertSame(8, $first->fresh()->stock);
         if ($failure === 'insufficient') {
-            self::assertSame(1, $second->fresh()->stok);
+            self::assertSame(1, $second->fresh()->stock);
         }
-        self::assertFalse(DB::table('pesanans')->where('order_number', $orderNumber)->exists());
+        self::assertFalse(DB::table('pesanan')->where('order_number', $orderNumber)->exists());
         self::assertSame(0, DB::connection()->transactionLevel());
     }
 
@@ -178,8 +178,8 @@ final class StockTransactionsTest extends DatabaseIntegrationTestCase
         $first = $this->product(5);
         $second = $this->product(4);
         $order = $this->order([
-            ['id' => $first->id_produk, 'name' => $first->nama_produk, 'price' => 12500, 'qty' => 2],
-            ['id' => $second->id_produk, 'name' => $second->nama_produk, 'price' => 12500, 'qty' => 3],
+            ['id' => $first->product_id, 'name' => $first->product_name, 'price' => 12500, 'qty' => 2],
+            ['id' => $second->product_id, 'name' => $second->product_name, 'price' => 12500, 'qty' => 3],
         ]);
         Produk::reduceStockForOrder($order);
         $failure = new RuntimeException('Abort the enclosing cancellation.');
@@ -195,14 +195,14 @@ final class StockTransactionsTest extends DatabaseIntegrationTestCase
             self::assertSame($failure, $error);
         }
 
-        self::assertSame(3, $first->fresh()->stok);
-        self::assertSame(1, $second->fresh()->stok);
+        self::assertSame(3, $first->fresh()->stock);
+        self::assertSame(1, $second->fresh()->stock);
         self::assertNull($order->fresh()->stock_restored_at);
         self::assertSame(0, DB::connection()->transactionLevel());
 
         Produk::restoreStockForOrder($order->fresh());
-        self::assertSame(5, $first->fresh()->stok);
-        self::assertSame(4, $second->fresh()->stok);
+        self::assertSame(5, $first->fresh()->stock);
+        self::assertSame(4, $second->fresh()->stock);
         self::assertSame('2026-11-30 12:00:00', $order->fresh()->stock_restored_at->format('Y-m-d H:i:s'));
     }
 }

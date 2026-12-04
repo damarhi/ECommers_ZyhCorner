@@ -4,7 +4,7 @@ namespace Tests\Feature\Catalog;
 
 use App\Models\Kategori;
 use App\Models\Produk;
-use App\Models\User;
+use App\Models\Pengguna;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -25,14 +25,21 @@ abstract class CatalogTestCase extends TestCase
     protected function category(array $attributes = []): Kategori
     {
         return Kategori::create(array_replace([
-            'nama_kategori' => 'Artisan Bakery',
-            'gambar_kategori' => 'kategori_images/fixture.jpg',
+            'category_name' => 'Artisan Bakery',
+            'category_image' => 'kategori_images/fixture.jpg',
         ], $attributes));
     }
 
     protected function product(array $attributes = []): Produk
     {
-        return Produk::create(array_replace($this->productInput(), $attributes));
+        return Produk::create(array_replace([
+            'product_name' => 'Butter Croissant',
+            'product_type' => 'showcase',
+            'price' => 50000,
+            'product_status' => '8',
+            'description' => 'Fresh handmade pastry',
+            'expiry_date' => '2026-08-20',
+        ], $attributes));
     }
 
     protected function productInput(array $attributes = []): array
@@ -47,9 +54,9 @@ abstract class CatalogTestCase extends TestCase
         ], $attributes);
     }
 
-    protected function admin(): User
+    protected function admin(): Pengguna
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = Pengguna::factory()->create(['role' => 'admin']);
         $this->actingAs($admin);
         return $admin;
     }

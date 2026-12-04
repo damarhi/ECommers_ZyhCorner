@@ -1,9 +1,9 @@
-@extends('Layout.layout_pelanggan')
+@extends('tata-letak.pelanggan')
 
-@section('title', 'Customer Dashboard - Zyh Corner')
+@section('title', 'Dashboard Pelanggan - Zyh Corner')
 
 @section('breadcrumb')
-    <a href="#">Account</a>
+    <a href="#">Akun</a>
     <i class="fa-solid fa-chevron-right" style="font-size: 10px; color: #999;"></i>
     <span style="color: #00b207;">Dashboard</span>
 @endsection
@@ -32,7 +32,7 @@
     <div class="row">
         
         <!-- Left Side: Navigation Sidebar Component -->
-        <x-customer-sidebar active="dashboard" />
+        <x-bilah-samping-pelanggan active="dashboard" />
         
         <!-- Right Side: Content Area -->
         <div class="col-lg-9 col-md-8">
@@ -42,18 +42,18 @@
                 <div class="col-md-6 mb-4">
                     <div class="dashboard-card profile-card">
                         <div class="profile-img-container" style="position: relative; cursor: pointer;" onclick="document.getElementById('dashboardAvatarInput').click()">
-                            <img src="{{ $user->avatar ? asset($user->avatar) : asset('image/default-avatar.svg') }}" alt="Profile Picture" id="dashboardAvatar">
+                            <img src="{{ $user->avatar ? asset($user->avatar) : asset('image/default-avatar.svg') }}" alt="Foto Profil" id="dashboardAvatar">
                             <div class="avatar-hover-overlay" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; opacity: 0; transition: 0.3s; color: white;">
                                 <i class="fa-solid fa-camera" style="font-size: 24px;"></i>
                             </div>
                             <input type="file" id="dashboardAvatarInput" accept="image/*" style="display: none;" onchange="uploadDashboardAvatar(this)">
                         </div>
-                        <div class="profile-name" id="displayProfileName">{{ $user->nama }}</div>
-                        <div class="profile-role">Customer</div>
+                        <div class="profile-name" id="displayProfileName">{{ $user->name }}</div>
+                        <div class="profile-role">Pelanggan</div>
                         <div style="display: flex; justify-content: center; gap: 15px;">
-                            <a onclick="openEditProfile()" class="green-link" style="cursor: pointer;">Edit Name</a>
+                            <a onclick="openEditProfile()" class="green-link" style="cursor: pointer;">Ubah Nama</a>
                             <span style="color: #ccc;">|</span>
-                            <a onclick="document.getElementById('dashboardAvatarInput').click()" class="green-link" style="cursor: pointer;">Change Photo</a>
+                            <a onclick="document.getElementById('dashboardAvatarInput').click()" class="green-link" style="cursor: pointer;">Ganti Foto</a>
                         </div>
                     </div>
                 </div>
@@ -70,7 +70,7 @@
 
                         @php
                             $defaultAddrObj = (isset($addresses) && $addresses->count() > 0) ? ($addresses->firstWhere('is_default', true) ?? $addresses->first()) : null;
-                            $hasAddress = $defaultAddrObj || !empty($user->alamat);
+                            $hasAddress = $defaultAddrObj || !empty($user->address);
                             $extraCount = isset($addresses) ? $addresses->where('is_default', false)->count() : 0;
                         @endphp
 
@@ -79,10 +79,10 @@
                             <div class="address-item-card is-default mb-2">
                                 <div class="saved-address-header">
                                     <span class="saved-address-label">{{ $defaultAddrObj->label ?? 'Alamat Utama' }}</span>
-                                    <span class="saved-address-badge-default">Default</span>
+                                    <span class="saved-address-badge-default">Utama</span>
                                 </div>
-                                <div class="billing-name" id="displayBillingName">{{ $defaultAddrObj->recipient_name ?? $user->nama }}</div>
-                                <div class="billing-address" id="displayBillingAddress">{{ $defaultAddrObj->street_address ?? $user->alamat }}</div>
+                                <div class="billing-name" id="displayBillingName">{{ $defaultAddrObj->recipient_name ?? $user->name }}</div>
+                                <div class="billing-address" id="displayBillingAddress">{{ $defaultAddrObj->street_address ?? $user->address }}</div>
                                 @if($defaultAddrObj && !empty($defaultAddrObj->destination_area_name))
                                     <div style="font-size: 12.5px; color: #475569; margin-top: 2px;">
                                         {{ $defaultAddrObj->destination_area_name }}{{ !empty($defaultAddrObj->postal_code) ? ', ' . $defaultAddrObj->postal_code : '' }}
@@ -92,10 +92,10 @@
                                     <span>Email:</span> <span id="displayBillingEmail">{{ $user->email }}</span>
                                 </div>
                                 <div class="billing-contact">
-                                    <span>Phone:</span> <span id="displayBillingPhone">(+62) {{ $defaultAddrObj->recipient_phone ?? $user->no_hp }}</span>
+                                    <span>Telepon:</span> <span id="displayBillingPhone">(+62) {{ $defaultAddrObj->recipient_phone ?? $user->phone_number }}</span>
                                 </div>
                                 <div class="address-item-actions">
-                                    <a onclick="openEditAddress({{ $defaultAddrObj ? json_encode($defaultAddrObj) : 'null' }})" class="green-link" style="cursor: pointer;"><i class="fa-solid fa-pen-to-square"></i> Edit Alamat Utama</a>
+                                    <a onclick="openEditAddress({{ $defaultAddrObj ? json_encode($defaultAddrObj) : 'null' }})" class="green-link" style="cursor: pointer;"><i class="fa-solid fa-pen-to-square"></i> Ubah Alamat Utama</a>
                                     @if($extraCount > 0)
                                         <button type="button" class="btn-other-addresses" onclick="openSavedAddressesModal()">
                                             <i class="fa-solid fa-layer-group"></i> Lihat Alamat Lainnya ({{ $extraCount }})
@@ -118,10 +118,10 @@
                                 </button>
                                 <!-- Compatibility fallback hooks -->
                                 <div style="display: none;">
-                                    <span id="displayBillingName">{{ $user->nama }}</span>
+                                    <span id="displayBillingName">{{ $user->name }}</span>
                                     <span id="displayBillingAddress"></span>
                                     <span id="displayBillingEmail">{{ $user->email }}</span>
-                                    <span id="displayBillingPhone">{{ $user->no_hp }}</span>
+                                    <span id="displayBillingPhone">{{ $user->phone_number }}</span>
                                 </div>
                             </div>
                         @endif
@@ -132,8 +132,8 @@
             <!-- Recent Order History -->
             <div class="order-history-card">
                 <div class="card-header-flex">
-                    <h3 class="card-header-title">Recent Order History</h3>
-                    <a href="{{ route('order.history') }}" class="green-link">View All</a>
+                    <h3 class="card-header-title">Riwayat Pesanan Terbaru</h3>
+                    <a href="{{ route('order.history') }}" class="green-link">Lihat Semua</a>
                 </div>
                 
                 <div class="order-rows-list">
@@ -143,10 +143,10 @@
                             $statusClass = $order->status_class;
                             $statusLabel = $order->status_label;
 
-                            $orderItems = $order->detailPesanan;
+                            $orderItems = $order->orderDetails;
                             $itemCount = $orderItems->count();
                             $totalQty = $orderItems->sum('jumlah');
-                            $displayImg = \App\Support\OrderItemImage::url($orderItems->first()?->gambar_produk);
+                            $displayImg = \App\Support\GambarItemPesanan::url($orderItems->first()?->product_image);
 
                             $trackingPayload = [
                                 'order_id' => $order->id,
@@ -154,7 +154,7 @@
                                 'resi_code' => $order->resi_code,
                                 'courier_name' => $order->formatted_courier_name,
                                 'courier_icon' => $order->courier_icon,
-                                'recipient_name' => $order->customer_name ?? $user->nama,
+                                'recipient_name' => $order->customer_name ?? $user->name,
                                 'is_completed' => (bool)$order->is_completed,
                                 'is_canceled' => (bool)$order->is_canceled,
                                 'is_shipping' => (bool)$order->is_shipping,
@@ -165,13 +165,13 @@
                                 'created_at_formatted' => $order->created_at->format('d M Y, H:i'),
                                 'updated_at_formatted' => $order->updated_at ? $order->updated_at->format('d M Y, H:i') : null,
                                 'detail_url' => route('order.detail', $order->id),
-                                'wa_url' => 'https://wa.me/' . ($storeSettings['wa_number'] ?? \App\Models\StoreSetting::getWaNumber()) . '?text=' . urlencode('Halo ' . ($storeSettings['store_name'] ?? 'Zyh Corner') . ', saya ingin konfirmasi pengiriman pesanan #' . $order->order_number . ' (Resi: ' . $order->resi_code . ')'),
+                                'wa_url' => 'https://wa.me/' . ($storeSettings['wa_number'] ?? \App\Models\PengaturanToko::getWaNumber()) . '?text=' . urlencode('Halo ' . ($storeSettings['store_name'] ?? 'Zyh Corner') . ', saya ingin konfirmasi pengiriman pesanan #' . $order->order_number . ' (Resi: ' . $order->resi_code . ')'),
                             ];
                         @endphp
                         <div class="order-row-item">
                             <div class="order-product-info" style="cursor: pointer;" onclick="window.location.href='{{ route('order.detail', $order->id) }}'">
                                 <div class="order-img-wrapper">
-                                    <img src="{{ $displayImg }}" alt="Product Image">
+                                    <img src="{{ $displayImg }}" alt="Foto Produk">
                                     @if ($itemCount > 1)
                                         <div class="extra-badge">+{{ $itemCount - 1 }}</div>
                                     @endif
@@ -193,17 +193,17 @@
                                 @if ($order->is_pending && strtoupper($order->payment_method) !== 'COD' && $order->payment_status !== 'Paid')
                                     <button
                                         onclick="payOrderNow('{{ $order->id }}')"
-                                        class="btn-pay-now-solid"><i class="fa-solid fa-credit-card"></i> Pay Now</button>
+                                        class="btn-pay-now-solid"><i class="fa-solid fa-credit-card"></i> Bayar Sekarang</button>
                                 @endif
                                 @if ($order->can_be_canceled)
                                     <button
                                         onclick="cancelOrder('{{ $order->id }}', '{{ $order->order_number }}')"
-                                        class="btn-cancel-outline">Cancel Order</button>
+                                        class="btn-cancel-outline">Batalkan Pesanan</button>
                                 @endif
                                 @if (Str::contains(strtolower($order->order_status), ['selesai', 'completed', 'delivered']))
                                     <a href="{{ route('order.return', $order->id) }}"
                                         class="btn-return-outline"><i class="fa-solid fa-rotate-left"
-                                            style="margin-right: 4px;"></i>Return</a>
+                                            style="margin-right: 4px;"></i>Retur</a>
                                 @endif
                                 <div class="tracking-action-wrapper">
                                     @if (!($order->is_pending && strtoupper($order->payment_method) !== 'COD' && $order->payment_status !== 'Paid'))
@@ -217,7 +217,7 @@
                                         data-tracking-payload="{{ json_encode($trackingPayload) }}"
                                         class="btn-tracking-solid" style="text-decoration: none;"
                                         title="Lacak paket dengan Biteship">
-                                        <i class="fa-solid fa-location-crosshairs me-1"></i> Tracking Order
+                                        <i class="fa-solid fa-location-crosshairs me-1"></i> Lacak Pesanan
                                     </a>
                                 </div>
                             </div>
@@ -242,15 +242,15 @@
 <div class="edit-modal-overlay" id="modalEditProfile">
     <div class="edit-modal">
         <div class="edit-modal-header">
-            <h4 class="edit-modal-title">Edit Profile</h4>
+            <h4 class="edit-modal-title">Ubah Profil</h4>
             <button class="edit-modal-close" onclick="closeEditProfile()">&times;</button>
         </div>
         <form id="formEditProfile" onsubmit="saveProfile(event)">
             <div class="form-group-modal">
-                <label for="inputProfileName">Full Name</label>
-                <input type="text" id="inputProfileName" class="form-control-modal" value="{{ $user->nama }}" required>
+                <label for="inputProfileName">Nama Lengkap</label>
+                <input type="text" id="inputProfileName" class="form-control-modal" value="{{ $user->name }}" required>
             </div>
-            <button type="submit" class="btn-save-modal">Save Changes</button>
+            <button type="submit" class="btn-save-modal">Simpan Perubahan</button>
         </form>
     </div>
 </div>
@@ -292,7 +292,7 @@
                                     <i class="fa-solid fa-star"></i> Jadikan Utama
                                 </button>
                                 <button type="button" class="btn-item-edit" onclick="openEditFromSaved({{ json_encode($extraAddr) }})">
-                                    <i class="fa-solid fa-pen-to-square"></i> Edit
+                                    <i class="fa-solid fa-pen-to-square"></i> Ubah
                                 </button>
                                 <button type="button" class="btn-item-delete" onclick="deleteAddress({{ $extraAddr->id }})">
                                     <i class="fa-solid fa-trash-can"></i> Hapus
@@ -321,18 +321,18 @@
     </div>
 </div>
 <!-- Reusable Customer Address Modals (Edit & Add with Leaflet Geocoding Search) -->
-<x-customer-address-modal :user="$user" />
+<x-modal-alamat-pelanggan :user="$user" />
 <!-- Biteship Tracking Modal Component -->
-<x-biteship-tracking-modal />
+<x-modal-pelacakan-biteship />
 
 
 <script>
     window.dashboardConfig = {
-        userNama: @json($user->nama),
+        userName: @json($user->name),
         userEmail: @json($user->email),
-        userPhone: @json($user->no_hp),
-        userAlamat: @json($defaultAddrObj->street_address ?? ($user->alamat ?? '')),
-        userAddress: @json($defaultAddrObj->street_address ?? ($user->alamat ?? '')),
+        userPhone: @json($user->phone_number),
+        userAlamat: @json($defaultAddrObj->street_address ?? ($user->address ?? '')),
+        userAddress: @json($defaultAddrObj->street_address ?? ($user->address ?? '')),
         csrfToken: '{{ csrf_token() }}'
     };
     function uploadDashboardAvatar(input) {

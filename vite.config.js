@@ -8,8 +8,8 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/js/app.js',
-                'resources/css/pelanggan_pages.css',
-                'resources/js/pelanggan_pages.js',
+                'resources/css/halaman-pelanggan.css',
+                'resources/js/halaman-pelanggan.js',
                 'resources/css/dashboard.css',
                 'resources/js/dashboard.js'
             ],

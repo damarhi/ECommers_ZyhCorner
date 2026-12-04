@@ -12,13 +12,13 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'blockKasir' => \App\Http\Middleware\CheckKasirRole::class,
-            'preventBackHistory' => \App\Http\Middleware\PreventBackHistory::class,
-            'role' => \App\Http\Middleware\EnsureUserRole::class,
-            'checkBlockedCustomer' => \App\Http\Middleware\CheckBlockedCustomer::class,
+            'blockKasir' => \App\Http\Middleware\PeriksaPeranKasir::class,
+            'preventBackHistory' => \App\Http\Middleware\CegahRiwayatKembali::class,
+            'role' => \App\Http\Middleware\PastikanPeranPengguna::class,
+            'checkBlockedCustomer' => \App\Http\Middleware\PeriksaPelangganDiblokir::class,
         ]);
         $middleware->appendToGroup('web', [
-            \App\Http\Middleware\CheckBlockedCustomer::class,
+            \App\Http\Middleware\PeriksaPelangganDiblokir::class,
         ]);
         $middleware->validateCsrfTokens(except: [
             '/midtrans-callback',

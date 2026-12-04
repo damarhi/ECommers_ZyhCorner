@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Commerce;
 
-use App\Models\Customer;
-use App\Models\UserAddress;
-use App\Models\StoreSetting;
+use App\Models\Pelanggan;
+use App\Models\AlamatPengguna;
+use App\Models\PengaturanToko;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class CustomerOrdersTest extends CommerceTestCase
@@ -18,41 +18,41 @@ class CustomerOrdersTest extends CommerceTestCase
 
     public function test_empty_dashboard_and_history_show_customer_empty_states(): void
     {
-        $owner = $this->customer(['alamat' => null]);
+        $owner = $this->customer(['address' => null]);
         $this->actingAs($owner)->get(route('dashboard'))->assertOk()->assertSee('Belum Ada Alamat Pengiriman');
         $this->get(route('order.history'))->assertOk()->assertViewHas('orders', fn ($orders) => $orders->total() === 0);
     }
 
     public function test_dashboard_exact_normalized_phone_fallback_links_customer_and_seeds_default_address_once(): void
     {
-        $owner = $this->customer(['nama' => 'Phone Owner', 'no_hp' => '82345678901', 'alamat' => null]);
-        $customer = Customer::create(['name' => 'Legacy Owner', 'contact' => '082345678901', 'location' => 'Bandung Commerce', 'status' => 'Active']);
+        $owner = $this->customer(['name' => 'Phone Owner', 'phone_number' => '82345678901', 'address' => null]);
+        $customer = Pelanggan::create(['name' => 'Legacy Owner', 'contact' => '082345678901', 'location' => 'Bandung Commerce', 'status' => 'Active']);
         $this->actingAs($owner)->get(route('dashboard'))->assertOk()->assertSee('Bandung Commerce');
         $this->get(route('dashboard'))->assertOk();
-        $this->assertEquals('Bandung Commerce', $owner->fresh()->alamat);
+        $this->assertEquals('Bandung Commerce', $owner->fresh()->address);
         $this->assertEquals($owner->user_id, $customer->fresh()->user_id);
-        $this->assertDatabaseHas('user_addresses', ['user_id' => $owner->user_id, 'street_address' => 'Bandung Commerce', 'is_default' => true]);
-        $this->assertEquals(1, UserAddress::where('user_id', $owner->user_id)->count());
+        $this->assertDatabaseHas('alamat_pengguna', ['user_id' => $owner->user_id, 'street_address' => 'Bandung Commerce', 'is_default' => true]);
+        $this->assertEquals(1, AlamatPengguna::where('user_id', $owner->user_id)->count());
     }
 
     public function test_same_name_and_null_phone_do_not_leak_another_customers_address(): void
     {
-        $victim = $this->customer(['nama' => 'Same Name']);
-        Customer::create(['user_id' => $victim->user_id, 'name' => 'Same Name', 'contact' => null, 'location' => 'PRIVATE ADDRESS 99', 'status' => 'Active']);
-        $owner = $this->customer(['nama' => 'Same Name', 'no_hp' => null, 'alamat' => null]);
+        $victim = $this->customer(['name' => 'Same Name']);
+        Pelanggan::create(['user_id' => $victim->user_id, 'name' => 'Same Name', 'contact' => null, 'location' => 'PRIVATE ADDRESS 99', 'status' => 'Active']);
+        $owner = $this->customer(['name' => 'Same Name', 'phone_number' => null, 'address' => null]);
         $this->actingAs($owner)->get(route('dashboard'))->assertOk()->assertDontSee('PRIVATE ADDRESS 99');
-        $this->assertNull($owner->fresh()->alamat);
-        $this->assertEquals(0, UserAddress::where('user_id', $owner->user_id)->count());
+        $this->assertNull($owner->fresh()->address);
+        $this->assertEquals(0, AlamatPengguna::where('user_id', $owner->user_id)->count());
     }
 
     public function test_dashboard_shows_only_owned_saved_addresses_and_recent_orders(): void
     {
-        $owner = $this->customer(['alamat' => 'Jl. Utama']);
+        $owner = $this->customer(['address' => 'Jl. Utama']);
         foreach ([['Rumah Utama', 'Jl. Merdeka No. 45', true], ['Kantor Cabang', 'Jl. Tuanku Tambusai No. 88', false]] as [$label, $street, $default]) {
-            UserAddress::create(['user_id' => $owner->user_id, 'label' => $label, 'recipient_name' => 'Budi Merdeka', 'recipient_phone' => '081233445566', 'street_address' => $street, 'destination_area_name' => 'Tampan, Pekanbaru', 'postal_code' => '28292', 'is_default' => $default]);
+            AlamatPengguna::create(['user_id' => $owner->user_id, 'label' => $label, 'recipient_name' => 'Budi Merdeka', 'recipient_phone' => '081233445566', 'street_address' => $street, 'destination_area_name' => 'Tampan, Pekanbaru', 'postal_code' => '28292', 'is_default' => $default]);
         }
         $other = $this->customer();
-        UserAddress::create(['user_id' => $other->user_id, 'label' => 'Private warehouse', 'recipient_name' => 'Other', 'recipient_phone' => '08129999999', 'street_address' => 'PRIVATE STREET 88', 'is_default' => true]);
+        AlamatPengguna::create(['user_id' => $other->user_id, 'label' => 'Private warehouse', 'recipient_name' => 'Other', 'recipient_phone' => '08129999999', 'street_address' => 'PRIVATE STREET 88', 'is_default' => true]);
         $owned = $this->order($owner, ['order_number' => '#OWNEDRECENT']);
         $foreign = $this->order($other, ['order_number' => '#PRIVATERECENT']);
         $this->actingAs($owner)->get(route('dashboard'))->assertOk()->assertSee('Rumah Utama')->assertSee('Kantor Cabang')->assertSee('Budi Merdeka')->assertSee('Jl. Merdeka No. 45')->assertSee('Jl. Tuanku Tambusai No. 88')->assertSee('Tampan, Pekanbaru')->assertSee('28292')->assertDontSee('PRIVATE STREET 88')->assertSee($owned->order_number)->assertDontSee($foreign->order_number);
@@ -69,7 +69,7 @@ class CustomerOrdersTest extends CommerceTestCase
         $owner = $this->customer();
         $matching = $this->order($owner, ['order_number' => '#MATCHFILTER', 'order_status' => $state, 'payment_status' => 'Paid']);
         $other = $this->order($owner, ['order_number' => '#EXCLUDEDSTATE', 'order_status' => $state === 'selesai' ? 'dikemas' : 'selesai', 'payment_status' => 'Paid']);
-        $foreign = $this->order($this->customer(['nama' => $owner->nama]), ['order_number' => '#FOREIGNFILTER', 'order_status' => $state, 'payment_status' => 'Paid']);
+        $foreign = $this->order($this->customer(['name' => $owner->name]), ['order_number' => '#FOREIGNFILTER', 'order_status' => $state, 'payment_status' => 'Paid']);
         $this->actingAs($owner)->get(route('order.history', ['status' => $filter]))->assertOk()->assertSee($matching->order_number)->assertDontSee($other->order_number)->assertDontSee($foreign->order_number);
     }
 
@@ -88,22 +88,22 @@ class CustomerOrdersTest extends CommerceTestCase
         $owner = $this->customer();
         $linked = $this->order($owner);
         $legacy = $this->order($owner, ['user_id' => null]);
-        $this->actingAs($owner)->postJson(route('settings.account'), ['nama' => $owner->nama, 'email' => 'commerce.updated@example.com', 'no_hp' => $owner->no_hp])->assertOk();
+        $this->actingAs($owner)->postJson(route('settings.account'), ['nama' => $owner->name, 'email' => 'commerce.updated@example.com', 'no_hp' => $owner->phone_number])->assertOk();
         $this->actingAs($owner->fresh())->get(route('order.detail', $linked->id))->assertOk();
         $this->get(route('order.detail', $legacy->id))->assertOk();
     }
 
     public function test_order_history_and_detail_keep_purchase_values_after_catalog_rename_and_reprice(): void
     {
-        StoreSetting::set('store_phone', '081298765432');
+        PengaturanToko::set('store_phone', '081298765432');
         $owner = $this->customer();
-        $product = $this->product(['nama_produk' => 'Original Cherry Tart', 'harga' => 50000, 'bisa_custom_teks' => true]);
+        $product = $this->product(['product_name' => 'Original Cherry Tart', 'price' => 50000, 'allows_custom_text' => true]);
         $order = $this->order($owner, [
             'order_number' => '#DETAILSNAP', 'payment_method' => 'Midtrans (BCA)', 'payment_status' => 'Paid', 'order_status' => 'sedang dikirim',
-            'shipping_method' => 'JNE Express', 'alamat_pengiriman' => 'Jl. Historical Address No. 12', 'catatan_pesanan' => 'Kirim sore hari', 'total' => 115000,
-            'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2, 'custom_text' => 'Selamat Ulang Tahun!']],
+            'shipping_method' => 'JNE Express', 'shipping_address' => 'Jl. Historical Address No. 12', 'order_notes' => 'Kirim sore hari', 'total' => 115000,
+            'items' => [['id' => $product->product_id, 'name' => $product->product_name, 'price' => 50000, 'qty' => 2, 'custom_text' => 'Selamat Ulang Tahun!']],
         ]);
-        $product->update(['nama_produk' => 'Renamed Cherry Dessert', 'harga' => 999000]);
+        $product->update(['product_name' => 'Renamed Cherry Dessert', 'price' => 999000]);
 
         $response = $this->actingAs($owner)->get(route('order.detail', $order->id));
         $response->assertOk()->assertSee('#DETAILSNAP')->assertSee('Original Cherry Tart')->assertDontSee('Renamed Cherry Dessert')

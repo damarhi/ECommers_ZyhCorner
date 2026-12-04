@@ -8,13 +8,13 @@ use RuntimeException;
 
 abstract class TestCase extends BaseTestCase
 {
-    protected function createStaff(array $attributes = []): \App\Models\User
+    protected function createStaff(array $attributes = []): \App\Models\Pengguna
     {
-        $user = \App\Models\User::factory()->create($attributes);
+        $user = \App\Models\Pengguna::factory()->create($attributes);
         if ($user->role === 'kasir') {
-            \App\Models\Cassier::create([
+            \App\Models\Kasir::create([
                 'user_id' => $user->user_id,
-                'name' => $user->nama,
+                'name' => $user->name,
                 'email' => $user->email,
                 'status' => 'Active',
             ]);

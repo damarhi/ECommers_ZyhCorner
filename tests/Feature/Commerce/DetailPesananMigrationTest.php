@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Commerce;
 
-use App\Models\Pesanan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -49,7 +48,16 @@ class DetailPesananMigrationTest extends TestCase
         (require database_path('migrations/2026_12_04_000003_drop_items_from_pesanans_table.php'))->up();
 
         $this->assertFalse(Schema::hasColumn('pesanans', 'items'));
-        $items = Pesanan::findOrFail($orderId)->itemSnapshots();
+        $items = DB::table('detail_pesanan')->where('pesanan_id', $orderId)->orderBy('urutan')->get()->map(static fn ($detail) => [
+            'id' => $detail->id_produk === null ? null : (int) $detail->id_produk,
+            'name' => $detail->nama_produk,
+            'qty' => (int) $detail->jumlah,
+            'price' => (float) $detail->harga_satuan,
+            'original_price' => $detail->harga_asli === null ? null : (float) $detail->harga_asli,
+            'subtotal' => $detail->jumlah * (float) $detail->harga_satuan,
+            'custom_text' => $detail->teks_kustom,
+            'image' => $detail->gambar_produk,
+        ])->all();
         $this->assertSame(['Historical tart', 'Deleted Choux', 'Walk-in Cake'], array_column($items, 'name'));
         $this->assertSame([2, 1, 1], array_column($items, 'qty'));
         $this->assertSame([25000.5, 12000.0, 9000.0], array_column($items, 'price'));

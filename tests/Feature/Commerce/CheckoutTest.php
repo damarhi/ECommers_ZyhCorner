@@ -23,41 +23,41 @@ class CheckoutTest extends CommerceTestCase
         $order = Pesanan::findOrFail($response->json('order.id'));
         $this->assertEquals($customer->user_id, $order->user_id);
         $this->assertEquals(100000, $order->total);
-        $this->assertEquals(3, $product->fresh()->stok);
+        $this->assertEquals(3, $product->fresh()->stock);
     }
 
     public function test_discount_price_name_and_shipping_are_authoritative(): void
     {
-        $product = $this->product(['harga' => 100000]);
-        Diskon::create(['id_produk' => $product->id_produk, 'nama_diskon' => '25 percent', 'tipe_diskon' => 'persen', 'nilai_diskon' => 25, 'status' => 'Aktif']);
+        $product = $this->product(['price' => 100000]);
+        Diskon::create(['product_id' => $product->product_id, 'discount_name' => '25 percent', 'discount_type' => 'persen', 'discount_value' => 25, 'status' => 'Aktif']);
         $response = $this->actingAs($this->customer())->postJson(route('checkout.post'), $this->checkoutPayload($product, [
-            'items' => [['id' => $product->id_produk, 'qty' => 2, 'price' => 1, 'name' => 'Forged cake']],
+            'items' => [['id' => $product->product_id, 'qty' => 2, 'price' => 1, 'name' => 'Forged cake']],
             'shipping_method' => 'Grab', 'destination_area_id' => 'ID_PKU_01', 'shipping_cost' => 0,
         ]));
-        $response->assertOk()->assertJsonPath('order.items.0.name', $product->nama_produk);
+        $response->assertOk()->assertJsonPath('order.items.0.name', $product->product_name);
         $order = Pesanan::findOrFail($response->json('order.id'));
         $this->assertEquals(195000, $order->total);
         $this->assertEquals(45000, $order->shipping_cost);
-        $item = $order->detailPesanan()->sole();
-        $this->assertEquals($product->id_produk, $item->id_produk);
-        $this->assertSame($product->nama_produk, $item->nama_produk);
-        $this->assertEquals(75000, $item->harga_satuan);
-        $this->assertEquals(100000, $item->harga_asli);
-        $this->assertSame(2, $item->jumlah);
+        $item = $order->orderDetails()->sole();
+        $this->assertEquals($product->product_id, $item->product_id);
+        $this->assertSame($product->product_name, $item->product_name);
+        $this->assertEquals(75000, $item->unit_price);
+        $this->assertEquals(100000, $item->original_price);
+        $this->assertSame(2, $item->quantity);
     }
 
     public function test_pickup_overrides_client_shipping_and_aliases_sell_exact_remaining_stock(): void
     {
-        $product = $this->product(['status_produk' => '2']);
+        $product = $this->product(['product_status' => '2']);
         $response = $this->actingAs($this->customer())->postJson(route('checkout.post'), $this->checkoutPayload($product, [
-            'items' => [(string) $product->id_produk => ['id_produk' => $product->id_produk, 'quantity' => 2]], 'shipping_cost' => 999999,
+            'items' => [(string) $product->product_id => ['id_produk' => $product->product_id, 'quantity' => 2]], 'shipping_cost' => 999999,
         ]));
         $response->assertOk();
         $this->assertEquals(100000, $response->json('order.total'));
         $this->assertEquals(0, $response->json('order.shipping_cost'));
-        $this->assertEquals(0, $product->fresh()->stok);
+        $this->assertEquals(0, $product->fresh()->stock);
         $this->postJson(route('checkout.post'), $this->checkoutPayload($product))->assertStatus(400);
-        $this->assertDatabaseCount('pesanans', 1);
+        $this->assertDatabaseCount('pesanan', 1);
     }
 
     public static function malformedCarts(): array
@@ -76,23 +76,23 @@ class CheckoutTest extends CommerceTestCase
     {
         $product = $this->product();
         $this->actingAs($this->customer())->postJson(route('checkout.post'), $this->checkoutPayload($product, ['items' => $items]))->assertStatus($status)->assertJsonPath('success', false);
-        $this->assertDatabaseCount('pesanans', 0);
-        $this->assertEquals(5, $product->fresh()->stok);
+        $this->assertDatabaseCount('pesanan', 0);
+        $this->assertEquals(5, $product->fresh()->stock);
     }
 
     public function test_duplicate_rows_are_aggregated_before_any_stock_mutation(): void
     {
         $product = $this->product();
         $this->actingAs($this->customer())->postJson(route('checkout.post'), $this->checkoutPayload($product, ['items' => [
-            ['id' => $product->id_produk, 'qty' => 3], ['id' => $product->id_produk, 'quantity' => 3],
+            ['id' => $product->product_id, 'qty' => 3], ['id' => $product->product_id, 'quantity' => 3],
         ]]))->assertStatus(400);
-        $this->assertEquals(5, $product->fresh()->stok);
-        $this->assertDatabaseCount('pesanans', 0);
+        $this->assertEquals(5, $product->fresh()->stock);
+        $this->assertDatabaseCount('pesanan', 0);
     }
 
     public static function unavailableProducts(): array
     {
-        return ['custom' => [['jenis_produk' => 'kustom']], 'expired yesterday' => [['tanggal_expired' => '2026-06-14']], 'expired today' => [['tanggal_expired' => '2026-06-15']], 'empty' => [['status_produk' => '0']]];
+        return ['custom' => [['product_type' => 'kustom']], 'expired yesterday' => [['expiry_date' => '2026-06-14']], 'expired today' => [['expiry_date' => '2026-06-15']], 'empty' => [['product_status' => '0']]];
     }
 
     #[DataProvider('unavailableProducts')]
@@ -101,10 +101,10 @@ class CheckoutTest extends CommerceTestCase
         $available = $this->product();
         $unavailable = $this->product($attributes);
         $this->actingAs($this->customer())->postJson(route('checkout.post'), $this->checkoutPayload($available, ['items' => [
-            ['id' => $available->id_produk, 'qty' => 1], ['id' => $unavailable->id_produk, 'qty' => 1],
+            ['id' => $available->product_id, 'qty' => 1], ['id' => $unavailable->product_id, 'qty' => 1],
         ]]))->assertStatus(400);
-        $this->assertEquals(5, $available->fresh()->stok);
-        $this->assertDatabaseCount('pesanans', 0);
+        $this->assertEquals(5, $available->fresh()->stock);
+        $this->assertDatabaseCount('pesanan', 0);
     }
 
     public function test_missing_product_and_negative_shipping_have_no_business_effects(): void
@@ -112,17 +112,17 @@ class CheckoutTest extends CommerceTestCase
         $product = $this->product();
         $this->actingAs($this->customer())->postJson(route('checkout.post'), $this->checkoutPayload($product, ['items' => [['id' => 99999, 'qty' => 1]]]))->assertNotFound();
         $this->postJson(route('checkout.post'), $this->checkoutPayload($product, ['shipping_cost' => -1]))->assertStatus(422);
-        $this->assertDatabaseCount('pesanans', 0);
-        $this->assertEquals(5, $product->fresh()->stok);
+        $this->assertDatabaseCount('pesanan', 0);
+        $this->assertEquals(5, $product->fresh()->stock);
     }
 
     public function test_custom_text_is_sanitized_truncated_and_only_saved_for_eligible_products(): void
     {
-        $eligible = $this->product(['bisa_custom_teks' => true]);
-        $ordinary = $this->product(['bisa_custom_teks' => false]);
+        $eligible = $this->product(['allows_custom_text' => true]);
+        $ordinary = $this->product(['allows_custom_text' => false]);
         $response = $this->actingAs($this->customer())->postJson(route('checkout.post'), $this->checkoutPayload($eligible, ['items' => [
-            ['id' => $eligible->id_produk, 'qty' => 1, 'custom_text' => '<b>' . str_repeat('A', 201) . '</b>'],
-            ['id' => $ordinary->id_produk, 'qty' => 1, 'custom_text' => 'Should not persist'],
+            ['id' => $eligible->product_id, 'qty' => 1, 'custom_text' => '<b>' . str_repeat('A', 201) . '</b>'],
+            ['id' => $ordinary->product_id, 'qty' => 1, 'custom_text' => 'Should not persist'],
         ]]));
         $response->assertOk()->assertJsonPath('order.items.0.custom_text', str_repeat('A', 200));
         $this->assertArrayNotHasKey('custom_text', $response->json('order.items.1'));
@@ -136,8 +136,8 @@ class CheckoutTest extends CommerceTestCase
         foreach (['admin', 'kasir'] as $role) {
             $this->actingAs($this->staff($role))->postJson(route('checkout.post'), $payload)->assertForbidden();
         }
-        $this->assertDatabaseCount('pesanans', 0);
-        $this->assertEquals(5, $product->fresh()->stok);
+        $this->assertDatabaseCount('pesanan', 0);
+        $this->assertEquals(5, $product->fresh()->stock);
     }
 
     public function test_success_page_returns_only_owned_server_side_order_items(): void
@@ -148,7 +148,7 @@ class CheckoutTest extends CommerceTestCase
         $response->assertOk();
         $id = $response->json('order.id');
         $this->get(route('order.success', ['order_id' => $id]))->assertOk()
-            ->assertSee($product->nama_produk)->assertSee('Quantity: 2')->assertSee('Price: Rp. 50.000');
+            ->assertSee($product->product_name)->assertSee('Jumlah: 2')->assertSee('Harga: Rp. 50.000');
         $this->actingAs($this->customer())->get(route('order.success', ['order_id' => $id]))->assertRedirect(route('home'));
     }
 }

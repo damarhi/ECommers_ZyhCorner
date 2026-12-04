@@ -2,10 +2,10 @@
 
 namespace Tests\Feature\Operations;
 
-use App\Models\User;
+use App\Models\Pengguna;
 use App\Models\Pesanan;
 use App\Models\Produk;
-use App\Models\Customer;
+use App\Models\Pelanggan;
 use App\Models\Retur;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -19,7 +19,7 @@ class AdminExportTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->admin = User::factory()->create([
+        $this->admin = Pengguna::factory()->create([
             'role' => 'admin',
         ]);
     }
@@ -29,10 +29,10 @@ class AdminExportTest extends TestCase
         Pesanan::create([
             'order_number' => 'ORD-TEST-001',
             'customer_name' => 'John Doe',
-            'email_pembeli' => 'john@example.com',
+            'buyer_email' => 'john@example.com',
             'payment_status' => 'Paid',
             'order_status' => 'selesai',
-            'jenis_penjualan' => 'Online',
+            'sales_type' => 'Online',
             'total' => 150000,
         ]);
 
@@ -46,22 +46,22 @@ class AdminExportTest extends TestCase
     {
         Pesanan::create([
             'order_number' => 'ORD-MATCH-001',
-            'customer_name' => 'Matching Customer',
-            'email_pembeli' => 'match@example.com',
+            'customer_name' => 'Matching Pelanggan',
+            'buyer_email' => 'match@example.com',
             'payment_status' => 'Paid',
             'order_status' => 'selesai',
-            'jenis_penjualan' => 'Online',
+            'sales_type' => 'Online',
             'created_at' => now(),
             'total' => 300000,
         ]);
 
         Pesanan::create([
             'order_number' => 'ORD-EXCLUDE-999',
-            'customer_name' => 'Excluded Customer',
-            'email_pembeli' => 'exclude@example.com',
+            'customer_name' => 'Excluded Pelanggan',
+            'buyer_email' => 'exclude@example.com',
             'payment_status' => 'Pending',
             'order_status' => 'selesai',
-            'jenis_penjualan' => 'Online',
+            'sales_type' => 'Online',
             'created_at' => now()->subYear(),
             'total' => 50000,
         ]);
@@ -85,10 +85,10 @@ class AdminExportTest extends TestCase
         Pesanan::create([
             'order_number' => 'ORD-ONLINE-001',
             'customer_name' => 'Jane Doe',
-            'email_pembeli' => 'jane@example.com',
+            'buyer_email' => 'jane@example.com',
             'payment_status' => 'Paid',
             'order_status' => 'dikemas',
-            'jenis_penjualan' => 'Online',
+            'sales_type' => 'Online',
             'total' => 200000,
         ]);
 
@@ -102,13 +102,13 @@ class AdminExportTest extends TestCase
     public function test_admin_can_export_products_showcase_csv()
     {
         Produk::create([
-            'nama_produk' => 'Kue Bolu Keju',
-            'harga' => 50000,
-            'jenis_produk' => 'showcase',
-            'status_produk' => 'Tersedia',
+            'product_name' => 'Kue Bolu Keju',
+            'price' => 50000,
+            'product_type' => 'showcase',
+            'product_status' => 'Tersedia',
         ]);
 
-        $response = $this->actingAs($this->admin)->get(route('export.products', ['jenis' => 'showcase']));
+        $response = $this->actingAs($this->admin)->get(route('export.products', ['type' => 'showcase']));
 
         $response->assertStatus(200);
         $response->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
@@ -118,14 +118,14 @@ class AdminExportTest extends TestCase
     public function test_admin_can_export_products_kustom_csv()
     {
         Produk::create([
-            'nama_produk' => 'Kue Ulang Tahun Custom',
-            'harga' => 100000,
-            'harga_max' => 250000,
-            'jenis_produk' => 'kustom',
-            'status_produk' => 'Tersedia',
+            'product_name' => 'Kue Ulang Tahun Custom',
+            'price' => 100000,
+            'max_price' => 250000,
+            'product_type' => 'kustom',
+            'product_status' => 'Tersedia',
         ]);
 
-        $response = $this->actingAs($this->admin)->get(route('export.products', ['jenis' => 'kustom']));
+        $response = $this->actingAs($this->admin)->get(route('export.products', ['type' => 'kustom']));
 
         $response->assertStatus(200);
         $response->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
@@ -134,7 +134,7 @@ class AdminExportTest extends TestCase
 
     public function test_admin_can_export_customers_csv()
     {
-        Customer::create([
+        Pelanggan::create([
             'name' => 'Budi Santoso',
             'email' => 'budi@example.com',
             'status' => 'Active',

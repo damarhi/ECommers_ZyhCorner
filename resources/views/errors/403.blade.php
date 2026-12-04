@@ -10,7 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="shortcut icon" href="{{ asset('image/logo_circle.png') }}" type="image/png">
     
-    <link rel="stylesheet" href="{{ asset('css/css_403.css') }}?v={{ file_exists(public_path('css/css_403.css')) ? filemtime(public_path('css/css_403.css')) : time() }}">
+    <link rel="stylesheet" href="{{ asset('css/akses-ditolak.css') }}?v={{ file_exists(public_path('css/akses-ditolak.css')) ? filemtime(public_path('css/akses-ditolak.css')) : time() }}">
 </head>
 <body>
 
@@ -18,11 +18,11 @@
         
         <!-- 1. Logo -->
         <div class="brand-logo-wrapper">
-            <img src="{{ asset('image/logo.jpg') }}" alt="Zyh Corner Logo" class="brand-logo">
+            <img src="{{ asset('image/logo.jpg') }}" alt="Logo Zyh Corner" class="brand-logo">
         </div>
 
         <!-- 2. Teks Error -->
-        <span class="error-tag">403 &bull; Forbidden</span>
+        <span class="error-tag">403</span>
         <h1 class="error-title">Akses Ditolak</h1>
 
         <!-- 3. Penjelasan Error -->

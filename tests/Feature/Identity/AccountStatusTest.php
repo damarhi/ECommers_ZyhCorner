@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Identity;
 
-use App\Models\Cassier;
-use App\Models\Customer;
+use App\Models\Kasir;
+use App\Models\Pelanggan;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class AccountStatusTest extends IdentityTestCase
@@ -33,8 +33,8 @@ class AccountStatusTest extends IdentityTestCase
     #[DataProvider('phoneMatches')]
     public function test_legacy_block_lookup_uses_exact_normalized_phone(string $contact, bool $blocked): void
     {
-        $user = $this->identity(['no_hp' => '081234567890']);
-        Customer::create(['name' => 'Legacy', 'contact' => $contact, 'status' => 'Blocked']);
+        $user = $this->identity(['phone_number' => '081234567890']);
+        Pelanggan::create(['name' => 'Legacy', 'contact' => $contact, 'status' => 'Blocked']);
         $response = $this->post(route('login.post'), ['email' => $user->email, 'password' => 'secret123']);
         if ($blocked) {
             $response->assertSessionHasErrors('email');
@@ -49,7 +49,7 @@ class AccountStatusTest extends IdentityTestCase
     {
         $user = $this->identity();
         $other = $this->identity();
-        $this->customer($other, ['contact' => $user->no_hp, 'status' => 'Blocked']);
+        $this->customer($other, ['contact' => $user->phone_number, 'status' => 'Blocked']);
         $this->post(route('login.post'), ['email' => $user->email, 'password' => 'secret123'])->assertRedirect('/');
         $this->assertAuthenticatedAs($user);
     }
@@ -71,7 +71,7 @@ class AccountStatusTest extends IdentityTestCase
     public function test_deactivated_cashier_cannot_login_and_reactivation_restores_access(): void
     {
         $user = $this->identity(['role' => 'kasir']);
-        $cashier = Cassier::where('user_id', $user->user_id)->firstOrFail();
+        $cashier = Kasir::where('user_id', $user->user_id)->firstOrFail();
         $cashier->update(['email' => 'stale-profile@example.test', 'status' => 'Deactive']);
         $this->post(route('login.post'), ['email' => $user->email, 'password' => 'secret123'])->assertSessionHasErrors('email');
         $this->assertGuest();
@@ -99,15 +99,15 @@ class AccountStatusTest extends IdentityTestCase
             $response->assertRedirect(route('login'))->assertSessionHasErrors('email');
         }
         $this->assertGuest();
-        $this->assertDatabaseCount('user_addresses', 0);
+        $this->assertDatabaseCount('alamat_pengguna', 0);
     }
 
     public function test_cashier_without_profile_cannot_login_even_when_another_active_profile_matches_email(): void
     {
         $user = $this->identity(['role' => 'kasir']);
-        Cassier::where('user_id', $user->user_id)->delete();
+        Kasir::where('user_id', $user->user_id)->delete();
         $other = $this->identity(['role' => 'kasir']);
-        Cassier::where('user_id', $other->user_id)->update(['email' => $user->email]);
+        Kasir::where('user_id', $other->user_id)->update(['email' => $user->email]);
 
         $this->post(route('login.post'), ['email' => $user->email, 'password' => 'secret123'])->assertSessionHasErrors('email');
         $this->assertGuest();
@@ -127,7 +127,7 @@ class AccountStatusTest extends IdentityTestCase
     public function test_unavailable_cashier_profile_terminates_existing_session(?string $status, string $format): void
     {
         $user = $this->identity(['role' => 'kasir']);
-        $cashier = Cassier::where('user_id', $user->user_id)->firstOrFail();
+        $cashier = Kasir::where('user_id', $user->user_id)->firstOrFail();
         $this->actingAs($user)->get(route('orders.index'))->assertOk();
         if ($status === null) {
             $cashier->delete();

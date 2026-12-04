@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Operations;
 
-use App\Support\ImageUpload;
+use App\Support\UnggahGambar;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -41,9 +41,9 @@ class ImageUploadTest extends TestCase
         };
 
         $original = $upload($limit - 1);
-        $path = ImageUpload::store($original, 'images', 'photo', $profile);
+        $path = UnggahGambar::store($original, 'images', 'photo', $profile);
         $this->assertSame(hash_file('sha256', $original->getPathname()), hash('sha256', Storage::disk('public')->get($path)));
-        $path = ImageUpload::store($upload($limit), 'images', 'photo', $profile);
+        $path = UnggahGambar::store($upload($limit), 'images', 'photo', $profile);
         $this->assertLessThan($limit, Storage::disk('public')->size($path));
         $info = getimagesizefromstring(Storage::disk('public')->get($path));
         $this->assertSame([80, 60, IMAGETYPE_WEBP], array_slice($info, 0, 3));
@@ -63,7 +63,7 @@ class ImageUploadTest extends TestCase
         $text = "Comment\0".str_repeat('x', 1_000_000);
         $chunk = pack('N', strlen($text)).'tEXt'.$text.pack('N', crc32('tEXt'.$text));
         $file = UploadedFile::fake()->createWithContent('transparent.png', substr($png, 0, 33).$chunk.substr($png, 33));
-        $path = ImageUpload::store($file, 'images', 'photo', 'evidence');
+        $path = UnggahGambar::store($file, 'images', 'photo', 'evidence');
         $bytes = Storage::disk('public')->get($path);
         $this->assertLessThan(1_000_000, strlen($bytes));
         $decoded = imagecreatefromstring($bytes);
@@ -74,7 +74,7 @@ class ImageUploadTest extends TestCase
     {
         Storage::fake('public');
         try {
-            ImageUpload::store(UploadedFile::fake()->createWithContent('photo.png', 'not an image'), 'images', 'photo');
+            UnggahGambar::store(UploadedFile::fake()->createWithContent('photo.png', 'not an image'), 'images', 'photo');
             $this->fail('Corrupt image was accepted.');
         } catch (ValidationException $exception) {
             $this->assertArrayHasKey('photo', $exception->errors());

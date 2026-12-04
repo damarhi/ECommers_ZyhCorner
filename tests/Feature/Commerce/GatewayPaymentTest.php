@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Commerce;
 
-use App\Mail\PesananBaruKasirMail;
-use App\Models\Customer;
+use App\Mail\SuratPesananBaruKasir;
+use App\Models\Pelanggan;
 use App\Models\Produk;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Event;
@@ -57,25 +57,25 @@ class GatewayPaymentTest extends CommerceTestCase
     #[DataProvider('paymentEvents')]
     public function test_webhook_maps_payment_state_without_double_deduction_and_restores_failures_once(string $event, string $type, string $fraud, string $payment, string $state): void
     {
-        $product = $this->product(['status_produk' => '3']);
-        $order = $this->order($this->customer(), ['payment_method' => 'Midtrans', 'order_status' => 'menunggu pembayaran', 'items' => [['id' => $product->id_produk, 'qty' => 2, 'price' => 50000, 'name' => $product->nama_produk]]]);
+        $product = $this->product(['product_status' => '3']);
+        $order = $this->order($this->customer(), ['payment_method' => 'Midtrans', 'order_status' => 'menunggu pembayaran', 'items' => [['id' => $product->product_id, 'qty' => 2, 'price' => 50000, 'name' => $product->product_name]]]);
         $payload = $this->gatewayCallback($order, $event, ['payment_type' => $type, 'fraud_status' => $fraud]);
         $this->postJson(route('midtrans.callback'), $payload)->assertOk()->assertJsonPath('message', 'Callback processed successfully');
         $this->postJson(route('midtrans.callback'), $payload)->assertOk();
         $this->assertEquals($payment, $order->fresh()->payment_status);
         $this->assertEquals($state, $order->fresh()->order_status);
-        $this->assertEquals($payment === 'Failed' ? 5 : 3, $product->fresh()->stok);
+        $this->assertEquals($payment === 'Failed' ? 5 : 3, $product->fresh()->stock);
         if ($payment === 'Failed') {
             $this->assertNotNull($order->fresh()->stock_restored_at);
             Produk::restoreStockForOrder($order->fresh());
-            $this->assertEquals(5, $product->fresh()->stok);
+            $this->assertEquals(5, $product->fresh()->stock);
         }
     }
 
     public function test_paid_order_ignores_late_pending_expiry_cancel_and_duplicate_settlement(): void
     {
-        $product = $this->product(['status_produk' => '3']);
-        $order = $this->order($this->customer(), ['items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
+        $product = $this->product(['product_status' => '3']);
+        $order = $this->order($this->customer(), ['items' => [['id' => $product->product_id, 'name' => $product->product_name, 'price' => 50000, 'qty' => 2]]]);
         $this->postJson(route('midtrans.callback'), $this->gatewayCallback($order, 'settlement'))->assertOk();
         foreach (['pending', 'expire', 'cancel', 'settlement'] as $event) {
             $this->postJson(route('midtrans.callback'), $this->gatewayCallback($order, $event))->assertOk();
@@ -83,7 +83,7 @@ class GatewayPaymentTest extends CommerceTestCase
             $this->assertEquals('menunggu konfirmasi', $order->fresh()->order_status);
         }
         $this->assertNull($order->fresh()->stock_restored_at);
-        $this->assertEquals(3, $product->fresh()->stok);
+        $this->assertEquals(3, $product->fresh()->stock);
     }
 
     public function test_retry_gateway_identifier_maps_to_the_exact_order_and_unknown_order_is_rejected(): void
@@ -144,11 +144,11 @@ class GatewayPaymentTest extends CommerceTestCase
         config(['services.midtrans.server_key' => 'SB-commerce-test-key']);
         Http::fake(['https://api.sandbox.midtrans.com/v2/POLL/status' => Http::response(['transaction_status' => $event, 'gross_amount' => '100000.00'])]);
         $owner = $this->customer();
-        $product = $this->product(['status_produk' => '3']);
-        $order = $this->order($owner, ['midtrans_order_id' => 'POLL', 'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
+        $product = $this->product(['product_status' => '3']);
+        $order = $this->order($owner, ['midtrans_order_id' => 'POLL', 'items' => [['id' => $product->product_id, 'name' => $product->product_name, 'price' => 50000, 'qty' => 2]]]);
         $this->actingAs($owner)->getJson(route('order.checkPayment', $order->id))->assertOk()->assertJsonPath('status', $expected);
         $this->assertEquals($expected, $order->fresh()->payment_status);
-        $this->assertEquals($expected === 'Failed' ? 5 : 3, $product->fresh()->stok);
+        $this->assertEquals($expected === 'Failed' ? 5 : 3, $product->fresh()->stock);
     }
 
     public function test_foreign_token_and_poll_requests_do_not_contact_provider(): void
@@ -181,9 +181,9 @@ class GatewayPaymentTest extends CommerceTestCase
     {
         $owner = $this->customer();
         $this->staff('kasir');
-        $metric = Customer::create(['user_id' => $owner->user_id, 'name' => $owner->nama, 'orders_count' => 1, 'spent' => 0]);
-        $product = $this->product(['status_produk' => '3']);
-        $order = $this->order($owner, ['payment_method' => 'Midtrans', 'order_status' => 'menunggu pembayaran', 'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
+        $metric = Pelanggan::create(['user_id' => $owner->user_id, 'name' => $owner->name, 'orders_count' => 1, 'spent' => 0]);
+        $product = $this->product(['product_status' => '3']);
+        $order = $this->order($owner, ['payment_method' => 'Midtrans', 'order_status' => 'menunggu pembayaran', 'items' => [['id' => $product->product_id, 'name' => $product->product_name, 'price' => 50000, 'qty' => 2]]]);
         if ($cancellation === 'owner') {
             $this->actingAs($owner)->postJson(route('order.cancel', $order->id))->assertOk();
         } else {
@@ -195,13 +195,13 @@ class GatewayPaymentTest extends CommerceTestCase
         $this->postJson(route('midtrans.callback'), $this->gatewayCallback($order, 'pending'))->assertOk();
         $this->assertEquals('batal', $order->fresh()->order_status);
         $this->assertEquals($canceledPayment, $order->fresh()->payment_status);
-        $this->assertEquals(5, $product->fresh()->stok);
+        $this->assertEquals(5, $product->fresh()->stock);
         foreach ([$event, $event, 'pending', 'expire', 'cancel'] as $status) {
             $this->postJson(route('midtrans.callback'), $this->gatewayCallback($order, $status, ['payment_type' => 'credit_card']))->assertOk();
             $this->assertEquals('Paid', $order->fresh()->payment_status);
             $this->assertEquals('batal', $order->fresh()->order_status);
             $this->assertEquals($restoredAt, $order->fresh()->stock_restored_at);
-            $this->assertEquals(5, $product->fresh()->stok);
+            $this->assertEquals(5, $product->fresh()->stock);
         }
         $this->assertEquals(0, $metric->fresh()->orders_count);
         $this->assertEquals(0, $metric->fresh()->spent);
@@ -212,8 +212,8 @@ class GatewayPaymentTest extends CommerceTestCase
     public function test_poll_late_settlement_preserves_cancellation_committed_during_provider_request(): void
     {
         $owner = $this->customer();
-        $product = $this->product(['status_produk' => '3']);
-        $order = $this->order($owner, ['payment_method' => 'Midtrans', 'midtrans_order_id' => 'POLL', 'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
+        $product = $this->product(['product_status' => '3']);
+        $order = $this->order($owner, ['payment_method' => 'Midtrans', 'midtrans_order_id' => 'POLL', 'items' => [['id' => $product->product_id, 'name' => $product->product_name, 'price' => 50000, 'qty' => 2]]]);
         config(['services.midtrans.server_key' => 'SB-commerce-test-key']);
         Http::fake(function () use ($order) {
             $order->update(['order_status' => 'batal', 'payment_status' => 'Cancelled']);
@@ -225,7 +225,7 @@ class GatewayPaymentTest extends CommerceTestCase
         Http::assertSentCount(1);
         $this->assertEquals('batal', $order->fresh()->order_status);
         $this->assertEquals('Paid', $order->fresh()->payment_status);
-        $this->assertEquals(5, $product->fresh()->stok);
+        $this->assertEquals(5, $product->fresh()->stock);
         Mail::assertNothingSent();
     }
 
@@ -253,11 +253,11 @@ class GatewayPaymentTest extends CommerceTestCase
     public function test_gateway_metric_failure_rolls_back_payment_stock_and_stamp_and_allows_retry(string $source, string $event): void
     {
         $owner = $this->customer();
-        $metric = Customer::create(['user_id' => $owner->user_id, 'name' => $owner->nama, 'orders_count' => 7, 'spent' => 123]);
-        $product = $this->product(['status_produk' => '3']);
-        $order = $this->order($owner, ['midtrans_order_id' => 'POLL', 'order_status' => 'menunggu pembayaran', 'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
+        $metric = Pelanggan::create(['user_id' => $owner->user_id, 'name' => $owner->name, 'orders_count' => 7, 'spent' => 123]);
+        $product = $this->product(['product_status' => '3']);
+        $order = $this->order($owner, ['midtrans_order_id' => 'POLL', 'order_status' => 'menunggu pembayaran', 'items' => [['id' => $product->product_id, 'name' => $product->product_name, 'price' => 50000, 'qty' => 2]]]);
         $armed = true;
-        Event::listen('eloquent.updated: ' . Customer::class, function () use (&$armed): void {
+        Event::listen('eloquent.updated: ' . Pelanggan::class, function () use (&$armed): void {
             if ($armed) {
                 $armed = false;
                 throw new \RuntimeException('Injected metric write failure.');
@@ -274,7 +274,7 @@ class GatewayPaymentTest extends CommerceTestCase
         $this->assertEquals('Pending', $order->fresh()->payment_status);
         $this->assertEquals('menunggu pembayaran', $order->fresh()->order_status);
         $this->assertNull($order->fresh()->stock_restored_at);
-        $this->assertEquals(3, $product->fresh()->stok);
+        $this->assertEquals(3, $product->fresh()->stock);
         $this->assertEquals(7, $metric->fresh()->orders_count);
         $this->assertEquals(123, $metric->fresh()->spent);
         if ($source === 'webhook') {
@@ -283,14 +283,14 @@ class GatewayPaymentTest extends CommerceTestCase
             $this->getJson(route('order.checkPayment', $order->id))->assertOk();
         }
         $this->assertEquals($event === 'settlement' ? 'Paid' : 'Failed', $order->fresh()->payment_status);
-        $this->assertEquals($event === 'settlement' ? 3 : 5, $product->fresh()->stok);
+        $this->assertEquals($event === 'settlement' ? 3 : 5, $product->fresh()->stock);
     }
 
     public function test_notification_failure_does_not_undo_settlement_and_duplicate_does_not_resend(): void
     {
         config(['services.notifications.kasir_email' => 'cashier@example.test']);
         Mail::shouldReceive('to')->once()->with(['cashier@example.test'])->andReturnSelf();
-        Mail::shouldReceive('send')->once()->with(\Mockery::type(PesananBaruKasirMail::class))->andThrow(new \RuntimeException('Mail unavailable.'));
+        Mail::shouldReceive('send')->once()->with(\Mockery::type(SuratPesananBaruKasir::class))->andThrow(new \RuntimeException('Mail unavailable.'));
         $order = $this->order($this->customer());
         $payload = $this->gatewayCallback($order, 'settlement');
         $this->postJson(route('midtrans.callback'), $payload)->assertOk();

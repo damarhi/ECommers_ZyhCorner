@@ -8,9 +8,9 @@ class StorefrontCatalogTest extends CatalogTestCase
 {
     public function test_showcase_and_custom_catalogs_separate_products_including_legacy_showcase(): void
     {
-        $this->product(['nama_produk' => 'Regular Showcase']);
-        $this->product(['nama_produk' => 'Legacy Showcase', 'jenis_produk' => null]);
-        $this->product(['nama_produk' => 'Wedding Consultation', 'jenis_produk' => 'kustom']);
+        $this->product(['product_name' => 'Regular Showcase']);
+        $this->product(['product_name' => 'Legacy Showcase', 'product_type' => null]);
+        $this->product(['product_name' => 'Wedding Consultation', 'product_type' => 'kustom']);
 
         $this->get(route('shop'))->assertOk()->assertSee('Regular Showcase')
             ->assertSee('Legacy Showcase')->assertDontSee('Wedding Consultation');
@@ -27,8 +27,8 @@ class StorefrontCatalogTest extends CatalogTestCase
     public function test_search_matches_name_description_and_category(string $keyword): void
     {
         $category = $this->category();
-        $this->product(['id_kategori' => $category->id_kategori]);
-        $this->product(['nama_produk' => 'Unrelated Biscuit', 'deskripsi' => 'Crisp cookie']);
+        $this->product(['category_id' => $category->category_id]);
+        $this->product(['product_name' => 'Unrelated Biscuit', 'description' => 'Crisp cookie']);
 
         $this->get(route('shop', ['search' => $keyword]))->assertOk()
             ->assertSee('Butter Croissant')->assertDontSee('Unrelated Biscuit');
@@ -37,32 +37,32 @@ class StorefrontCatalogTest extends CatalogTestCase
     public function test_price_boundaries_category_and_stock_priority_are_combined(): void
     {
         $category = $this->category();
-        $this->product(['nama_produk' => 'Sold Out Bargain', 'harga' => 50000, 'status_produk' => '0', 'id_kategori' => $category->id_kategori]);
-        $this->product(['nama_produk' => 'Available Premium', 'harga' => 100000, 'id_kategori' => $category->id_kategori]);
-        $this->product(['nama_produk' => 'Below Minimum', 'harga' => 49999, 'id_kategori' => $category->id_kategori]);
-        $this->product(['nama_produk' => 'Above Maximum', 'harga' => 100001, 'id_kategori' => $category->id_kategori]);
-        $this->product(['nama_produk' => 'Other Category', 'harga' => 75000]);
+        $this->product(['product_name' => 'Sold Out Bargain', 'price' => 50000, 'product_status' => '0', 'category_id' => $category->category_id]);
+        $this->product(['product_name' => 'Available Premium', 'price' => 100000, 'category_id' => $category->category_id]);
+        $this->product(['product_name' => 'Below Minimum', 'price' => 49999, 'category_id' => $category->category_id]);
+        $this->product(['product_name' => 'Above Maximum', 'price' => 100001, 'category_id' => $category->category_id]);
+        $this->product(['product_name' => 'Other Category', 'price' => 75000]);
 
-        $this->get(route('shop', ['category' => $category->id_kategori, 'min_price' => '50.000', 'max_price' => '100.000', 'sort_by' => 'price_asc']))
+        $this->get(route('shop', ['category' => $category->category_id, 'min_price' => '50.000', 'max_price' => '100.000', 'sort_by' => 'price_asc']))
             ->assertOk()->assertSeeInOrder(['Available Premium', 'Sold Out Bargain'])
             ->assertDontSee('Below Minimum')->assertDontSee('Above Maximum')->assertDontSee('Other Category');
     }
 
     public function test_minimum_only_and_maximum_only_filters_are_inclusive(): void
     {
-        $this->product(['nama_produk' => 'Affordable Pastry', 'harga' => 25000]);
-        $this->product(['nama_produk' => 'Premium Pastry', 'harga' => 75000]);
+        $this->product(['product_name' => 'Affordable Pastry', 'price' => 25000]);
+        $this->product(['product_name' => 'Premium Pastry', 'price' => 75000]);
         $this->get(route('shop', ['min_price' => 75000]))->assertOk()->assertSee('Premium Pastry')->assertDontSee('Affordable Pastry');
         $this->get(route('shop', ['max_price' => 25000]))->assertOk()->assertSee('Affordable Pastry')->assertDontSee('Premium Pastry');
     }
 
     public function test_custom_search_price_range_and_price_sort_are_applied(): void
     {
-        $category = $this->category(['nama_kategori' => 'Wedding Cakes']);
+        $category = $this->category(['category_name' => 'Wedding Cakes']);
         foreach ([50000 => 'Mini Wedding', 150000 => 'Medium Wedding', 200000 => 'Large Wedding', 300000 => 'Luxury Wedding'] as $price => $name) {
-            $this->product(['nama_produk' => $name, 'harga' => $price, 'jenis_produk' => 'kustom', 'id_kategori' => $category->id_kategori]);
+            $this->product(['product_name' => $name, 'price' => $price, 'product_type' => 'kustom', 'category_id' => $category->category_id]);
         }
-        $this->get(route('custom-products', ['search' => 'Wedding', 'category' => $category->id_kategori, 'min_price' => '100.000', 'max_price' => '200.000', 'sort_by' => 'price_desc']))
+        $this->get(route('custom-products', ['search' => 'Wedding', 'category' => $category->category_id, 'min_price' => '100.000', 'max_price' => '200.000', 'sort_by' => 'price_desc']))
             ->assertOk()->assertSeeInOrder(['Large Wedding', 'Medium Wedding'])
             ->assertDontSee('Mini Wedding')->assertDontSee('Luxury Wedding');
     }
@@ -71,7 +71,7 @@ class StorefrontCatalogTest extends CatalogTestCase
     {
         $this->get(route('shop'))->assertOk();
         $this->get(route('custom-products'))->assertOk();
-        $this->product(['nama_produk' => 'Existing Pastry']);
+        $this->product(['product_name' => 'Existing Pastry']);
         $this->get(route('shop', ['search' => 'unmatchable']))->assertOk()->assertDontSee('Existing Pastry');
         $this->getJson(route('search.suggestions', ['q' => 'unmatchable']))->assertOk()->assertExactJson([]);
     }
@@ -90,20 +90,20 @@ class StorefrontCatalogTest extends CatalogTestCase
 
     public function test_suggestions_return_public_product_data_custom_price_range_and_detail_destination(): void
     {
-        $category = $this->category(['nama_kategori' => 'Dessert']);
-        $product = $this->product(['nama_produk' => 'Tiramisu Layer Cake', 'id_kategori' => $category->id_kategori, 'jenis_produk' => 'kustom', 'harga' => 45000, 'harga_max' => 85000]);
+        $category = $this->category(['category_name' => 'Dessert']);
+        $product = $this->product(['product_name' => 'Tiramisu Layer Cake', 'category_id' => $category->category_id, 'product_type' => 'kustom', 'price' => 45000, 'max_price' => 85000]);
         $this->getJson(route('search.suggestions', ['q' => 'Tiramisu']))->assertOk()->assertExactJson([[
-            'id' => $product->id_produk, 'name' => 'Tiramisu Layer Cake', 'category' => 'Dessert',
+            'id' => $product->product_id, 'name' => 'Tiramisu Layer Cake', 'category' => 'Dessert',
             'price' => 'Rp. 45.000 - Rp. 85.000', 'image' => null,
-            'url' => route('product.detail', $product->id_produk) . '?custom=1', 'stok' => '8', 'is_kustom' => true,
+            'url' => route('product.detail', $product->product_id) . '?custom=1', 'stok' => '8', 'is_kustom' => true,
         ]]);
     }
 
     public function test_suggestions_limit_results_and_prioritize_stock(): void
     {
-        $this->product(['nama_produk' => 'Cake Sold Out', 'status_produk' => '0']);
+        $this->product(['product_name' => 'Cake Sold Out', 'product_status' => '0']);
         for ($i = 1; $i <= 7; $i++) {
-            $this->product(['nama_produk' => 'Cake Available ' . $i]);
+            $this->product(['product_name' => 'Cake Available ' . $i]);
         }
         $response = $this->getJson(route('search.suggestions', ['q' => 'Cake']))->assertOk()->assertJsonCount(6);
         foreach ($response->json() as $suggestion) {
@@ -115,7 +115,7 @@ class StorefrontCatalogTest extends CatalogTestCase
     public function test_public_pagination_retains_filters_and_second_page_is_disjoint(): void
     {
         for ($i = 1; $i <= 17; $i++) {
-            $this->product(['nama_produk' => sprintf('Paginated Cake %02d', $i), 'harga' => $i * 1000]);
+            $this->product(['product_name' => sprintf('Paginated Cake %02d', $i), 'price' => $i * 1000]);
         }
         $query = ['search' => 'Paginated', 'sort_by' => 'price_asc', 'min_price' => 1000];
         $first = $this->get(route('shop', $query))->assertOk()->assertSee('Paginated Cake 01')->assertDontSee('Paginated Cake 17');

@@ -1,4 +1,4 @@
-@extends('Layout.layout_pAdmin')
+@extends('tata-letak.admin')
 
 @section('title', 'Dashboard - Admin')
 
@@ -10,7 +10,7 @@
             </span>
             <span class="text-nowrap">Dashboard</span>
         </h3>
-        <nav aria-label="breadcrumb">
+        <nav aria-label="Jejak navigasi">
             <ul class="breadcrumb mb-0">
                 <li class="breadcrumb-item active" aria-current="page">
                     <span></span>Ringkasan Toko
@@ -29,7 +29,7 @@
                     </div>
                     <div>
                         <p class="stat-label mb-0">Penjualan Mingguan</p>
-                        <h3 class="stat-value">Rp {{ number_format($penjualanMingguan ?? 0, 0, ',', '.') }}</h3>
+                        <h3 class="stat-value">Rp {{ number_format($weeklySales ?? 0, 0, ',', '.') }}</h3>
                         <p class="stat-change mb-0">Pembayaran lunas minggu ini</p>
                     </div>
                 </div>
@@ -43,7 +43,7 @@
                     </div>
                     <div>
                         <p class="stat-label mb-0">Pesanan Mingguan</p>
-                        <h3 class="stat-value">{{ number_format($pesananMingguan ?? 0) }}</h3>
+                        <h3 class="stat-value">{{ number_format($weeklyOrders ?? 0) }}</h3>
                         <p class="stat-change mb-0">Pesanan masuk minggu ini</p>
                     </div>
                 </div>
@@ -57,7 +57,7 @@
                     </div>
                     <div>
                         <p class="stat-label mb-0">Pelanggan Terdaftar</p>
-                        <h3 class="stat-value">{{ number_format($totalPelanggan ?? 0) }}</h3>
+                        <h3 class="stat-value">{{ number_format($totalCustomers ?? 0) }}</h3>
                         <p class="stat-change mb-0">Total akun pelanggan terdaftar</p>
                     </div>
                 </div>
@@ -86,19 +86,19 @@
             <div class="card border-0 shadow-sm" style="border-radius: 8px;">
                 <div class="card-body p-4">
                     <h4 class="card-title mb-1 font-weight-bold">Saluran Penjualan</h4>
-                    <p class="text-muted mb-3" style="font-size: 12.5px;">Perbandingan pesanan Online vs Offline (Kasir)</p>
+                    <p class="text-muted mb-3" style="font-size: 12.5px;">Perbandingan pesanan daring dan transaksi kasir toko</p>
                     <div style="position: relative; height: 200px; width: 100%;" class="d-flex justify-content-center">
                         <canvas id="channelChart"></canvas>
                     </div>
                     <div class="d-flex justify-content-around mt-3 pt-2 border-top">
                         <div class="text-center">
                             <span class="d-inline-block rounded-circle me-1" style="width: 10px; height: 10px; background-color: #844fc1;"></span>
-                            <span class="text-muted" style="font-size: 12px;">Online:</span>
+                            <span class="text-muted" style="font-size: 12px;">Daring:</span>
                             <strong class="text-dark d-block" style="font-size: 15px;">{{ $onlineCount ?? 0 }}</strong>
                         </div>
                         <div class="text-center">
                             <span class="d-inline-block rounded-circle me-1" style="width: 10px; height: 10px; background-color: #00d284;"></span>
-                            <span class="text-muted" style="font-size: 12px;">Kasir Offline:</span>
+                            <span class="text-muted" style="font-size: 12px;">Kasir Toko:</span>
                             <strong class="text-dark d-block" style="font-size: 15px;">{{ $offlineCount ?? 0 }}</strong>
                         </div>
                     </div>
@@ -149,16 +149,16 @@
                                         </td>
                                         <td class="font-weight-500 text-muted">{{ $order->order_number }}</td>
                                         <td>
-                                            <span class="badge {{ $order->jenis_penjualan === 'Online' ? 'badge-soft-info' : 'badge-soft-dark' }}">
-                                                {{ $order->jenis_penjualan }}
+                                            <span class="badge {{ $order->sales_type === 'Online' ? 'badge-soft-info' : 'badge-soft-dark' }}">
+                                                {{ $order->sales_type === 'Offline' ? 'Kasir Toko' : 'Daring' }}
                                             </span>
-                                            <small class="text-muted d-block mt-1" style="font-size: 11px;">{{ $order->payment_method ?? '-' }}</small>
+                                            <small class="text-muted d-block mt-1" style="font-size: 11px;">{{ strtolower($order->payment_method ?? '') === 'cash' ? 'Tunai' : ($order->payment_method ?? '-') }}</small>
                                         </td>
                                         <td>
                                             @if($order->payment_status === 'Paid')
-                                                <span class="badge badge-soft-success">Dibayar</span>
+                                                <span class="badge badge-soft-success">Lunas</span>
                                             @else
-                                                <span class="badge badge-soft-warning">Tertunda</span>
+                                                <span class="badge badge-soft-warning">Menunggu Pembayaran</span>
                                             @endif
                                         </td>
                                         <td>
@@ -175,7 +175,7 @@
                                             @elseif($order->order_status === 'batal')
                                                 <span class="badge badge-soft-danger">Dibatalkan</span>
                                             @else
-                                                <span class="badge badge-soft-dark">{{ $order->order_status }}</span>
+                                                <span class="badge badge-soft-dark">{{ $order->status_label }}</span>
                                             @endif
                                         </td>
                                         <td class="font-weight-600 text-dark">Rp. {{ number_format($order->total, 0, ',', '.') }}</td>
@@ -288,7 +288,7 @@ document.addEventListener('DOMContentLoaded', function() {
         new Chart(channelCtx, {
             type: 'doughnut',
             data: {
-                labels: ['Online', 'Kasir Offline'],
+                labels: ['Daring', 'Kasir Toko'],
                 datasets: [{
                     data: hasData ? [onlineCount, offlineCount] : [1],
                     backgroundColor: hasData ? ['#844fc1', '#00d284'] : ['#e9ecef'],

@@ -2,9 +2,9 @@
 
 namespace Tests\Integration;
 
-use App\Models\Customer;
+use App\Models\Pelanggan;
 use App\Models\Pesanan;
-use App\Models\User;
+use App\Models\Pengguna;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
@@ -62,20 +62,20 @@ class ProofTransactionsTest extends DatabaseIntegrationTestCase
     public function test_waiting_route_uses_fresh_state_after_competing_action_commits(string $winner, string $waiting, int $expectedStatus): void
     {
         $ownerId = $this->buyer();
-        $owner = User::findOrFail($ownerId);
-        $staff = User::factory()->create(['role' => 'admin']);
-        $metric = Customer::create(['user_id' => $ownerId, 'name' => $owner->nama, 'orders_count' => 1, 'spent' => 0]);
+        $owner = Pengguna::findOrFail($ownerId);
+        $staff = Pengguna::factory()->create(['role' => 'admin']);
+        $metric = Pelanggan::create(['user_id' => $ownerId, 'name' => $owner->name, 'orders_count' => 1, 'spent' => 0]);
         $product = $this->product(3);
-        $proof = 'bukti_pembayaran/race.jpg';
+        $proof = 'payment_proof/race.jpg';
         Storage::disk('public')->put($proof, 'existing proof');
-        $order = $this->order([['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 12500, 'qty' => 2]], 'DB-PROOF-RACE', [
+        $order = $this->order([['id' => $product->product_id, 'name' => $product->product_name, 'price' => 12500, 'qty' => 2]], 'DB-PROOF-RACE', [
             'user_id' => $ownerId,
-            'email_pembeli' => $owner->email,
+            'buyer_email' => $owner->email,
             'payment_method' => 'Transfer Bank',
             'midtrans_order_id' => 'DB-PROOF-GATEWAY',
             'order_status' => $waiting === 'expire' ? 'menunggu pembayaran' : 'menunggu konfirmasi',
-            'bukti_pembayaran' => $proof,
-            'bukti_pembayaran_uploaded_at' => now(),
+            'payment_proof' => $proof,
+            'payment_proof_uploaded_at' => now(),
         ]);
         $order->forceFill(['created_at' => now()->subHours(26)])->save();
         $worker = null;
@@ -87,7 +87,7 @@ class ProofTransactionsTest extends DatabaseIntegrationTestCase
             $worker = ProofWorker::start($waiting, $order->id, $actorId, $this->proofRoot);
             $worker->run();
             try {
-                $this->awaitConnectionRowLock($worker->connectionId(), 'pesanans');
+                $this->awaitConnectionRowLock($worker->connectionId(), 'pesanan');
             } catch (\PHPUnit\Framework\AssertionFailedError $error) {
                 self::fail($error->getMessage().' Worker response: '.json_encode($worker->result(), JSON_THROW_ON_ERROR));
             }
@@ -115,16 +115,16 @@ class ProofTransactionsTest extends DatabaseIntegrationTestCase
             $lateSettlement = in_array($waiting, ['webhook', 'poll'], true);
             self::assertSame($winner === 'confirm' || $lateSettlement ? 'Paid' : ($winner === 'cancel' ? 'Cancelled' : 'Pending'), $order->payment_status);
             self::assertSame($canceled ? 'batal' : ($winner === 'confirm' ? 'dikemas' : 'menunggu pembayaran'), $order->order_status);
-            self::assertSame($canceled ? 5 : 3, $product->fresh()->stok);
+            self::assertSame($canceled ? 5 : 3, $product->fresh()->stock);
             self::assertSame($canceled, $order->stock_restored_at !== null);
             self::assertEquals($canceled ? 0 : 1, $metric->fresh()->orders_count);
             self::assertEquals($winner === 'confirm' ? 12500 : 0, $metric->fresh()->spent);
             if ($winner === 'reject') {
-                self::assertNull($order->bukti_pembayaran);
+                self::assertNull($order->payment_proof);
                 Storage::disk('public')->assertMissing($proof);
                 self::assertSame([], Storage::disk('public')->allFiles());
             } else {
-                self::assertSame($proof, $order->bukti_pembayaran);
+                self::assertSame($proof, $order->payment_proof);
                 Storage::disk('public')->assertExists($proof);
                 self::assertSame([$proof], Storage::disk('public')->allFiles());
             }

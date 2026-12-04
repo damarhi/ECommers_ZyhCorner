@@ -3,7 +3,7 @@
 namespace Tests\Feature\Catalog;
 
 use App\Models\Pesanan;
-use App\Models\User;
+use App\Models\Pengguna;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class CustomCakeTextCheckoutTest extends CatalogTestCase
@@ -22,26 +22,26 @@ class CustomCakeTextCheckoutTest extends CatalogTestCase
     #[DataProvider('customTextCases')]
     public function test_checkout_persists_only_server_eligible_sanitized_custom_text(string $text, ?string $expected, bool $eligible): void
     {
-        $this->actingAs(User::factory()->create(['role' => 'pelanggan']));
-        $product = $this->product(['bisa_custom_teks' => $eligible]);
+        $this->actingAs(Pengguna::factory()->create(['role' => 'pelanggan']));
+        $product = $this->product(['allows_custom_text' => $eligible]);
         $this->postJson(route('checkout.post'), [
-            'items' => [['id' => $product->id_produk, 'qty' => 1, 'bisa_custom_teks' => true, 'custom_text' => $text]],
+            'items' => [['id' => $product->product_id, 'qty' => 1, 'bisa_custom_teks' => true, 'custom_text' => $text]],
             'address' => 'Jl. Bakery No. 42', 'payment_method' => 'COD', 'shipping_method' => 'Pick Up',
         ])->assertOk()->assertJsonPath('success', true);
-        $detail = Pesanan::sole()->detailPesanan()->sole();
-        $this->assertSame($expected, $detail->teks_kustom);
-        $this->assertSame('7', $product->fresh()->status_produk);
+        $detail = Pesanan::sole()->orderDetails()->sole();
+        $this->assertSame($expected, $detail->custom_text);
+        $this->assertSame('7', $product->fresh()->product_status);
     }
 
     public function test_custom_products_cannot_be_added_to_normal_checkout(): void
     {
-        $this->actingAs(User::factory()->create(['role' => 'pelanggan']));
-        $product = $this->product(['jenis_produk' => 'kustom']);
+        $this->actingAs(Pengguna::factory()->create(['role' => 'pelanggan']));
+        $product = $this->product(['product_type' => 'kustom']);
         $this->postJson(route('checkout.post'), [
-            'items' => [['id' => $product->id_produk, 'qty' => 1]],
+            'items' => [['id' => $product->product_id, 'qty' => 1]],
             'payment_method' => 'COD', 'shipping_method' => 'Pick Up',
         ])->assertStatus(400)->assertJsonPath('success', false);
-        $this->assertDatabaseCount('pesanans', 0);
-        $this->assertSame('8', $product->fresh()->status_produk);
+        $this->assertDatabaseCount('pesanan', 0);
+        $this->assertSame('8', $product->fresh()->product_status);
     }
 }

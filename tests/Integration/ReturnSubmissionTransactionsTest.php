@@ -2,10 +2,10 @@
 
 namespace Tests\Integration;
 
-use App\Mail\ReturProdukKasirMail;
+use App\Mail\SuratReturProdukKasir;
 use App\Models\Pesanan;
 use App\Models\Retur;
-use App\Models\User;
+use App\Models\Pengguna;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -43,7 +43,7 @@ final class ReturnSubmissionTransactionsTest extends DatabaseIntegrationTestCase
     public function test_two_simultaneous_owned_return_requests_create_exactly_one_return(): void
     {
         $product = $this->product(7);
-        $order = $this->returnableOrder([['id' => $product->id_produk, 'name' => 'Historical cake', 'qty' => 2, 'price' => 12500]]);
+        $order = $this->returnableOrder([['id' => $product->product_id, 'name' => 'Historical cake', 'qty' => 2, 'price' => 12500]]);
         $originalOrder = $order->fresh()->getAttributes();
         $originalItems = $order->itemSnapshots();
         $workers = [];
@@ -56,7 +56,7 @@ final class ReturnSubmissionTransactionsTest extends DatabaseIntegrationTestCase
                 $workers[] = $worker;
                 $worker->run();
                 try {
-                    $this->awaitConnectionRowLock($worker->connectionId(), 'pesanans');
+                    $this->awaitConnectionRowLock($worker->connectionId(), 'pesanan');
                 } catch (\PHPUnit\Framework\AssertionFailedError $error) {
                     self::fail($error->getMessage().' Request result: '.json_encode($worker->result(), JSON_THROW_ON_ERROR));
                 }
@@ -78,10 +78,10 @@ final class ReturnSubmissionTransactionsTest extends DatabaseIntegrationTestCase
             self::assertSame($order->user_id, $retur->user_id);
             self::assertSame('New', $retur->status);
             self::assertSame('Historical cake', $retur->product_name);
-            self::assertNull($retur->foto_retur);
+            self::assertNull($retur->return_photo);
             self::assertSame($originalOrder, $order->fresh()->getAttributes());
             self::assertSame($originalItems, $order->fresh()->itemSnapshots());
-            self::assertSame(7, $product->fresh()->stok);
+            self::assertSame(7, $product->fresh()->stock);
         } finally {
             foreach ($workers as $worker) {
                 $worker->close();
@@ -99,9 +99,9 @@ final class ReturnSubmissionTransactionsTest extends DatabaseIntegrationTestCase
             DB::beginTransaction();
             Pesanan::whereKey($order->id)->lockForUpdate()->firstOrFail();
             if ($change === 'status') {
-                DB::table('pesanans')->where('id', $order->id)->update(['order_status' => 'Dibatalkan']);
+                DB::table('pesanan')->where('id', $order->id)->update(['order_status' => 'Dibatalkan']);
             } elseif ($change === 'window') {
-                DB::table('pesanans')->where('id', $order->id)->update(['updated_at' => now()->subHours(25)]);
+                DB::table('pesanan')->where('id', $order->id)->update(['updated_at' => now()->subHours(25)]);
             } else {
                 Retur::create([
                     'user_id' => $order->user_id, 'customer_name' => $order->customer_name,
@@ -112,7 +112,7 @@ final class ReturnSubmissionTransactionsTest extends DatabaseIntegrationTestCase
             $worker = ReturnSubmissionWorker::start($order->id, $order->user_id, now()->toDateTimeString());
             $worker->run();
             try {
-                $this->awaitConnectionRowLock($worker->connectionId(), 'pesanans');
+                $this->awaitConnectionRowLock($worker->connectionId(), 'pesanan');
             } catch (\PHPUnit\Framework\AssertionFailedError $error) {
                 self::fail($error->getMessage().' Request result: '.json_encode($worker->result(), JSON_THROW_ON_ERROR));
             }
@@ -152,20 +152,20 @@ final class ReturnSubmissionTransactionsTest extends DatabaseIntegrationTestCase
         $insertObserved = false;
         Event::listen('eloquent.created: '.Retur::class, function (Retur $retur) use (&$insertObserved): void {
             self::assertSame(1, DB::transactionLevel());
-            $this->assertDatabaseHas('returs', ['id' => $retur->id]);
-            Storage::disk('public')->assertExists(substr($retur->foto_retur, 8));
+            $this->assertDatabaseHas('retur', ['id' => $retur->id]);
+            Storage::disk('public')->assertExists(substr($retur->return_photo, 8));
             $insertObserved = true;
             DB::statement('INSERT INTO missing_return_submission_table (id) VALUES (1)');
         });
 
-        $this->actingAs(User::findOrFail($order->user_id))->postJson(route('order.return.submit', $order), [
+        $this->actingAs(Pengguna::findOrFail($order->user_id))->postJson(route('order.return.submit', $order), [
             'reason' => 'Damaged', 'photo' => UploadedFile::fake()->image('evidence.png'),
         ])->assertStatus(500)->assertJsonPath('success', false);
 
         self::assertTrue($insertObserved);
         self::assertSame(0, DB::transactionLevel());
         self::assertSame(0, Retur::where('order_id', $order->order_number)->count());
-        self::assertSame(['uploads/returs/existing.png'], Storage::disk('public')->allFiles());
+        self::assertSame(['uploads/retur/existing.png'], Storage::disk('public')->allFiles());
         self::assertSame('existing evidence', Storage::disk('public')->get('uploads/returs/existing.png'));
         self::assertSame($originalOrder, $order->fresh()->getAttributes());
         self::assertSame($originalItems, $order->fresh()->itemSnapshots());
@@ -184,25 +184,25 @@ final class ReturnSubmissionTransactionsTest extends DatabaseIntegrationTestCase
             'database.connections.return_submission_observer' => DB::connection()->getConfig(),
         ]);
         Mail::shouldReceive('to')->once()->with(['cashier@example.test'])->andReturnSelf();
-        Mail::shouldReceive('send')->once()->with(Mockery::type(ReturProdukKasirMail::class))
-            ->andReturnUsing(function (ReturProdukKasirMail $mail) use (&$notificationObserved): void {
+        Mail::shouldReceive('send')->once()->with(Mockery::type(SuratReturProdukKasir::class))
+            ->andReturnUsing(function (SuratReturProdukKasir $mail) use (&$notificationObserved): void {
                 self::assertSame(0, DB::transactionLevel());
-                $visible = DB::connection('return_submission_observer')->table('returs')->where('id', $mail->retur->id)->first();
+                $visible = DB::connection('return_submission_observer')->table('retur')->where('id', $mail->return->id)->first();
                 self::assertNotNull($visible, 'A separate connection must see the committed return before notification.');
-                Storage::disk('public')->assertExists(substr($visible->foto_retur, 8));
+                Storage::disk('public')->assertExists(substr($visible->return_photo, 8));
                 $notificationObserved = true;
                 throw new RuntimeException('Notification transport unavailable.');
             });
 
         try {
-            $this->actingAs(User::findOrFail($order->user_id))->postJson(route('order.return.submit', $order), [
+            $this->actingAs(Pengguna::findOrFail($order->user_id))->postJson(route('order.return.submit', $order), [
                 'reason' => 'Damaged', 'photo' => UploadedFile::fake()->image('evidence.png'),
             ])->assertOk()->assertJsonPath('success', true);
 
             self::assertTrue($notificationObserved);
             $retur = Retur::where('order_id', $order->order_number)->sole();
             self::assertSame('New', $retur->status);
-            Storage::disk('public')->assertExists(substr($retur->foto_retur, 8));
+            Storage::disk('public')->assertExists(substr($retur->return_photo, 8));
             self::assertSame($originalOrder, $order->fresh()->getAttributes());
             self::assertSame($originalItems, $order->fresh()->itemSnapshots());
         } finally {

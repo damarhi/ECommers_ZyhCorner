@@ -4,7 +4,7 @@ namespace Tests\Feature\Security;
 
 use App\Models\Kategori;
 use App\Models\Produk;
-use App\Models\User;
+use App\Models\Pengguna;
 use DOMDocument;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -17,20 +17,20 @@ class RenderedPayloadSecurityTest extends TestCase
     public function test_customer_data_cannot_create_executable_elements_in_settings_or_product_detail(): void
     {
         $payload = '</script><script data-injected="yes">window.payloadExecuted=true</script><img src=x onerror="window.payloadExecuted=true">';
-        $customer = User::factory()->create([
-            'nama' => 'Buyer '.$payload,
-            'alamat' => "First line\nSecond line ".$payload,
+        $customer = Pengguna::factory()->create([
+            'name' => 'Buyer '.$payload,
+            'address' => "First line\nSecond line ".$payload,
         ]);
-        $category = Kategori::create(['nama_kategori' => 'Cake', 'gambar_kategori' => 'dummy.png']);
+        $category = Kategori::create(['category_name' => 'Cake', 'category_image' => 'dummy.png']);
         $product = Produk::create([
-            'id_kategori' => $category->id_kategori,
-            'jenis_produk' => 'showcase',
-            'nama_produk' => 'Cake '.$payload,
-            'harga' => 55000,
-            'status_produk' => '8',
+            'category_id' => $category->category_id,
+            'product_type' => 'showcase',
+            'product_name' => 'Cake '.$payload,
+            'price' => 55000,
+            'product_status' => '8',
         ]);
 
-        foreach ([route('settings'), route('product.detail', $product->id_produk)] as $url) {
+        foreach ([route('settings'), route('product.detail', $product->product_id)] as $url) {
             $response = $this->actingAs($customer)->get($url)->assertOk();
             $document = new DOMDocument;
             $previous = libxml_use_internal_errors(true);

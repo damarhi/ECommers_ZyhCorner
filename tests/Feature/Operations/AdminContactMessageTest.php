@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Operations;
 
-use App\Models\ContactMessage;
-use App\Models\User;
+use App\Models\PesanKontak;
+use App\Models\Pengguna;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -19,29 +19,29 @@ class AdminContactMessageTest extends TestCase
 
     public function test_admin_can_access_contact_messages_page_with_stat_cards(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = Pengguna::factory()->create(['role' => 'admin']);
 
-        ContactMessage::create([
-            'nama' => 'Siti Rahma',
+        PesanKontak::create([
+            'name' => 'Siti Rahma',
             'email' => 'siti@example.com',
-            'subjek' => 'Tanya Pengiriman Luar Kota',
-            'pesan' => 'Apakah melayani pengiriman ke luar kota?',
+            'subject' => 'Tanya Pengiriman Luar Kota',
+            'message' => 'Apakah melayani pengiriman ke luar kota?',
             'status' => 'Belum Dibaca',
         ]);
 
-        ContactMessage::create([
-            'nama' => 'Budi Pratama',
+        PesanKontak::create([
+            'name' => 'Budi Pratama',
             'email' => 'budi@example.com',
-            'subjek' => 'Custom Cake Order',
-            'pesan' => 'Ingin pesan custom kue 3 tingkat.',
+            'subject' => 'Custom Cake Order',
+            'message' => 'Ingin message custom kue 3 tingkat.',
             'status' => 'Dibaca',
         ]);
 
-        ContactMessage::create([
-            'nama' => 'Andi Wijaya',
+        PesanKontak::create([
+            'name' => 'Andi Wijaya',
             'email' => 'andi@example.com',
-            'subjek' => 'Konfirmasi Pembayaran',
-            'pesan' => 'Sudah bayar via transfer.',
+            'subject' => 'Konfirmasi Pembayaran',
+            'message' => 'Sudah bayar via transfer.',
             'status' => 'Dibalas',
         ]);
 
@@ -66,46 +66,46 @@ class AdminContactMessageTest extends TestCase
 
     public function test_admin_can_filter_contact_messages_by_status(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = Pengguna::factory()->create(['role' => 'admin']);
 
-        $msg1 = ContactMessage::create([
-            'nama' => 'Siti Rahma',
+        $msg1 = PesanKontak::create([
+            'name' => 'Siti Rahma',
             'email' => 'siti@example.com',
-            'subjek' => 'Tanya Pengiriman',
-            'pesan' => 'Pesan 1',
+            'subject' => 'Tanya Pengiriman',
+            'message' => 'Pesan 1',
             'status' => 'Belum Dibaca',
         ]);
 
-        $msg2 = ContactMessage::create([
-            'nama' => 'Budi Pratama',
+        $msg2 = PesanKontak::create([
+            'name' => 'Budi Pratama',
             'email' => 'budi@example.com',
-            'subjek' => 'Custom Order',
-            'pesan' => 'Pesan 2',
+            'subject' => 'Custom Order',
+            'message' => 'Pesan 2',
             'status' => 'Dibalas',
         ]);
 
         // Filter: Belum Dibaca
         $response = $this->actingAs($admin)->get(route('messages.index', ['status' => 'Belum Dibaca']));
         $response->assertStatus(200);
-        $response->assertSee($msg1->nama);
+        $response->assertSee($msg1->name);
         $this->assertSame([$msg1->id], $response->viewData('messages')->modelKeys());
 
         // Filter: Dibalas
         $responseDibalas = $this->actingAs($admin)->get(route('messages.index', ['status' => 'Dibalas']));
         $responseDibalas->assertStatus(200);
-        $responseDibalas->assertSee($msg2->nama);
+        $responseDibalas->assertSee($msg2->name);
         $this->assertSame([$msg2->id], $responseDibalas->viewData('messages')->modelKeys());
     }
 
     public function test_admin_can_update_message_status(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = Pengguna::factory()->create(['role' => 'admin']);
 
-        $msg = ContactMessage::create([
-            'nama' => 'Rina Melati',
+        $msg = PesanKontak::create([
+            'name' => 'Rina Melati',
             'email' => 'rina@example.com',
-            'subjek' => 'Konsultasi Menu',
-            'pesan' => 'Apakah ada menu gluten free?',
+            'subject' => 'Konsultasi Menu',
+            'message' => 'Apakah ada menu gluten free?',
             'status' => 'Belum Dibaca',
         ]);
 
@@ -114,7 +114,7 @@ class AdminContactMessageTest extends TestCase
         ]);
 
         $response->assertRedirect();
-        $this->assertDatabaseHas('contact_messages', [
+        $this->assertDatabaseHas('pesan_kontak', [
             'id' => $msg->id,
             'status' => 'Dibalas',
         ]);
@@ -122,41 +122,41 @@ class AdminContactMessageTest extends TestCase
 
     public function test_admin_can_delete_message(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = Pengguna::factory()->create(['role' => 'admin']);
 
-        $msg = ContactMessage::create([
-            'nama' => 'Doni Siregar',
+        $msg = PesanKontak::create([
+            'name' => 'Doni Siregar',
             'email' => 'doni@example.com',
-            'subjek' => 'Spam Message',
-            'pesan' => 'Penawaran promosi eksternal.',
+            'subject' => 'Spam Message',
+            'message' => 'Penawaran promosi eksternal.',
             'status' => 'Belum Dibaca',
         ]);
 
         $response = $this->actingAs($admin)->delete(route('messages.destroy', $msg->id));
 
         $response->assertRedirect();
-        $this->assertDatabaseMissing('contact_messages', [
+        $this->assertDatabaseMissing('pesan_kontak', [
             'id' => $msg->id,
         ]);
     }
 
     public function test_admin_can_bulk_delete_messages(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = Pengguna::factory()->create(['role' => 'admin']);
 
-        $msg1 = ContactMessage::create([
-            'nama' => 'User 1',
+        $msg1 = PesanKontak::create([
+            'name' => 'Pengguna 1',
             'email' => 'user1@example.com',
-            'subjek' => 'Subjek 1',
-            'pesan' => 'Pesan 1',
+            'subject' => 'Subjek 1',
+            'message' => 'Pesan 1',
             'status' => 'Belum Dibaca',
         ]);
 
-        $msg2 = ContactMessage::create([
-            'nama' => 'User 2',
+        $msg2 = PesanKontak::create([
+            'name' => 'Pengguna 2',
             'email' => 'user2@example.com',
-            'subjek' => 'Subjek 2',
-            'pesan' => 'Pesan 2',
+            'subject' => 'Subjek 2',
+            'message' => 'Pesan 2',
             'status' => 'Dibaca',
         ]);
 
@@ -165,15 +165,15 @@ class AdminContactMessageTest extends TestCase
         ]);
 
         $response->assertRedirect();
-        $this->assertDatabaseMissing('contact_messages', ['id' => $msg1->id]);
-        $this->assertDatabaseMissing('contact_messages', ['id' => $msg2->id]);
+        $this->assertDatabaseMissing('pesan_kontak', ['id' => $msg1->id]);
+        $this->assertDatabaseMissing('pesan_kontak', ['id' => $msg2->id]);
     }
 
     public function test_reading_message_marks_unread_but_never_regresses_replied_status(): void
     {
         $staff = $this->createStaff(['role' => 'kasir']);
         foreach (['Belum Dibaca' => 'Dibaca', 'Dibalas' => 'Dibalas'] as $before => $after) {
-            $message = ContactMessage::create(['nama' => 'Reader', 'email' => 'reader@example.test', 'subjek' => 'Question', 'pesan' => 'Message body', 'status' => $before]);
+            $message = PesanKontak::create(['name' => 'Reader', 'email' => 'reader@example.test', 'subject' => 'Question', 'message' => 'Message body', 'status' => $before]);
             $this->actingAs($staff)->getJson(route('messages.show', $message->id))->assertOk()->assertJsonPath('data.status', $after)->assertJsonPath('data.pesan', 'Message body');
             $this->assertSame($after, $message->fresh()->status);
         }
@@ -181,16 +181,16 @@ class AdminContactMessageTest extends TestCase
 
     public function test_cashier_cannot_delete_messages_individually_or_in_bulk(): void
     {
-        $message = ContactMessage::create(['nama' => 'Protected', 'email' => 'protected@example.test', 'subjek' => 'Question', 'pesan' => 'Keep me', 'status' => 'Dibalas']);
+        $message = PesanKontak::create(['name' => 'Protected', 'email' => 'protected@example.test', 'subject' => 'Question', 'message' => 'Keep me', 'status' => 'Dibalas']);
         $this->actingAs($this->createStaff(['role' => 'kasir']))->deleteJson(route('messages.destroy', $message->id))->assertForbidden();
         $this->postJson(route('messages.bulk-delete'), ['ids' => [$message->id]])->assertForbidden();
-        $this->assertDatabaseHas('contact_messages', ['id' => $message->id, 'status' => 'Dibalas']);
+        $this->assertDatabaseHas('pesan_kontak', ['id' => $message->id, 'status' => 'Dibalas']);
     }
 
     public function test_invalid_status_leaves_message_unchanged(): void
     {
-        $message = ContactMessage::create(['nama' => 'Protected', 'email' => 'protected@example.test', 'subjek' => 'Question', 'pesan' => 'Keep me', 'status' => 'Dibalas']);
-        $this->actingAs(User::factory()->create(['role' => 'admin']))->patchJson(route('messages.update-status', $message->id), ['status' => 'Deleted'])->assertUnprocessable()->assertJsonValidationErrors('status');
+        $message = PesanKontak::create(['name' => 'Protected', 'email' => 'protected@example.test', 'subject' => 'Question', 'message' => 'Keep me', 'status' => 'Dibalas']);
+        $this->actingAs(Pengguna::factory()->create(['role' => 'admin']))->patchJson(route('messages.update-status', $message->id), ['status' => 'Deleted'])->assertUnprocessable()->assertJsonValidationErrors('status');
         $this->assertSame('Dibalas', $message->fresh()->status);
     }
 }

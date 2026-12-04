@@ -3,7 +3,7 @@
 namespace Tests\Feature\Identity;
 
 use App\Models\Pesanan;
-use App\Models\UserAddress;
+use App\Models\AlamatPengguna;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -13,35 +13,35 @@ class CustomerProfileTest extends IdentityTestCase
 {
     public function test_dashboard_links_legacy_customer_by_phone_and_restores_profile_address(): void
     {
-        $user = $this->identity(['no_hp' => '82345678901', 'alamat' => null]);
-        $customer = \App\Models\Customer::create(['name' => $user->nama, 'contact' => '082345678901', 'location' => 'Bandung', 'status' => 'Active']);
+        $user = $this->identity(['phone_number' => '82345678901', 'address' => null]);
+        $customer = \App\Models\Pelanggan::create(['name' => $user->name, 'contact' => '082345678901', 'location' => 'Bandung', 'status' => 'Active']);
 
         $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertSee('Bandung');
 
-        $this->assertSame('Bandung', $user->fresh()->alamat);
+        $this->assertSame('Bandung', $user->fresh()->address);
         $this->assertSame($user->user_id, $customer->fresh()->user_id);
     }
 
     public function test_dashboard_without_address_offers_creation_instead_of_editing(): void
     {
-        $user = $this->identity(['alamat' => null]);
+        $user = $this->identity(['address' => null]);
 
         $this->actingAs($user)->get(route('dashboard'))->assertOk()
-            ->assertSee('Belum Ada Alamat Pengiriman')->assertSee('Tambah Alamat Sekarang')->assertDontSee('Edit Alamat Utama');
-        $this->assertDatabaseCount('user_addresses', 0);
+            ->assertSee('Belum Ada Alamat Pengiriman')->assertSee('Tambah Alamat Sekarang')->assertDontSee('Ubah Alamat Utama');
+        $this->assertDatabaseCount('alamat_pengguna', 0);
     }
 
     public function test_dashboard_shows_full_default_address_and_saved_addresses_without_disclosing_other_customers(): void
     {
-        $user = $this->identity(['alamat' => 'Old address']);
+        $user = $this->identity(['address' => 'Old address']);
         $this->address($user, ['label' => 'Rumah Utama', 'recipient_name' => 'Budi Merdeka', 'street_address' => 'Jl. Merdeka No. 45', 'destination_area_name' => 'Tampan, Pekanbaru', 'postal_code' => '28292']);
         $this->address($user, ['label' => 'Kantor Cabang', 'street_address' => 'Jl. Tuanku Tambusai No. 88', 'is_default' => false]);
         $other = $this->identity();
         $this->address($other, ['street_address' => 'Private Other Address']);
 
         $this->actingAs($user)->get(route('dashboard'))->assertOk()
-            ->assertSee('Rumah Utama')->assertSee('Default')->assertSee('Budi Merdeka')->assertSee('Jl. Merdeka No. 45')
-            ->assertSee('Tampan, Pekanbaru')->assertSee('28292')->assertSee('Edit Alamat Utama')
+            ->assertSee('Rumah Utama')->assertSee('Utama')->assertSee('Budi Merdeka')->assertSee('Jl. Merdeka No. 45')
+            ->assertSee('Tampan, Pekanbaru')->assertSee('28292')->assertSee('Ubah Alamat Utama')
             ->assertSee('Lihat Alamat Lainnya (1)')->assertSee('id="modalSavedAddresses"', false)
             ->assertSee('Alamat Tersimpan Lainnya')->assertSee('Kantor Cabang')->assertSee('Jl. Tuanku Tambusai No. 88')
             ->assertDontSee('Belum Ada Alamat Pengiriman')->assertDontSee('Private Other Address')
@@ -50,7 +50,7 @@ class CustomerProfileTest extends IdentityTestCase
 
     public function test_settings_displays_customer_identity_and_owned_default_address_not_other_customers_data(): void
     {
-        $user = $this->identity(['nama' => 'Budi Santoso', 'email' => 'budi@example.com', 'alamat' => 'Old Address']);
+        $user = $this->identity(['name' => 'Budi Santoso', 'email' => 'budi@example.com', 'address' => 'Old Address']);
         $this->address($user, ['street_address' => 'Jl. Sudirman No. 10', 'notes' => 'Pagar abu-abu dekat masjid']);
         $other = $this->identity();
         $this->address($other, ['street_address' => 'Private Other Address']);
@@ -64,12 +64,12 @@ class CustomerProfileTest extends IdentityTestCase
             ->assertSee('id="inputCurrentPassword"', false)->assertSee('id="inputNewPassword"', false)->assertSee('id="inputConfirmPassword"', false)
             ->assertSee('Ganti Foto Profil')->assertDontSee('Chose Image')
             ->assertDontSee('inputBillingFirstName')->assertDontSee('inputBillingCompany')->assertDontSee('inputBillingDescribe');
-        $this->assertSame('Jl. Sudirman No. 10', $user->fresh()->alamat);
+        $this->assertSame('Jl. Sudirman No. 10', $user->fresh()->address);
     }
 
     public function test_legacy_profile_address_is_seeded_once_and_visible_in_address_book(): void
     {
-        $user = $this->identity(['alamat' => 'Legacy Street']);
+        $user = $this->identity(['address' => 'Legacy Street']);
         $this->actingAs($user)->get(route('settings'))->assertOk()->assertSee('Legacy Street');
         $this->get(route('settings'))->assertOk();
         $this->getJson(route('customer.addresses.index'))->assertOk()->assertJsonCount(1, 'addresses')->assertJsonPath('addresses.0.street_address', 'Legacy Street')->assertJsonPath('addresses.0.is_default', true);
@@ -82,7 +82,7 @@ class CustomerProfileTest extends IdentityTestCase
         $other = $this->identity();
         $orders = [];
         foreach ([[$user->user_id, 'different@example.com'], [null, 'old@example.com'], [$other->user_id, 'old@example.com'], [null, 'unrelated@example.com']] as $index => [$owner, $email]) {
-            $orders[] = Pesanan::create(['order_number' => '#PROFILE'.$index, 'user_id' => $owner, 'customer_name' => 'Buyer '.$index, 'email_pembeli' => $email, 'total' => 10000, 'payment_status' => 'Pending', 'order_status' => 'pending']);
+            $orders[] = Pesanan::create(['order_number' => '#PROFILE'.$index, 'user_id' => $owner, 'customer_name' => 'Buyer '.$index, 'buyer_email' => $email, 'total' => 10000, 'payment_status' => 'Pending', 'order_status' => 'pending']);
         }
         $this->actingAs($user)->postJson(route('settings.account'), ['nama' => 'Updated Customer', 'email' => 'new@example.com', 'no_hp' => '082222222222', 'role' => 'admin', 'google_id' => 'injected', 'user_id' => $other->user_id])
             ->assertOk()->assertJsonPath('success', true)->assertJsonPath('user.nama', 'Updated Customer')->assertJsonMissingPath('user.password');
@@ -92,12 +92,12 @@ class CustomerProfileTest extends IdentityTestCase
         $this->assertSame('082222222222', $customer->fresh()->contact);
         foreach ([0, 1] as $index) {
             $this->assertSame($user->user_id, $orders[$index]->fresh()->user_id);
-            $this->assertSame('new@example.com', $orders[$index]->fresh()->email_pembeli);
+            $this->assertSame('new@example.com', $orders[$index]->fresh()->buyer_email);
         }
         $this->assertSame($other->user_id, $orders[2]->fresh()->user_id);
-        $this->assertSame('old@example.com', $orders[2]->fresh()->email_pembeli);
+        $this->assertSame('old@example.com', $orders[2]->fresh()->buyer_email);
         $this->assertNull($orders[3]->fresh()->user_id);
-        $this->assertSame('unrelated@example.com', $orders[3]->fresh()->email_pembeli);
+        $this->assertSame('unrelated@example.com', $orders[3]->fresh()->buyer_email);
         $this->get(route('settings'))->assertOk()->assertSee('Updated Customer')->assertSee('new@example.com');
     }
 
@@ -116,29 +116,29 @@ class CustomerProfileTest extends IdentityTestCase
     public function test_invalid_or_duplicate_account_fields_leave_identity_unchanged(array $changes, array $errors): void
     {
         $user = $this->identity();
-        $this->identity(['email' => 'other@example.com', 'no_hp' => '081299999999']);
+        $this->identity(['email' => 'other@example.com', 'phone_number' => '081299999999']);
         $customer = $this->customer($user);
-        $original = $user->only(['nama', 'email', 'no_hp']);
-        $this->actingAs($user)->postJson(route('settings.account'), array_replace($original, $changes))->assertUnprocessable()->assertJsonValidationErrors($errors);
-        $this->assertSame($original, $user->fresh()->only(['nama', 'email', 'no_hp']));
-        $this->assertSame($original['nama'], $customer->fresh()->name);
+        $original = $user->only(['name', 'email', 'phone_number']);
+        $this->actingAs($user)->postJson(route('settings.account'), array_replace(['nama' => $user->name, 'email' => $user->email, 'no_hp' => $user->phone_number], $changes))->assertUnprocessable()->assertJsonValidationErrors($errors);
+        $this->assertSame($original, $user->fresh()->only(['name', 'email', 'phone_number']));
+        $this->assertSame($original['name'], $customer->fresh()->name);
     }
 
     public function test_customer_can_keep_own_unique_email_and_phone(): void
     {
         $user = $this->identity();
-        $this->actingAs($user)->postJson(route('settings.account'), $user->only(['nama', 'email', 'no_hp']))->assertOk()->assertJsonPath('success', true);
+        $this->actingAs($user)->postJson(route('settings.account'), ['nama' => $user->name, 'email' => $user->email, 'no_hp' => $user->phone_number])->assertOk()->assertJsonPath('success', true);
     }
 
     public function test_billing_address_creates_then_updates_default_and_synchronizes_customer_without_overwriting_other_addresses(): void
     {
-        $user = $this->identity(['alamat' => null]);
+        $user = $this->identity(['address' => null]);
         $customer = $this->customer($user);
         $this->actingAs($user)->postJson(route('settings.address'), ['alamat' => 'Jl. Melati No. 45', 'notes' => 'Titip di security'])->assertOk()->assertJsonPath('success', true);
-        $default = UserAddress::where('user_id', $user->user_id)->sole();
+        $default = AlamatPengguna::where('user_id', $user->user_id)->sole();
         $other = $this->address($user, ['street_address' => 'Office', 'is_default' => false]);
         $this->postJson(route('settings.address'), ['alamat' => 'Jl. Baru'])->assertOk();
-        $this->assertSame('Jl. Baru', $user->fresh()->alamat);
+        $this->assertSame('Jl. Baru', $user->fresh()->address);
         $this->assertSame('Jl. Baru', $customer->fresh()->location);
         $this->assertSame('Jl. Baru', $default->fresh()->street_address);
         $this->assertSame('Titip di security', $default->fresh()->notes);
@@ -149,10 +149,10 @@ class CustomerProfileTest extends IdentityTestCase
 
     public function test_invalid_billing_address_does_not_mutate_existing_default(): void
     {
-        $user = $this->identity(['alamat' => 'Original']);
+        $user = $this->identity(['address' => 'Original']);
         $address = $this->address($user, ['street_address' => 'Original']);
         $this->actingAs($user)->postJson(route('settings.address'), ['alamat' => null, 'notes' => []])->assertUnprocessable()->assertJsonValidationErrors(['alamat', 'notes']);
-        $this->assertSame('Original', $user->fresh()->alamat);
+        $this->assertSame('Original', $user->fresh()->address);
         $this->assertSame('Original', $address->fresh()->street_address);
     }
 

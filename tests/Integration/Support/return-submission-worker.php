@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\User;
+use App\Models\Pengguna;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Http\Kernel;
@@ -19,7 +19,7 @@ try {
     IntegrationEnvironment::assertSafeConnection(DB::connection());
     Carbon::setTestNow($argv[5]);
     CarbonImmutable::setTestNow($argv[5]);
-    Auth::guard('web')->setUser(User::findOrFail((int) $argv[4]));
+    Auth::guard('web')->setUser(Pengguna::findOrFail((int) $argv[4]));
     $request = Request::create(
         route('order.return.submit', ['id' => (int) $argv[3]], false),
         'POST',

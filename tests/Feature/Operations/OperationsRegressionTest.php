@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Operations;
 
-use App\Models\{Cassier, ContactMessage, Customer, Kategori, Pesanan, Produk, ProdukKadaluarsa, StoreSetting, User};
-use App\Mail\PesananBaruKasirMail;
-use App\Services\NotificationService;
+use App\Models\{Kasir, PesanKontak, Pelanggan, Kategori, Pesanan, Produk, ProdukKedaluwarsa, PengaturanToko, Pengguna};
+use App\Mail\SuratPesananBaruKasir;
+use App\Services\LayananNotifikasi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -15,42 +15,42 @@ class OperationsRegressionTest extends TestCase
 
     public function test_sales_report_and_exports_handle_string_expired_stock_shipping_discount_and_formula_injection(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = Pengguna::factory()->create(['role' => 'admin']);
 
         $kategori = Kategori::create([
-            'nama_kategori' => 'Cake',
-            'gambar_kategori' => 'dummy.png',
+            'category_name' => 'Cake',
+            'category_image' => 'dummy.png',
         ]);
 
         $produk = Produk::create([
-            'id_kategori' => $kategori->id_kategori,
-            'nama_produk' => 'Tiramisu Box',
-            'harga' => 100000,
-            'status_produk' => '10',
-            'jenis_produk' => 'showcase',
+            'category_id' => $kategori->category_id,
+            'product_name' => 'Tiramisu Box',
+            'price' => 100000,
+            'product_status' => '10',
+            'product_type' => 'showcase',
         ]);
 
         // Legacy non-numeric jumlah_stok ('Tersedia' & '5 Pcs') that previously caused PHP 8.3 TypeError
-        ProdukKadaluarsa::create([
-            'id_produk' => $produk->id_produk,
-            'tanggal_expired' => now()->toDateString(),
-            'jumlah_stok' => 'Tersedia',
-            'status_tindakan' => 'Perlu Tindakan',
+        ProdukKedaluwarsa::create([
+            'product_id' => $produk->product_id,
+            'expiry_date' => now()->toDateString(),
+            'stock_quantity' => 'Tersedia',
+            'action_status' => 'Perlu Tindakan',
         ]);
 
         // Order with Rp 10,000 item discount (90,000) + Rp 20,000 shipping = Rp 110,000 total
         // plus formula-injection payload in customer_name
         Pesanan::create([
             'order_number' => '#RPT-FIX-01',
-            'jenis_penjualan' => 'Online',
+            'sales_type' => 'Online',
             'customer_name' => '=CMD|\' /C calc\'!A0',
-            'email_pembeli' => 'buyer@example.com',
+            'buyer_email' => 'buyer@example.com',
             'payment_status' => 'Paid',
             'order_status' => 'selesai',
             'total' => 110000,
             'shipping_cost' => 20000,
         ])->storeItemSnapshots([
-            ['id' => $produk->id_produk, 'name' => 'Tiramisu Box', 'price' => 90000, 'original_price' => 100000, 'qty' => 1],
+            ['id' => $produk->product_id, 'name' => 'Tiramisu Box', 'price' => 90000, 'original_price' => 100000, 'qty' => 1],
         ]);
 
         // 1. Sales report renders 200 and calculates exact Rp 10.000 discount (not 0!) & Bruto Rp 120.000
@@ -78,34 +78,34 @@ class OperationsRegressionTest extends TestCase
             'cache.serializable_classes' => false,
         ]);
 
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = Pengguna::factory()->create(['role' => 'admin']);
 
-        \App\Models\ContactMessage::create([
-            'nama' => 'Rina Pelanggan',
-            'email' => 'rina.pesan@zyhcorner.com',
-            'subjek' => 'Tanya Stok',
-            'pesan' => 'Apakah kue tart ready?',
+        \App\Models\PesanKontak::create([
+            'name' => 'Rina Pelanggan',
+            'email' => 'rina.message@zyhcorner.com',
+            'subject' => 'Tanya Stok',
+            'message' => 'Apakah kue tart ready?',
             'status' => 'Belum Dibaca',
         ]);
 
         $produk = Produk::create([
-            'nama_produk' => 'Cheesecake Lumer',
-            'harga' => 65000,
-            'status_produk' => '12',
-            'jenis_produk' => 'showcase',
+            'product_name' => 'Cheesecake Lumer',
+            'price' => 65000,
+            'product_status' => '12',
+            'product_type' => 'showcase',
         ]);
 
         Pesanan::create([
             'order_number' => '#CACHE1',
-            'jenis_penjualan' => 'Online',
+            'sales_type' => 'Online',
             'payment_method' => 'COD',
             'customer_name' => 'Rina Pelanggan',
-            'email_pembeli' => 'rina.pesan@zyhcorner.com',
+            'buyer_email' => 'rina.message@zyhcorner.com',
             'payment_status' => 'Paid',
             'order_status' => 'selesai',
             'total' => 130000,
         ])->storeItemSnapshots([
-            ['id' => $produk->id_produk, 'name' => 'Cheesecake Lumer', 'price' => 65000, 'qty' => 2],
+            ['id' => $produk->product_id, 'name' => 'Cheesecake Lumer', 'price' => 65000, 'qty' => 2],
         ]);
 
         // 1st request populates database cache; 2nd request unserializes with serializable_classes = false
@@ -113,7 +113,7 @@ class OperationsRegressionTest extends TestCase
         $ordersResp = $this->actingAs($admin)->get(route('orders.index'));
         $ordersResp->assertStatus(200);
         $ordersResp->assertSee('Rina Pelanggan');
-        $ordersResp->assertSee('rina.pesan@zyhcorner.com');
+        $ordersResp->assertSee('rina.message@zyhcorner.com');
 
         // Storefront best-sellers cache miss -> cache hit with serializable_classes = false
         $this->get(route('home'))->assertStatus(200)->assertSee('Cheesecake Lumer');
@@ -121,12 +121,12 @@ class OperationsRegressionTest extends TestCase
     }
     public function test_kasir_cannot_overwrite_store_settings_or_delete_orders(): void
     {
-        StoreSetting::set('store_phone', '081111111111', 'Telepon Toko', 'contact');
+        PengaturanToko::set('store_phone', '081111111111', 'Telepon Toko', 'contact');
 
         $kasir = $this->createStaff([
-            'nama' => 'Kasir Satu',
+            'name' => 'Kasir Satu',
             'email' => 'kasir1@zyhcorner.com',
-            'no_hp' => '082222222222',
+            'phone_number' => '082222222222',
             'role' => 'kasir',
         ]);
 
@@ -137,7 +137,7 @@ class OperationsRegressionTest extends TestCase
             'no_hp' => '089999999999',
         ])->assertRedirect(route('settings.index'));
 
-        $this->assertEquals('081111111111', StoreSetting::get('store_phone'));
+        $this->assertEquals('081111111111', PengaturanToko::get('store_phone'));
 
         // Kasir cannot POST to store settings
         $this->actingAs($kasir)->postJson(route('settings.store.update'), [
@@ -150,7 +150,7 @@ class OperationsRegressionTest extends TestCase
         // Kasir cannot DELETE orders
         $order = Pesanan::create([
             'order_number' => '#NODEL1',
-            'jenis_penjualan' => 'Online',
+            'sales_type' => 'Online',
             'customer_name' => 'Budi',
             'payment_status' => 'Pending',
             'order_status' => 'menunggu konfirmasi',
@@ -160,22 +160,22 @@ class OperationsRegressionTest extends TestCase
         $this->actingAs($kasir)->delete(route('orders.destroy', $order->id))
             ->assertRedirect(route('orders.index'));
 
-        $this->assertDatabaseHas('pesanans', ['id' => $order->id]);
+        $this->assertDatabaseHas('pesanan', ['id' => $order->id]);
     }
     public function test_only_users_with_active_linked_cashier_profiles_receive_notifications(): void
     {
         Mail::fake();
         $inactive = $this->createStaff(['role' => 'kasir', 'email' => 'deactive.kasir@zyhcorner.com']);
         $active = $this->createStaff(['role' => 'kasir', 'email' => 'active.kasir@zyhcorner.com']);
-        $missing = User::factory()->create(['role' => 'kasir', 'email' => 'missing@example.test']);
-        $admin = User::factory()->create(['role' => 'admin']);
-        $activeProfile = Cassier::where('user_id', $active->user_id)->firstOrFail();
-        $inactiveProfile = Cassier::where('user_id', $inactive->user_id)->firstOrFail();
+        $missing = Pengguna::factory()->create(['role' => 'kasir', 'email' => 'missing@example.test']);
+        $admin = Pengguna::factory()->create(['role' => 'admin']);
+        $activeProfile = Kasir::where('user_id', $active->user_id)->firstOrFail();
+        $inactiveProfile = Kasir::where('user_id', $inactive->user_id)->firstOrFail();
         $activeProfile->update(['email' => $admin->email]);
         $inactiveProfile->update(['email' => $active->email, 'status' => 'Deactive']);
         $pesanan = Pesanan::create([
             'order_number' => '#TESTWV2',
-            'jenis_penjualan' => 'Online',
+            'sales_type' => 'Online',
             'payment_method' => 'COD',
             'customer_name' => 'Pelanggan Uji',
             'payment_status' => 'Pending',
@@ -183,9 +183,9 @@ class OperationsRegressionTest extends TestCase
             'total' => 50000,
         ]);
 
-        NotificationService::sendToKasir(new PesananBaruKasirMail($pesanan));
+        LayananNotifikasi::sendToCashier(new SuratPesananBaruKasir($pesanan));
 
-        Mail::assertSent(PesananBaruKasirMail::class, function ($mail) use ($active, $inactive, $missing, $admin) {
+        Mail::assertSent(SuratPesananBaruKasir::class, function ($mail) use ($active, $inactive, $missing, $admin) {
             return $mail->hasTo($active->email)
                 && !$mail->hasTo($inactive->email)
                 && !$mail->hasTo($missing->email)
@@ -195,34 +195,34 @@ class OperationsRegressionTest extends TestCase
     }
     public function test_customer_crud_preserves_separate_login_and_filters_actual_records(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $login = User::factory()->create(['role' => 'pelanggan', 'no_hp' => '081234567890']);
-        $other = Customer::create(['name' => 'Excluded customer', 'status' => 'Active']);
-        $this->actingAs($admin)->post(route('customers.store'), ['name' => 'Managed buyer', 'contact' => '+6281234567890', 'status' => 'Active', 'orders_count' => 0, 'spent' => 0])->assertRedirect(route('customers.index'));
-        $buyer = Customer::where('name', 'Managed buyer')->firstOrFail();
+        $admin = Pengguna::factory()->create(['role' => 'admin']);
+        $login = Pengguna::factory()->create(['role' => 'pelanggan', 'phone_number' => '081234567890']);
+        $other = Pelanggan::create(['name' => 'Excluded customer', 'status' => 'Active']);
+        $this->actingAs($admin)->post(route('customers.store'), ['name' => 'Managed buyer', 'contact' => '+6281234567890', 'status' => 'Active', 'orders_count' => 0, 'spent' => 0])->assertRedirect(route('pelanggan.index'));
+        $buyer = Pelanggan::where('name', 'Managed buyer')->firstOrFail();
         $this->assertEquals($login->user_id, $buyer->user_id);
-        $this->put(route('customers.update', $buyer->id), ['name' => 'Managed buyer', 'contact' => '+6281234567890', 'status' => 'Blocked', 'orders_count' => 2, 'spent' => 50000])->assertRedirect(route('customers.index'));
+        $this->put(route('customers.update', $buyer->id), ['name' => 'Managed buyer', 'contact' => '+6281234567890', 'status' => 'Blocked', 'orders_count' => 2, 'spent' => 50000])->assertRedirect(route('pelanggan.index'));
         $this->get(route('customers.index', ['search' => 'Managed', 'filter' => 'Blocked']))->assertOk()->assertSee('Managed buyer')->assertDontSee($other->name);
-        $this->delete(route('customers.destroy', $buyer->id))->assertRedirect(route('customers.index'));
-        $this->assertDatabaseMissing('customers', ['id' => $buyer->id]);
-        $this->assertDatabaseHas('users', ['user_id' => $login->user_id]);
+        $this->delete(route('customers.destroy', $buyer->id))->assertRedirect(route('pelanggan.index'));
+        $this->assertDatabaseMissing('pelanggan', ['id' => $buyer->id]);
+        $this->assertDatabaseHas('pengguna', ['user_id' => $login->user_id]);
     }
 
     public function test_customer_invalid_metrics_do_not_persist(): void
     {
-        $this->actingAs(User::factory()->create(['role' => 'admin']))->postJson(route('customers.store'), ['name' => 'Invalid', 'status' => 'Unknown', 'orders_count' => -1, 'spent' => -1])->assertUnprocessable()->assertJsonValidationErrors(['status', 'orders_count', 'spent']);
-        $this->assertDatabaseCount('customers', 0);
+        $this->actingAs(Pengguna::factory()->create(['role' => 'admin']))->postJson(route('customers.store'), ['name' => 'Invalid', 'status' => 'Unknown', 'orders_count' => -1, 'spent' => -1])->assertUnprocessable()->assertJsonValidationErrors(['status', 'orders_count', 'spent']);
+        $this->assertDatabaseCount('pelanggan', 0);
     }
 
     public function test_no_cashier_notification_is_sent_when_every_profile_is_missing_or_inactive(): void
     {
         Mail::fake();
         $inactive = $this->createStaff(['role' => 'kasir']);
-        Cassier::where('user_id', $inactive->user_id)->update(['status' => 'Deactive']);
-        User::factory()->create(['role' => 'kasir']);
+        Kasir::where('user_id', $inactive->user_id)->update(['status' => 'Deactive']);
+        Pengguna::factory()->create(['role' => 'kasir']);
         $order = Pesanan::create(['order_number' => '#NO-ACTIVE', 'customer_name' => 'Buyer', 'total' => 50000]);
 
-        NotificationService::sendToKasir(new PesananBaruKasirMail($order));
+        LayananNotifikasi::sendToCashier(new SuratPesananBaruKasir($order));
 
         Mail::assertNothingSent();
     }

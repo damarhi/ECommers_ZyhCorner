@@ -3,7 +3,7 @@
 namespace Tests\Feature\Catalog;
 
 use App\Models\Kategori;
-use App\Models\User;
+use App\Models\Pengguna;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,19 +16,19 @@ class CategoryManagementTest extends CatalogTestCase
         $this->post(route('categories.store'), ['nama_kategori' => 'Fresh Pastry', 'gambar_kategori' => UploadedFile::fake()->image('pastry.jpg')])
             ->assertRedirect(route('categories.index'))->assertSessionHasNoErrors();
         $category = Kategori::sole();
-        $original = $category->gambar_kategori;
+        $original = $category->category_image;
         Storage::disk('public')->assertExists($original);
         $this->get(route('categories.index'))->assertOk()->assertSee('Fresh Pastry');
         $this->put(route('categories.update', $category), ['nama_kategori' => 'Premium Pastry'])->assertRedirect(route('categories.index'));
-        $this->assertSame($original, $category->fresh()->gambar_kategori);
+        $this->assertSame($original, $category->fresh()->category_image);
         $this->put(route('categories.update', $category), ['nama_kategori' => 'Premium Pastry', 'gambar_kategori' => UploadedFile::fake()->image('premium.png')])
             ->assertRedirect(route('categories.index'));
-        $replacement = $category->fresh()->gambar_kategori;
+        $replacement = $category->fresh()->category_image;
         $this->assertNotSame($original, $replacement);
         Storage::disk('public')->assertMissing($original);
         Storage::disk('public')->assertExists($replacement);
         $this->delete(route('categories.destroy', $category))->assertRedirect(route('categories.index'));
-        $this->assertDatabaseCount('kategoris', 0);
+        $this->assertDatabaseCount('kategori', 0);
         Storage::disk('public')->assertMissing($replacement);
     }
 
@@ -46,10 +46,10 @@ class CategoryManagementTest extends CatalogTestCase
     {
         $this->admin();
         $category = $this->category();
-        $this->post(route('categories.store'), ['nama_kategori' => $name, 'gambar_kategori' => UploadedFile::fake()->image('new.jpg')])->assertSessionHasErrors('nama_kategori');
-        $this->put(route('categories.update', $category), ['nama_kategori' => $name])->assertSessionHasErrors('nama_kategori');
-        $this->assertDatabaseCount('kategoris', 1);
-        $this->assertSame('Artisan Bakery', $category->fresh()->nama_kategori);
+        $this->post(route('categories.store'), ['nama_kategori' => $name, 'gambar_kategori' => UploadedFile::fake()->image('new.jpg')])->assertSessionHasErrors('category_name');
+        $this->put(route('categories.update', $category), ['nama_kategori' => $name])->assertSessionHasErrors('category_name');
+        $this->assertDatabaseCount('kategori', 1);
+        $this->assertSame('Artisan Bakery', $category->fresh()->category_name);
         $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
@@ -58,9 +58,9 @@ class CategoryManagementTest extends CatalogTestCase
         $this->admin();
         $this->postJson(route('categories.store'), ['nama_kategori' => 'New Category'])->assertUnprocessable()->assertJsonValidationErrors('gambar_kategori');
         foreach ([UploadedFile::fake()->create('script.php', 1, 'application/x-php'), UploadedFile::fake()->image('large.jpg')->size(2049)] as $file) {
-            $this->post(route('categories.store'), ['nama_kategori' => 'New Category', 'gambar_kategori' => $file])->assertSessionHasErrors('gambar_kategori');
+            $this->post(route('categories.store'), ['nama_kategori' => 'New Category', 'gambar_kategori' => $file])->assertSessionHasErrors('category_image');
         }
-        $this->assertDatabaseCount('kategoris', 0);
+        $this->assertDatabaseCount('kategori', 0);
         $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
@@ -68,40 +68,40 @@ class CategoryManagementTest extends CatalogTestCase
     {
         $this->admin();
         $category = $this->category();
-        $product = $this->product(['id_kategori' => $category->id_kategori]);
+        $product = $this->product(['category_id' => $category->category_id]);
         $this->delete(route('categories.destroy', $category))->assertRedirect(route('categories.index'));
-        $this->assertDatabaseMissing('kategoris', ['id_kategori' => $category->id_kategori]);
-        $this->assertDatabaseHas('produks', ['id_produk' => $product->id_produk, 'id_kategori' => null]);
+        $this->assertDatabaseMissing('kategori', ['category_id' => $category->category_id]);
+        $this->assertDatabaseHas('produk', ['product_id' => $product->product_id, 'category_id' => null]);
         $this->get(route('product.detail', $product))->assertOk()->assertSee('Butter Croissant');
     }
 
     public function test_bulk_delete_validates_entire_selection_and_preserves_unselected_category_image(): void
     {
         $this->admin();
-        $selected = $this->category(['nama_kategori' => 'Selected Category', 'gambar_kategori' => 'kategori_images/selected.jpg']);
-        $untouched = $this->category(['nama_kategori' => 'Untouched Category', 'gambar_kategori' => 'kategori_images/untouched.jpg']);
+        $selected = $this->category(['category_name' => 'Selected Category', 'category_image' => 'kategori_images/selected.jpg']);
+        $untouched = $this->category(['category_name' => 'Untouched Category', 'category_image' => 'kategori_images/untouched.jpg']);
         foreach ([$selected, $untouched] as $category) {
-            Storage::disk('public')->put($category->gambar_kategori, 'image');
+            Storage::disk('public')->put($category->category_image, 'image');
         }
         $this->postJson(route('categories.bulk-delete'), ['ids' => []])->assertUnprocessable();
-        $this->postJson(route('categories.bulk-delete'), ['ids' => [$selected->id_kategori, 999999]])->assertUnprocessable();
-        $this->assertDatabaseCount('kategoris', 2);
-        Storage::disk('public')->assertExists($selected->gambar_kategori);
-        $this->post(route('categories.bulk-delete'), ['ids' => [$selected->id_kategori, $selected->id_kategori]])->assertRedirect(route('categories.index'));
-        $this->assertDatabaseHas('kategoris', ['id_kategori' => $untouched->id_kategori]);
-        $this->assertDatabaseMissing('kategoris', ['id_kategori' => $selected->id_kategori]);
-        Storage::disk('public')->assertMissing($selected->gambar_kategori);
-        Storage::disk('public')->assertExists($untouched->gambar_kategori);
+        $this->postJson(route('categories.bulk-delete'), ['ids' => [$selected->category_id, 999999]])->assertUnprocessable();
+        $this->assertDatabaseCount('kategori', 2);
+        Storage::disk('public')->assertExists($selected->category_image);
+        $this->post(route('categories.bulk-delete'), ['ids' => [$selected->category_id, $selected->category_id]])->assertRedirect(route('categories.index'));
+        $this->assertDatabaseHas('kategori', ['category_id' => $untouched->category_id]);
+        $this->assertDatabaseMissing('kategori', ['category_id' => $selected->category_id]);
+        Storage::disk('public')->assertMissing($selected->category_image);
+        Storage::disk('public')->assertExists($untouched->category_image);
     }
 
     public function test_category_product_count_is_rendered_from_related_products(): void
     {
         $this->admin();
-        $category = $this->category(['nama_kategori' => 'Counted Category']);
-        $this->product(['id_kategori' => $category->id_kategori]);
-        $this->product(['id_kategori' => $category->id_kategori, 'nama_produk' => 'Second Pastry']);
+        $category = $this->category(['category_name' => 'Counted Category']);
+        $this->product(['category_id' => $category->category_id]);
+        $this->product(['category_id' => $category->category_id, 'product_name' => 'Second Pastry']);
         $response = $this->get(route('categories.index'))->assertOk()->assertSee('Counted Category');
-        $this->assertSame(2, $response->viewData('kategoris')->firstWhere('id_kategori', $category->id_kategori)->produks_count);
+        $this->assertSame(2, $response->viewData('kategori')->firstWhere('category_id', $category->category_id)->products_count);
     }
 
     public function test_guests_customers_and_cashiers_cannot_manage_categories(): void
@@ -114,7 +114,7 @@ class CategoryManagementTest extends CatalogTestCase
             $this->putJson(route('categories.update', $category), ['nama_kategori' => 'Tampered'])->assertForbidden();
             $this->deleteJson(route('categories.destroy', $category))->assertForbidden();
         }
-        $this->assertDatabaseHas('kategoris', ['id_kategori' => $category->id_kategori, 'nama_kategori' => 'Artisan Bakery']);
+        $this->assertDatabaseHas('kategori', ['category_id' => $category->category_id, 'category_name' => 'Artisan Bakery']);
     }
 
     public function test_unknown_category_is_not_found(): void

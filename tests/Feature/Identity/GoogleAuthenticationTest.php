@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Identity;
 
-use App\Models\Otp;
-use App\Models\User;
+use App\Models\VerifikasiOtp;
+use App\Models\Pengguna;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -19,7 +19,7 @@ class GoogleAuthenticationTest extends IdentityTestCase
     {
         Http::fake([
             'oauth2.googleapis.com/token' => Http::response($token ?? ['access_token' => 'test-token'], $tokenStatus),
-            'www.googleapis.com/oauth2/v3/userinfo' => Http::response(array_replace(['sub' => 'google-id', 'email' => 'google@example.com', 'name' => 'Google Customer', 'email_verified' => true], $profile), $profileStatus),
+            'www.googleapis.com/oauth2/v3/userinfo' => Http::response(array_replace(['sub' => 'google-id', 'email' => 'google@example.com', 'name' => 'Google Pelanggan', 'email_verified' => true], $profile), $profileStatus),
             'api.brevo.com/v3/smtp/email' => Http::response(['messageId' => 'test-message'], $mailStatus),
         ]);
     }
@@ -71,8 +71,8 @@ class GoogleAuthenticationTest extends IdentityTestCase
         }
         $this->get(route('login.google.callback', $query))->assertRedirect(route('login'))->assertSessionHasErrors('email');
         Http::assertNothingSent();
-        $this->assertDatabaseCount('users', 0);
-        $this->assertDatabaseCount('otp_verifications', 0);
+        $this->assertDatabaseCount('pengguna', 0);
+        $this->assertDatabaseCount('verifikasi_otp', 0);
         $this->assertGuest();
     }
 
@@ -88,7 +88,7 @@ class GoogleAuthenticationTest extends IdentityTestCase
         $this->provider();
         $this->googleCallback($route)->assertRedirect('/')->assertSessionMissing('google_oauth_state');
         $this->assertAuthenticatedAs($user);
-        $this->assertDatabaseCount('otp_verifications', 0);
+        $this->assertDatabaseCount('verifikasi_otp', 0);
         Http::assertSentCount(2);
         $this->post(route('logout'));
         $this->get(route($route, ['code' => 'test-code', 'state' => 'valid-state']))->assertRedirect(route('login'))->assertSessionHasErrors('email');
@@ -105,7 +105,7 @@ class GoogleAuthenticationTest extends IdentityTestCase
         $this->assertAuthenticatedAs($user);
         $this->assertSame('google-id', $user->fresh()->google_id);
         $this->assertSame($password, $user->fresh()->password);
-        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('pengguna', 1);
     }
 
     public function test_unlinked_admin_cannot_be_auto_linked_or_authenticated(): void
@@ -115,7 +115,7 @@ class GoogleAuthenticationTest extends IdentityTestCase
         $this->googleCallback()->assertRedirect(route('login'))->assertSessionHasErrors('email');
         $this->assertNull($user->fresh()->google_id);
         $this->assertGuest();
-        $this->assertDatabaseCount('otp_verifications', 0);
+        $this->assertDatabaseCount('verifikasi_otp', 0);
     }
 
     public function test_blocked_customer_callback_cannot_authenticate_or_send_otp(): void
@@ -125,7 +125,7 @@ class GoogleAuthenticationTest extends IdentityTestCase
         $this->provider();
         $this->googleCallback()->assertRedirect(route('login'))->assertSessionHasErrors('email');
         $this->assertGuest();
-        $this->assertDatabaseCount('otp_verifications', 0);
+        $this->assertDatabaseCount('verifikasi_otp', 0);
         Http::assertSentCount(2);
     }
 
@@ -133,18 +133,18 @@ class GoogleAuthenticationTest extends IdentityTestCase
     {
         $this->provider();
         $this->googleCallback()->assertRedirect(route('login.google.verify'))
-            ->assertSessionHas('google_register_pending', ['nama' => 'Google Customer', 'email' => 'google@example.com', 'google_id' => 'google-id']);
+            ->assertSessionHas('google_register_pending', ['name' => 'Google Pelanggan', 'email' => 'google@example.com', 'google_id' => 'google-id']);
         $this->assertGuest();
-        $this->assertDatabaseCount('users', 0);
-        $otp = Otp::findOrFail('google@example.com');
+        $this->assertDatabaseCount('pengguna', 0);
+        $otp = VerifikasiOtp::findOrFail('google@example.com');
         $this->assertTrue($otp->expires_at->equalTo(now()->addMinutes(5)));
         Http::assertSent(fn ($request) => $request->url() === 'https://api.brevo.com/v3/smtp/email' && $request['to'][0]['email'] === 'google@example.com' && str_contains($request['htmlContent'], (string) $otp->otp_code));
         $this->post(route('login.google.verify.post'), ['otp' => (string) $otp->otp_code])
             ->assertRedirect('/')->assertSessionMissing('google_register_pending');
-        $user = User::where('email', 'google@example.com')->firstOrFail();
+        $user = Pengguna::where('email', 'google@example.com')->firstOrFail();
         $this->assertSame('google-id', $user->google_id);
         $this->assertAuthenticatedAs($user);
-        $this->assertDatabaseCount('otp_verifications', 0);
+        $this->assertDatabaseCount('verifikasi_otp', 0);
     }
 
     public static function providerFailures(): array
@@ -167,16 +167,16 @@ class GoogleAuthenticationTest extends IdentityTestCase
         $this->provider($profile, $token, $tokenStatus, $profileStatus);
         $this->googleCallback()->assertRedirect(route('login'))->assertSessionHasErrors('email')->assertSessionMissing('google_register_pending');
         $this->assertGuest();
-        $this->assertDatabaseCount('users', 0);
-        $this->assertDatabaseCount('otp_verifications', 0);
+        $this->assertDatabaseCount('pengguna', 0);
+        $this->assertDatabaseCount('verifikasi_otp', 0);
     }
 
     public function test_google_registration_delivery_failure_removes_pending_identity_and_otp(): void
     {
         $this->provider(mailStatus: 503);
         $this->googleCallback()->assertRedirect(route('login'))->assertSessionHasErrors('email')->assertSessionMissing('google_register_pending');
-        $this->assertDatabaseCount('users', 0);
-        $this->assertDatabaseCount('otp_verifications', 0);
+        $this->assertDatabaseCount('pengguna', 0);
+        $this->assertDatabaseCount('verifikasi_otp', 0);
         $this->assertGuest();
     }
 
@@ -193,8 +193,8 @@ class GoogleAuthenticationTest extends IdentityTestCase
             'www.googleapis.com/oauth2/v3/userinfo' => Http::failedConnection(),
         ]);
         $this->googleCallback()->assertRedirect(route('login'))->assertSessionHasErrors('email')->assertSessionMissing('google_oauth_state');
-        $this->assertDatabaseCount('users', 0);
-        $this->assertDatabaseCount('otp_verifications', 0);
+        $this->assertDatabaseCount('pengguna', 0);
+        $this->assertDatabaseCount('verifikasi_otp', 0);
         $this->assertGuest();
     }
 }

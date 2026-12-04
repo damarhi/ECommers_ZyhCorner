@@ -7,17 +7,19 @@ use Illuminate\Database\Eloquent\Model;
 
 class Kategori extends Model
 {
+    protected $table = 'kategori';
+
     use HasFactory;
 
-    protected $primaryKey = 'id_kategori';
+    protected $primaryKey = 'category_id';
 
     protected $fillable = [
-        'nama_kategori',
-        'gambar_kategori',
+        'category_name',
+        'category_image',
     ];
 
-    public function produks()
+    public function products()
     {
-        return $this->hasMany(Produk::class, 'id_kategori', 'id_kategori');
+        return $this->hasMany(Produk::class, 'category_id', 'category_id');
     }
 }

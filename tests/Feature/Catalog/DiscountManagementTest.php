@@ -3,7 +3,7 @@
 namespace Tests\Feature\Catalog;
 
 use App\Models\Diskon;
-use App\Models\User;
+use App\Models\Pengguna;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class DiscountManagementTest extends CatalogTestCase
@@ -17,17 +17,17 @@ class DiscountManagementTest extends CatalogTestCase
     {
         $this->admin();
         $first = $this->product();
-        $second = $this->product(['nama_produk' => 'Chocolate Cake']);
-        $this->post(route('discounts.store'), $this->discountInput(['id_produk' => [$first->id_produk, $second->id_produk, $first->id_produk]]))
+        $second = $this->product(['product_name' => 'Chocolate Cake']);
+        $this->post(route('discounts.store'), $this->discountInput(['id_produk' => [$first->product_id, $second->product_id, $first->product_id]]))
             ->assertRedirect(route('discounts.index'))->assertSessionHasNoErrors();
-        $this->assertDatabaseCount('diskons', 2);
+        $this->assertDatabaseCount('diskon', 2);
         foreach ([$first, $second] as $product) {
-            $this->assertDatabaseHas('diskons', ['id_produk' => $product->id_produk, 'nama_diskon' => 'Seasonal Promotion', 'nilai_diskon' => 20]);
+            $this->assertDatabaseHas('diskon', ['product_id' => $product->product_id, 'discount_name' => 'Seasonal Promotion', 'discount_value' => 20]);
             $this->get(route('product.detail', $product))->assertOk()->assertSee('Rp. 40.000')->assertSee('20% OFF');
         }
-        $this->post(route('discounts.store'), $this->discountInput(['id_produk' => $first->id_produk, 'nama_diskon' => 'Scalar Selection']))
+        $this->post(route('discounts.store'), $this->discountInput(['id_produk' => $first->product_id, 'nama_diskon' => 'Scalar Selection']))
             ->assertRedirect(route('discounts.index'));
-        $this->assertDatabaseHas('diskons', ['id_produk' => $first->id_produk, 'nama_diskon' => 'Scalar Selection']);
+        $this->assertDatabaseHas('diskon', ['product_id' => $first->product_id, 'discount_name' => 'Scalar Selection']);
     }
 
     public static function pricingBoundaries(): array
@@ -45,7 +45,7 @@ class DiscountManagementTest extends CatalogTestCase
     {
         $this->admin();
         $product = $this->product();
-        $this->post(route('discounts.store'), $this->discountInput(['id_produk' => $product->id_produk, 'tipe_diskon' => $type, 'nilai_diskon' => $value]))
+        $this->post(route('discounts.store'), $this->discountInput(['id_produk' => $product->product_id, 'tipe_diskon' => $type, 'nilai_diskon' => $value]))
             ->assertRedirect(route('discounts.index'))->assertSessionHasNoErrors();
         $this->get(route('product.detail', $product))->assertOk()->assertSee($price)->assertDontSee('Rp. -');
     }
@@ -53,15 +53,15 @@ class DiscountManagementTest extends CatalogTestCase
     public static function invalidDiscounts(): array
     {
         return [
-            'over hundred' => [['nilai_diskon' => 101], 'nilai_diskon'],
-            'negative value' => [['nilai_diskon' => -1], 'nilai_diskon'],
-            'nonnumeric value' => [['nilai_diskon' => 'free'], 'nilai_diskon'],
-            'missing name' => [['nama_diskon' => null], 'nama_diskon'],
-            'long name' => [['nama_diskon' => str_repeat('a', 256)], 'nama_diskon'],
-            'unknown type' => [['tipe_diskon' => 'invalid'], 'tipe_diskon'],
+            'over hundred' => [['discount_value' => 101], 'discount_value'],
+            'negative value' => [['discount_value' => -1], 'discount_value'],
+            'nonnumeric value' => [['discount_value' => 'free'], 'discount_value'],
+            'missing name' => [['discount_name' => null], 'discount_name'],
+            'long name' => [['discount_name' => str_repeat('a', 256)], 'discount_name'],
+            'unknown type' => [['discount_type' => 'invalid'], 'discount_type'],
             'unknown status' => [['status' => 'invalid'], 'status'],
-            'invalid start date' => [['tanggal_mulai' => 'invalid'], 'tanggal_mulai'],
-            'reversed dates' => [['tanggal_mulai' => '2026-08-16', 'tanggal_selesai' => '2026-08-15'], 'tanggal_selesai'],
+            'invalid start date' => [['start_date' => 'invalid'], 'start_date'],
+            'reversed dates' => [['start_date' => '2026-08-16', 'end_date' => '2026-08-15'], 'end_date'],
         ];
     }
 
@@ -70,29 +70,29 @@ class DiscountManagementTest extends CatalogTestCase
     {
         $this->admin();
         $product = $this->product();
-        $discount = Diskon::create($this->discountInput(['id_produk' => $product->id_produk]));
-        $payload = $this->discountInput(['id_produk' => $product->id_produk] + $changes);
+        $discount = Diskon::create($this->discountInput(['product_id' => $product->product_id]));
+        $payload = $this->discountInput(['product_id' => $product->product_id] + $changes);
         $this->postJson(route('discounts.store'), $payload)->assertUnprocessable()->assertJsonValidationErrors($field);
         $this->putJson(route('discounts.update', $discount), $payload)->assertUnprocessable()->assertJsonValidationErrors($field);
-        $this->assertDatabaseCount('diskons', 1);
-        $this->assertDatabaseHas('diskons', ['id_diskon' => $discount->id_diskon, 'nilai_diskon' => 20, 'nama_diskon' => 'Seasonal Promotion']);
+        $this->assertDatabaseCount('diskon', 1);
+        $this->assertDatabaseHas('diskon', ['discount_id' => $discount->discount_id, 'discount_value' => 20, 'discount_name' => 'Seasonal Promotion']);
     }
 
     public function test_invalid_product_selection_does_not_partially_create_discounts(): void
     {
         $this->admin();
         $product = $this->product();
-        foreach ([[], [$product->id_produk, 999999]] as $ids) {
+        foreach ([[], [$product->product_id, 999999]] as $ids) {
             $this->postJson(route('discounts.store'), $this->discountInput(['id_produk' => $ids]))->assertUnprocessable();
         }
-        $this->assertDatabaseCount('diskons', 0);
+        $this->assertDatabaseCount('diskon', 0);
     }
 
     public function test_discount_start_and_end_dates_are_inclusive(): void
     {
         $this->admin();
         $product = $this->product();
-        $this->post(route('discounts.store'), $this->discountInput(['id_produk' => $product->id_produk, 'tanggal_mulai' => '2026-08-15', 'tanggal_selesai' => '2026-08-16']))
+        $this->post(route('discounts.store'), $this->discountInput(['id_produk' => $product->product_id, 'tanggal_mulai' => '2026-08-15', 'tanggal_selesai' => '2026-08-16']))
             ->assertRedirect(route('discounts.index'));
         foreach (['2026-08-14 23:59:59' => false, '2026-08-15 00:00:00' => true, '2026-08-16 23:59:59' => true, '2026-08-17 00:00:00' => false] as $time => $active) {
             $this->travelTo(\Carbon\Carbon::parse($time, config('app.timezone')));
@@ -109,19 +109,19 @@ class DiscountManagementTest extends CatalogTestCase
     {
         $this->admin();
         $product = $this->product();
-        $this->product(['nama_produk' => 'Undiscounted Pastry']);
-        $discount = Diskon::create($this->discountInput(['id_produk' => $product->id_produk]));
+        $this->product(['product_name' => 'Undiscounted Pastry']);
+        $discount = Diskon::create($this->discountInput(['product_id' => $product->product_id]));
         $this->get(route('products.index', ['diskon' => 1]))->assertOk()->assertSee('Butter Croissant')->assertSee('Seasonal Promotion')->assertDontSee('Undiscounted Pastry');
-        $this->put(route('discounts.update', $discount), $this->discountInput(['id_produk' => $product->id_produk, 'tipe_diskon' => 'nominal', 'nilai_diskon' => 10000]))
+        $this->put(route('discounts.update', $discount), $this->discountInput(['id_produk' => $product->product_id, 'tipe_diskon' => 'nominal', 'nilai_diskon' => 10000]))
             ->assertRedirect(route('discounts.index'));
         $this->get(route('product.detail', $product))->assertSee('Rp. 40.000')->assertSee('Hemat Rp 10.000');
         $this->post(route('discounts.toggle', $discount))->assertRedirect(route('discounts.index'));
-        $this->assertDatabaseHas('diskons', ['id_diskon' => $discount->id_diskon, 'status' => 'Nonaktif']);
+        $this->assertDatabaseHas('diskon', ['discount_id' => $discount->discount_id, 'status' => 'Nonaktif']);
         $this->get(route('product.detail', $product))->assertSee('Rp. 50.000')->assertDontSee('Hemat Rp 10.000');
         $this->post(route('discounts.toggle', $discount))->assertRedirect(route('discounts.index'));
         $this->get(route('product.detail', $product))->assertSee('Rp. 40.000');
         $this->delete(route('discounts.destroy', $discount))->assertRedirect(route('discounts.index'));
-        $this->assertDatabaseCount('diskons', 0);
+        $this->assertDatabaseCount('diskon', 0);
         $this->get(route('product.detail', $product))->assertSee('Rp. 50.000')->assertDontSee('Hemat Rp 10.000');
     }
 
@@ -129,25 +129,25 @@ class DiscountManagementTest extends CatalogTestCase
     {
         $this->admin();
         $product = $this->product();
-        $first = Diskon::create($this->discountInput(['id_produk' => $product->id_produk]));
-        $other = Diskon::create($this->discountInput(['id_produk' => $product->id_produk, 'nama_diskon' => 'Inactive Nominal', 'status' => 'Nonaktif', 'tipe_diskon' => 'nominal']));
+        $first = Diskon::create($this->discountInput(['product_id' => $product->product_id]));
+        $other = Diskon::create($this->discountInput(['product_id' => $product->product_id, 'discount_name' => 'Inactive Nominal', 'status' => 'Nonaktif', 'discount_type' => 'nominal']));
         $this->get(route('discounts.index', ['search' => 'Butter', 'status' => 'Aktif', 'tipe' => 'persen']))->assertOk()->assertSee('Seasonal Promotion')->assertDontSee('Inactive Nominal');
         $this->postJson(route('discounts.bulk-delete'), ['ids' => []])->assertUnprocessable();
-        $this->postJson(route('discounts.bulk-delete'), ['ids' => [$first->id_diskon, 999999]])->assertUnprocessable();
-        $this->assertDatabaseCount('diskons', 2);
-        $this->post(route('discounts.bulk-delete'), ['ids' => [$first->id_diskon]])->assertRedirect(route('discounts.index'));
-        $this->assertDatabaseHas('diskons', ['id_diskon' => $other->id_diskon]);
-        $this->assertDatabaseMissing('diskons', ['id_diskon' => $first->id_diskon]);
+        $this->postJson(route('discounts.bulk-delete'), ['ids' => [$first->discount_id, 999999]])->assertUnprocessable();
+        $this->assertDatabaseCount('diskon', 2);
+        $this->post(route('discounts.bulk-delete'), ['ids' => [$first->discount_id]])->assertRedirect(route('discounts.index'));
+        $this->assertDatabaseHas('diskon', ['discount_id' => $other->discount_id]);
+        $this->assertDatabaseMissing('diskon', ['discount_id' => $first->discount_id]);
     }
 
     public function test_cashier_cannot_change_discounts(): void
     {
         $product = $this->product();
-        $discount = Diskon::create($this->discountInput(['id_produk' => $product->id_produk]));
+        $discount = Diskon::create($this->discountInput(['product_id' => $product->product_id]));
         $this->actingAs($this->createStaff(['role' => 'kasir']));
         $this->getJson(route('discounts.index'))->assertForbidden();
         $this->postJson(route('discounts.toggle', $discount))->assertForbidden();
         $this->deleteJson(route('discounts.destroy', $discount))->assertForbidden();
-        $this->assertDatabaseHas('diskons', ['id_diskon' => $discount->id_diskon, 'status' => 'Aktif']);
+        $this->assertDatabaseHas('diskon', ['discount_id' => $discount->discount_id, 'status' => 'Aktif']);
     }
 }

@@ -2,10 +2,10 @@
 
 namespace Tests\Feature\Commerce;
 
-use App\Mail\PesananBaruKasirMail;
-use App\Models\Customer;
+use App\Mail\SuratPesananBaruKasir;
+use App\Models\Pelanggan;
 use App\Models\Pesanan;
-use App\Models\StoreSetting;
+use App\Models\PengaturanToko;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
@@ -18,16 +18,16 @@ class PaymentProofTest extends CommerceTestCase
     {
         $owner = $this->customer();
         Storage::disk('public')->put('bukti_pembayaran/old.jpg', 'old proof');
-        $order = $this->order($owner, ['payment_method' => 'Transfer Bank (Manual)', 'bukti_pembayaran' => 'bukti_pembayaran/old.jpg', 'catatan_verifikasi_pembayaran' => 'Bukti ditolak: Kurang nominal']);
+        $order = $this->order($owner, ['payment_method' => 'Transfer Bank (Manual)', 'payment_proof' => 'payment_proof/old.jpg', 'payment_verification_notes' => 'Bukti ditolak: Kurang nominal']);
         $this->actingAs($owner)->postJson(route('order.upload.proof', $order->id), ['bukti_pembayaran' => UploadedFile::fake()->image('proof.jpg')->size(2048)])
             ->assertOk()->assertJsonPath('success', true)->assertJsonStructure(['proof_url', 'uploaded_at']);
         $order->refresh();
-        $this->assertNotNull($order->bukti_pembayaran_uploaded_at);
+        $this->assertNotNull($order->payment_proof_uploaded_at);
         $this->assertEquals('menunggu konfirmasi', $order->order_status);
         $this->assertEquals('Pending', $order->payment_status);
-        $this->assertNull($order->catatan_verifikasi_pembayaran);
-        Storage::disk('public')->assertExists($order->bukti_pembayaran);
-        Storage::disk('public')->assertMissing('bukti_pembayaran/old.jpg');
+        $this->assertNull($order->payment_verification_notes);
+        Storage::disk('public')->assertExists($order->payment_proof);
+        Storage::disk('public')->assertMissing('payment_proof/old.jpg');
         $this->assertCount(1, Storage::disk('public')->allFiles());
     }
 
@@ -41,7 +41,7 @@ class PaymentProofTest extends CommerceTestCase
     {
         $owner = $this->customer();
         Storage::disk('public')->put('bukti_pembayaran/existing.jpg', 'existing');
-        $order = $this->order($owner, ['payment_method' => 'Transfer Bank', 'bukti_pembayaran' => 'bukti_pembayaran/existing.jpg']);
+        $order = $this->order($owner, ['payment_method' => 'Transfer Bank', 'payment_proof' => 'payment_proof/existing.jpg']);
         $image = UploadedFile::fake()->image('proof.jpg');
         $file = match ($case) {
             'script' => UploadedFile::fake()->create('proof.php', 10, 'text/plain'),
@@ -50,9 +50,9 @@ class PaymentProofTest extends CommerceTestCase
             default => null,
         };
         $this->actingAs($owner)->postJson(route('order.upload.proof', $order->id), $file ? ['bukti_pembayaran' => $file] : [])->assertUnprocessable()->assertJsonValidationErrors('bukti_pembayaran');
-        $this->assertEquals('bukti_pembayaran/existing.jpg', $order->fresh()->bukti_pembayaran);
+        $this->assertEquals('payment_proof/existing.jpg', $order->fresh()->payment_proof);
         $this->assertEquals('Pending', $order->fresh()->payment_status);
-        Storage::disk('public')->assertExists('bukti_pembayaran/existing.jpg');
+        Storage::disk('public')->assertExists('payment_proof/existing.jpg');
         $this->assertCount(1, Storage::disk('public')->allFiles());
     }
 
@@ -67,7 +67,7 @@ class PaymentProofTest extends CommerceTestCase
         $owner = $this->customer();
         $order = $this->order($owner, array_merge(['payment_method' => 'Transfer Bank'], $state));
         $this->actingAs($owner)->postJson(route('order.upload.proof', $order->id), ['bukti_pembayaran' => UploadedFile::fake()->image('proof.jpg')])->assertUnprocessable()->assertJsonPath('success', false);
-        $this->assertNull($order->fresh()->bukti_pembayaran);
+        $this->assertNull($order->fresh()->payment_proof);
         $this->assertCount(0, Storage::disk('public')->allFiles());
     }
 
@@ -75,11 +75,11 @@ class PaymentProofTest extends CommerceTestCase
     {
         $owner = $this->customer();
         $order = $this->order($owner, ['payment_method' => 'Transfer Bank']);
-        $this->actingAs($this->customer(['nama' => $owner->nama]))->postJson(route('order.upload.proof', $order->id), ['bukti_pembayaran' => UploadedFile::fake()->image('proof.jpg')])->assertNotFound();
+        $this->actingAs($this->customer(['name' => $owner->name]))->postJson(route('order.upload.proof', $order->id), ['bukti_pembayaran' => UploadedFile::fake()->image('proof.jpg')])->assertNotFound();
         $this->actingAs($owner)->postJson(route('orders.confirm-proof', $order->id))->assertForbidden();
         $this->postJson(route('orders.reject-proof', $order->id), ['alasan_penolakan' => 'Forged'])->assertForbidden();
         $this->assertEquals('Pending', $order->fresh()->payment_status);
-        $this->assertNull($order->fresh()->bukti_pembayaran);
+        $this->assertNull($order->fresh()->payment_proof);
         $this->assertCount(0, Storage::disk('public')->allFiles());
     }
 
@@ -91,39 +91,39 @@ class PaymentProofTest extends CommerceTestCase
     #[DataProvider('verificationRoutes')]
     public function test_staff_confirmation_is_terminal_and_repeated_actions_preserve_proof(string $role, string $confirm, string $reject): void
     {
-        $product = $this->product(['status_produk' => '3']);
+        $product = $this->product(['product_status' => '3']);
         Storage::disk('public')->put('bukti_pembayaran/confirm.jpg', 'proof');
-        $order = $this->order($this->customer(), ['payment_method' => 'Transfer Bank', 'bukti_pembayaran' => 'bukti_pembayaran/confirm.jpg', 'bukti_pembayaran_uploaded_at' => now(), 'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
+        $order = $this->order($this->customer(), ['payment_method' => 'Transfer Bank', 'payment_proof' => 'payment_proof/confirm.jpg', 'payment_proof_uploaded_at' => now(), 'items' => [['id' => $product->product_id, 'name' => $product->product_name, 'price' => 50000, 'qty' => 2]]]);
         $this->actingAs($this->staff($role))->postJson(route($confirm, $order->id))->assertOk()->assertJsonPath('payment_status', 'Paid')->assertJsonPath('order_status', 'dikemas');
-        $this->assertNotNull($order->fresh()->catatan_verifikasi_pembayaran);
+        $this->assertNotNull($order->fresh()->payment_verification_notes);
         $this->postJson(route($confirm, $order->id))->assertUnprocessable();
         $this->postJson(route($reject, $order->id), ['alasan_penolakan' => 'Too late'])->assertUnprocessable();
         $this->assertEquals('Paid', $order->fresh()->payment_status);
         $this->assertEquals('dikemas', $order->fresh()->order_status);
-        $this->assertEquals(3, $product->fresh()->stok);
-        Storage::disk('public')->assertExists('bukti_pembayaran/confirm.jpg');
+        $this->assertEquals(3, $product->fresh()->stock);
+        Storage::disk('public')->assertExists('payment_proof/confirm.jpg');
     }
 
     public function test_rejection_deletes_proof_displays_reason_and_allows_new_upload(): void
     {
         $owner = $this->customer();
         Storage::disk('public')->put('bukti_pembayaran/reject.jpg', 'proof');
-        $order = $this->order($owner, ['payment_method' => 'Transfer Bank (BCA)', 'bukti_pembayaran' => 'bukti_pembayaran/reject.jpg', 'bukti_pembayaran_uploaded_at' => now()]);
+        $order = $this->order($owner, ['payment_method' => 'Transfer Bank (BCA)', 'payment_proof' => 'payment_proof/reject.jpg', 'payment_proof_uploaded_at' => now()]);
         $this->actingAs($this->staff('kasir'))->postJson(route('orders.reject-proof', $order->id), ['alasan_penolakan' => '<b>Nominal transfer tidak sesuai.</b>'])->assertOk()->assertJsonPath('order_status', 'menunggu pembayaran');
         $order->refresh();
-        $this->assertNull($order->bukti_pembayaran);
-        $this->assertNull($order->bukti_pembayaran_uploaded_at);
+        $this->assertNull($order->payment_proof);
+        $this->assertNull($order->payment_proof_uploaded_at);
         $this->assertEquals('Pending', $order->payment_status);
-        $this->assertStringContainsString('Nominal transfer tidak sesuai.', $order->catatan_verifikasi_pembayaran);
-        Storage::disk('public')->assertMissing('bukti_pembayaran/reject.jpg');
+        $this->assertStringContainsString('Nominal transfer tidak sesuai.', $order->payment_verification_notes);
+        Storage::disk('public')->assertMissing('payment_proof/reject.jpg');
         $this->postJson(route('orders.confirm-proof', $order->id))->assertUnprocessable();
         foreach ([route('order.success', ['order_id' => $order->id]), route('order.detail', $order->id)] as $url) {
-            $this->actingAs($owner)->get($url)->assertOk()->assertSee('Nominal transfer tidak sesuai.')->assertSee('Upload Ulang');
+            $this->actingAs($owner)->get($url)->assertOk()->assertSee('Nominal transfer tidak sesuai.')->assertSee('Unggah Ulang');
         }
-        $this->get(route('order.history'))->assertOk()->assertSee('Upload Ulang');
+        $this->get(route('order.history'))->assertOk()->assertSee('Unggah Ulang');
         $this->postJson(route('order.upload.proof', $order->id), ['bukti_pembayaran' => UploadedFile::fake()->image('new-proof.png')])->assertOk();
-        $this->assertNull($order->fresh()->catatan_verifikasi_pembayaran);
-        Storage::disk('public')->assertExists($order->fresh()->bukti_pembayaran);
+        $this->assertNull($order->fresh()->payment_verification_notes);
+        Storage::disk('public')->assertExists($order->fresh()->payment_proof);
     }
 
     public static function invalidReasons(): array
@@ -135,30 +135,30 @@ class PaymentProofTest extends CommerceTestCase
     public function test_rejection_requires_reason_and_does_not_remove_proof(mixed $reason): void
     {
         Storage::disk('public')->put('bukti_pembayaran/keep.jpg', 'proof');
-        $order = $this->order($this->customer(), ['payment_method' => 'Transfer Bank', 'bukti_pembayaran' => 'bukti_pembayaran/keep.jpg']);
+        $order = $this->order($this->customer(), ['payment_method' => 'Transfer Bank', 'payment_proof' => 'payment_proof/keep.jpg']);
         $this->actingAs($this->staff())->postJson(route('orders.reject-proof', $order->id), ['alasan_penolakan' => $reason])->assertUnprocessable()->assertJsonValidationErrors('alasan_penolakan');
-        Storage::disk('public')->assertExists('bukti_pembayaran/keep.jpg');
+        Storage::disk('public')->assertExists('payment_proof/keep.jpg');
         $this->assertEquals('Pending', $order->fresh()->payment_status);
     }
 
     public function test_canceled_order_cannot_be_confirmed_or_rejected_and_missing_proof_cannot_be_confirmed(): void
     {
         $owner = $this->customer();
-        $canceled = $this->order($owner, ['payment_method' => 'Transfer Bank', 'order_status' => 'batal', 'bukti_pembayaran' => 'bukti_pembayaran/canceled.jpg']);
-        Storage::disk('public')->put($canceled->bukti_pembayaran, 'proof');
+        $canceled = $this->order($owner, ['payment_method' => 'Transfer Bank', 'order_status' => 'batal', 'payment_proof' => 'payment_proof/canceled.jpg']);
+        Storage::disk('public')->put($canceled->payment_proof, 'proof');
         $this->actingAs($this->staff())->postJson(route('orders.confirm-proof', $canceled->id))->assertUnprocessable();
         $this->postJson(route('orders.reject-proof', $canceled->id), ['alasan_penolakan' => 'Rejected'])->assertUnprocessable();
         $missing = $this->order($owner, ['payment_method' => 'Transfer Bank']);
         $this->postJson(route('orders.confirm-proof', $missing->id))->assertUnprocessable();
         $this->assertEquals('batal', $canceled->fresh()->order_status);
-        Storage::disk('public')->assertExists($canceled->bukti_pembayaran);
+        Storage::disk('public')->assertExists($canceled->payment_proof);
     }
 
     public function test_customer_pages_show_configured_bank_account(): void
     {
-        StoreSetting::set('bank_name', 'Commerce Bank');
-        StoreSetting::set('bank_account_number', '8295-0192-38');
-        StoreSetting::set('bank_account_holder', 'COMMERCE BAKERY');
+        PengaturanToko::set('bank_name', 'Commerce Bank');
+        PengaturanToko::set('bank_account_number', '8295-0192-38');
+        PengaturanToko::set('bank_account_holder', 'COMMERCE BAKERY');
         $owner = $this->customer();
         $order = $this->order($owner, ['payment_method' => 'Transfer Bank']);
         foreach ([route('order.success', ['order_id' => $order->id]), route('order.detail', $order->id)] as $url) {
@@ -170,11 +170,11 @@ class PaymentProofTest extends CommerceTestCase
     public function test_confirmation_metric_failure_rolls_back_order_and_metric_and_keeps_proof(string $role, string $confirm, string $reject): void
     {
         $owner = $this->customer();
-        $metric = Customer::create(['user_id' => $owner->user_id, 'name' => $owner->nama, 'orders_count' => 7, 'spent' => 123]);
+        $metric = Pelanggan::create(['user_id' => $owner->user_id, 'name' => $owner->name, 'orders_count' => 7, 'spent' => 123]);
         Storage::disk('public')->put('bukti_pembayaran/atomic.jpg', 'proof');
-        $order = $this->order($owner, ['payment_method' => 'Transfer Bank', 'bukti_pembayaran' => 'bukti_pembayaran/atomic.jpg']);
+        $order = $this->order($owner, ['payment_method' => 'Transfer Bank', 'payment_proof' => 'payment_proof/atomic.jpg']);
         $armed = true;
-        Event::listen('eloquent.updated: ' . Customer::class, function () use (&$armed): void {
+        Event::listen('eloquent.updated: ' . Pelanggan::class, function () use (&$armed): void {
             if ($armed) {
                 $armed = false;
                 throw new \RuntimeException('Injected metric failure.');
@@ -184,10 +184,10 @@ class PaymentProofTest extends CommerceTestCase
         $this->assertFalse($armed);
         $this->assertEquals('Pending', $order->fresh()->payment_status);
         $this->assertEquals('menunggu konfirmasi', $order->fresh()->order_status);
-        $this->assertNull($order->fresh()->catatan_verifikasi_pembayaran);
+        $this->assertNull($order->fresh()->payment_verification_notes);
         $this->assertEquals(7, $metric->fresh()->orders_count);
         $this->assertEquals(123, $metric->fresh()->spent);
-        Storage::disk('public')->assertExists('bukti_pembayaran/atomic.jpg');
+        Storage::disk('public')->assertExists('payment_proof/atomic.jpg');
         $this->postJson(route($confirm, $order->id))->assertOk();
         $this->assertEquals('Paid', $order->fresh()->payment_status);
         $this->assertEquals(100000, $metric->fresh()->spent);
@@ -197,7 +197,7 @@ class PaymentProofTest extends CommerceTestCase
     public function test_rejection_db_failure_preserves_proof_reference_and_file(string $role, string $confirm, string $reject): void
     {
         Storage::disk('public')->put('bukti_pembayaran/atomic.jpg', 'proof');
-        $order = $this->order($this->customer(), ['payment_method' => 'Transfer Bank', 'bukti_pembayaran' => 'bukti_pembayaran/atomic.jpg', 'bukti_pembayaran_uploaded_at' => now()]);
+        $order = $this->order($this->customer(), ['payment_method' => 'Transfer Bank', 'payment_proof' => 'payment_proof/atomic.jpg', 'payment_proof_uploaded_at' => now()]);
         $armed = true;
         Event::listen('eloquent.updated: ' . Pesanan::class, function (Pesanan $updated) use (&$armed, $order): void {
             if ($armed && $updated->id === $order->id) {
@@ -207,20 +207,20 @@ class PaymentProofTest extends CommerceTestCase
         });
         $this->actingAs($this->staff($role))->postJson(route($reject, $order->id), ['alasan_penolakan' => 'Wrong amount'])->assertStatus(500);
         $this->assertFalse($armed);
-        $this->assertEquals('bukti_pembayaran/atomic.jpg', $order->fresh()->bukti_pembayaran);
-        $this->assertNotNull($order->fresh()->bukti_pembayaran_uploaded_at);
+        $this->assertEquals('payment_proof/atomic.jpg', $order->fresh()->payment_proof);
+        $this->assertNotNull($order->fresh()->payment_proof_uploaded_at);
         $this->assertEquals('menunggu konfirmasi', $order->fresh()->order_status);
-        $this->assertNull($order->fresh()->catatan_verifikasi_pembayaran);
-        Storage::disk('public')->assertExists('bukti_pembayaran/atomic.jpg');
+        $this->assertNull($order->fresh()->payment_verification_notes);
+        Storage::disk('public')->assertExists('payment_proof/atomic.jpg');
         $this->postJson(route($reject, $order->id), ['alasan_penolakan' => 'Wrong amount'])->assertOk();
-        Storage::disk('public')->assertMissing('bukti_pembayaran/atomic.jpg');
+        Storage::disk('public')->assertMissing('payment_proof/atomic.jpg');
     }
 
     public function test_upload_db_failure_removes_new_file_but_preserves_old_proof_and_allows_retry(): void
     {
         $owner = $this->customer();
         Storage::disk('public')->put('bukti_pembayaran/old.jpg', 'old proof');
-        $order = $this->order($owner, ['payment_method' => 'Transfer Bank', 'bukti_pembayaran' => 'bukti_pembayaran/old.jpg', 'catatan_verifikasi_pembayaran' => 'Bukti ditolak: Old note']);
+        $order = $this->order($owner, ['payment_method' => 'Transfer Bank', 'payment_proof' => 'payment_proof/old.jpg', 'payment_verification_notes' => 'Bukti ditolak: Old note']);
         $armed = true;
         Event::listen('eloquent.updated: ' . Pesanan::class, function (Pesanan $updated) use (&$armed, $order): void {
             if ($armed && $updated->id === $order->id) {
@@ -230,28 +230,28 @@ class PaymentProofTest extends CommerceTestCase
         });
         $this->actingAs($owner)->postJson(route('order.upload.proof', $order->id), ['bukti_pembayaran' => UploadedFile::fake()->image('new.jpg')])->assertStatus(500);
         $this->assertFalse($armed);
-        $this->assertEquals('bukti_pembayaran/old.jpg', $order->fresh()->bukti_pembayaran);
-        $this->assertEquals('Bukti ditolak: Old note', $order->fresh()->catatan_verifikasi_pembayaran);
-        $this->assertNull($order->fresh()->bukti_pembayaran_uploaded_at);
-        $this->assertEquals(['bukti_pembayaran/old.jpg'], Storage::disk('public')->allFiles());
+        $this->assertEquals('payment_proof/old.jpg', $order->fresh()->payment_proof);
+        $this->assertEquals('Bukti ditolak: Old note', $order->fresh()->payment_verification_notes);
+        $this->assertNull($order->fresh()->payment_proof_uploaded_at);
+        $this->assertEquals(['payment_proof/old.jpg'], Storage::disk('public')->allFiles());
         Mail::assertNothingSent();
         $this->postJson(route('order.upload.proof', $order->id), ['bukti_pembayaran' => UploadedFile::fake()->image('retry.jpg')])->assertOk();
         $this->assertCount(1, Storage::disk('public')->allFiles());
-        Storage::disk('public')->assertExists($order->fresh()->bukti_pembayaran);
-        Storage::disk('public')->assertMissing('bukti_pembayaran/old.jpg');
+        Storage::disk('public')->assertExists($order->fresh()->payment_proof);
+        Storage::disk('public')->assertMissing('payment_proof/old.jpg');
     }
 
     public function test_upload_notification_failure_keeps_committed_new_proof(): void
     {
         config(['services.notifications.kasir_email' => 'cashier@example.test']);
         Mail::shouldReceive('to')->once()->with(['cashier@example.test'])->andReturnSelf();
-        Mail::shouldReceive('send')->once()->with(\Mockery::type(PesananBaruKasirMail::class))->andThrow(new \RuntimeException('Mail unavailable.'));
+        Mail::shouldReceive('send')->once()->with(\Mockery::type(SuratPesananBaruKasir::class))->andThrow(new \RuntimeException('Mail unavailable.'));
         $owner = $this->customer();
         $order = $this->order($owner, ['payment_method' => 'Transfer Bank']);
         $this->actingAs($owner)->postJson(route('order.upload.proof', $order->id), ['bukti_pembayaran' => UploadedFile::fake()->image('proof.jpg')])->assertOk();
         $this->assertEquals('menunggu konfirmasi', $order->fresh()->order_status);
-        $this->assertNotNull($order->fresh()->bukti_pembayaran_uploaded_at);
-        Storage::disk('public')->assertExists($order->fresh()->bukti_pembayaran);
+        $this->assertNotNull($order->fresh()->payment_proof_uploaded_at);
+        Storage::disk('public')->assertExists($order->fresh()->payment_proof);
         $this->assertCount(1, Storage::disk('public')->allFiles());
     }
 
@@ -260,13 +260,13 @@ class PaymentProofTest extends CommerceTestCase
     {
         $this->actingAs($this->staff($role));
         foreach (['dikemas', 'dikirim', 'selesai'] as $state) {
-            $order = $this->order($this->customer(), ['payment_method' => 'Transfer Bank', 'order_status' => $state, 'bukti_pembayaran' => 'bukti_pembayaran/processed.jpg']);
-            Storage::disk('public')->put($order->bukti_pembayaran, 'proof');
+            $order = $this->order($this->customer(), ['payment_method' => 'Transfer Bank', 'order_status' => $state, 'payment_proof' => 'payment_proof/processed.jpg']);
+            Storage::disk('public')->put($order->payment_proof, 'proof');
             $this->postJson(route($confirm, $order->id))->assertUnprocessable();
             $this->postJson(route($reject, $order->id), ['alasan_penolakan' => 'Too late'])->assertUnprocessable();
             $this->assertEquals($state, $order->fresh()->order_status);
             $this->assertEquals('Pending', $order->fresh()->payment_status);
-            Storage::disk('public')->assertExists($order->bukti_pembayaran);
+            Storage::disk('public')->assertExists($order->payment_proof);
         }
     }
 }

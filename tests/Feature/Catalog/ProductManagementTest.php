@@ -3,7 +3,7 @@
 namespace Tests\Feature\Catalog;
 
 use App\Models\Produk;
-use App\Models\User;
+use App\Models\Pengguna;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -16,15 +16,15 @@ class ProductManagementTest extends CatalogTestCase
         $this->admin();
         $category = $this->category();
         $this->post(route('products.store'), $this->productInput([
-            'id_kategori' => $category->id_kategori, 'is_signature' => 1, 'bisa_custom_teks' => 1,
+            'id_kategori' => $category->category_id, 'is_signature' => 1, 'bisa_custom_teks' => 1,
             'tanggal_expired' => '2026-08-20', 'harga_max' => 75000,
         ]))->assertRedirect(route('products.index'))->assertSessionHasNoErrors();
         $product = Produk::sole();
-        $this->assertDatabaseHas('produks', [
-            'id_produk' => $product->id_produk, 'id_kategori' => $category->id_kategori,
-            'is_signature' => 1, 'bisa_custom_teks' => 1, 'harga_max' => null, 'tanggal_expired' => '2026-08-20',
+        $this->assertDatabaseHas('produk', [
+            'product_id' => $product->product_id, 'category_id' => $category->category_id,
+            'is_signature' => 1, 'allows_custom_text' => 1, 'max_price' => null, 'expiry_date' => '2026-08-20',
         ]);
-        $this->get(route('product.detail', $product))->assertOk()->assertSee('Butter Croissant')->assertSee('Zyh Signature');
+        $this->get(route('product.detail', $product))->assertOk()->assertSee('Butter Croissant')->assertSee('Andalan Zyh Corner');
     }
 
     public function test_custom_product_has_price_range_no_expiry_and_can_be_converted_to_showcase(): void
@@ -35,13 +35,13 @@ class ProductManagementTest extends CatalogTestCase
             'harga_max' => 75000, 'tanggal_expired' => '2026-08-20', 'status_produk' => 'Berdasarkan Pesanan',
         ]))->assertRedirect(route('products.custom'));
         $product = Produk::sole();
-        $this->assertNull($product->tanggal_expired);
+        $this->assertNull($product->expiry_date);
         $this->get(route('products.custom'))->assertOk()->assertSee('Rp. 20.000 - Rp. 75.000');
         $this->put(route('products.update', $product), $this->productInput([
             'nama_produk' => 'Ready Cupcake', 'harga_max' => 75000, 'tanggal_expired' => '2026-08-21',
             'is_signature' => 1,
         ]))->assertRedirect(route('products.index'));
-        $this->assertDatabaseHas('produks', ['id_produk' => $product->id_produk, 'nama_produk' => 'Ready Cupcake', 'jenis_produk' => 'showcase', 'harga_max' => null, 'is_signature' => 1, 'tanggal_expired' => '2026-08-21']);
+        $this->assertDatabaseHas('produk', ['product_id' => $product->product_id, 'product_name' => 'Ready Cupcake', 'product_type' => 'showcase', 'max_price' => null, 'is_signature' => 1, 'expiry_date' => '2026-08-21']);
         $this->get(route('products.custom'))->assertDontSee('Ready Cupcake');
         $this->get(route('products.index'))->assertSee('Ready Cupcake');
     }
@@ -49,10 +49,10 @@ class ProductManagementTest extends CatalogTestCase
     public function test_update_can_clear_flags_and_convert_showcase_to_custom(): void
     {
         $this->admin();
-        $product = $this->product(['is_signature' => true, 'bisa_custom_teks' => true, 'tanggal_expired' => '2026-08-20']);
+        $product = $this->product(['is_signature' => true, 'allows_custom_text' => true, 'expiry_date' => '2026-08-20']);
         $this->put(route('products.update', $product), $this->productInput(['jenis_produk' => 'kustom', 'harga_max' => 80000]))
             ->assertRedirect(route('products.custom'));
-        $this->assertDatabaseHas('produks', ['id_produk' => $product->id_produk, 'jenis_produk' => 'kustom', 'is_signature' => 0, 'bisa_custom_teks' => 0, 'tanggal_expired' => null, 'harga_max' => 80000]);
+        $this->assertDatabaseHas('produk', ['product_id' => $product->product_id, 'product_type' => 'kustom', 'is_signature' => 0, 'allows_custom_text' => 0, 'expiry_date' => null, 'max_price' => 80000]);
     }
 
     public function test_four_photos_are_stored_replaced_individually_and_deleted_with_product(): void
@@ -66,7 +66,7 @@ class ProductManagementTest extends CatalogTestCase
         $product = Produk::sole();
         $old = [];
         foreach (array_keys($photos) as $field) {
-            $old[$field] = $product->$field;
+            $old[$field] = $product->{str_replace('foto_', 'photo_', $field)};
             Storage::disk('public')->assertExists($old[$field]);
         }
         $this->put(route('products.update', $product), $this->productInput(['foto_2' => UploadedFile::fake()->image('replacement.png')]))
@@ -74,15 +74,15 @@ class ProductManagementTest extends CatalogTestCase
         $product->refresh();
         Storage::disk('public')->assertMissing($old['foto_2']);
         foreach (array_keys($photos) as $field) {
-            Storage::disk('public')->assertExists($product->$field);
+            Storage::disk('public')->assertExists($product->{str_replace('foto_', 'photo_', $field)});
             if ($field !== 'foto_2') {
-                $this->assertSame($old[$field], $product->$field);
+                $this->assertSame($old[$field], $product->{str_replace('foto_', 'photo_', $field)});
             }
         }
         $this->delete(route('products.destroy', $product))->assertRedirect(route('products.index'));
-        $this->assertDatabaseMissing('produks', ['id_produk' => $product->id_produk]);
+        $this->assertDatabaseMissing('produk', ['product_id' => $product->product_id]);
         foreach (array_keys($photos) as $field) {
-            Storage::disk('public')->assertMissing($product->$field);
+            Storage::disk('public')->assertMissing($product->{str_replace('foto_', 'photo_', $field)});
         }
     }
 
@@ -96,7 +96,7 @@ class ProductManagementTest extends CatalogTestCase
     {
         $this->admin();
         Storage::disk('public')->put('products/original.jpg', 'original');
-        $product = $update ? $this->product(['foto_1' => 'products/original.jpg']) : null;
+        $product = $update ? $this->product(['photo_1' => 'products/original.jpg']) : null;
         Produk::saved(static function () {
             throw new \RuntimeException('Product database failure');
         });
@@ -113,11 +113,11 @@ class ProductManagementTest extends CatalogTestCase
         } finally {
             Produk::flushEventListeners();
         }
-        $this->assertDatabaseCount('produks', $update ? 1 : 0);
+        $this->assertDatabaseCount('produk', $update ? 1 : 0);
         $this->assertSame(['products/original.jpg'], Storage::disk('public')->allFiles('products'));
         if ($update) {
-            $this->assertSame('products/original.jpg', $product->fresh()->foto_1);
-            $this->assertSame('Butter Croissant', $product->fresh()->nama_produk);
+            $this->assertSame('products/original.jpg', $product->fresh()->photo_1);
+            $this->assertSame('Butter Croissant', $product->fresh()->product_name);
         }
     }
 
@@ -132,7 +132,7 @@ class ProductManagementTest extends CatalogTestCase
         $this->admin();
         $disk = Storage::disk('public');
         $disk->put('products/original.jpg', 'original');
-        $product = $update ? $this->product(['foto_1' => 'products/original.jpg']) : null;
+        $product = $update ? $this->product(['photo_1' => 'products/original.jpg']) : null;
         $writes = 0;
         $failingDisk = \Mockery::mock(FilesystemAdapter::class);
         $failingDisk->shouldReceive('put')->andReturnUsing(function (...$arguments) use ($disk, $failedWrite, &$writes) {
@@ -152,11 +152,11 @@ class ProductManagementTest extends CatalogTestCase
             ? $this->putJson(route('products.update', $product), $input)
             : $this->postJson(route('products.store'), $input);
         $response->assertServerError();
-        $this->assertDatabaseCount('produks', $update ? 1 : 0);
+        $this->assertDatabaseCount('produk', $update ? 1 : 0);
         $this->assertSame(['products/original.jpg'], $disk->allFiles('products'));
         if ($update) {
-            $this->assertSame('products/original.jpg', $product->fresh()->foto_1);
-            $this->assertSame('Butter Croissant', $product->fresh()->nama_produk);
+            $this->assertSame('products/original.jpg', $product->fresh()->photo_1);
+            $this->assertSame('Butter Croissant', $product->fresh()->product_name);
         }
     }
 
@@ -165,7 +165,7 @@ class ProductManagementTest extends CatalogTestCase
         $this->admin();
         $disk = Storage::disk('public');
         $disk->put('products/original.jpg', 'original');
-        $product = $this->product(['foto_1' => 'products/original.jpg']);
+        $product = $this->product(['photo_1' => 'products/original.jpg']);
         $observedSave = false;
         Produk::saved(function () use ($disk, &$observedSave) {
             $observedSave = true;
@@ -179,11 +179,11 @@ class ProductManagementTest extends CatalogTestCase
         }
         $this->assertTrue($observedSave);
         $disk->assertMissing('products/original.jpg');
-        $replacement = $product->fresh()->foto_1;
+        $replacement = $product->fresh()->photo_1;
         $disk->assertExists($replacement);
         $this->put(route('products.update', $product), $this->productInput(['nama_produk' => 'Text only edit']))
             ->assertRedirect(route('products.index'))->assertSessionHasNoErrors();
-        $this->assertSame($replacement, $product->fresh()->foto_1);
+        $this->assertSame($replacement, $product->fresh()->photo_1);
         $this->assertSame([$replacement], $disk->allFiles('products'));
     }
 
@@ -214,8 +214,8 @@ class ProductManagementTest extends CatalogTestCase
         $input = $this->productInput($changes);
         $this->postJson(route('products.store'), $input)->assertUnprocessable()->assertJsonValidationErrors($field);
         $this->putJson(route('products.update', $product), $input)->assertUnprocessable()->assertJsonValidationErrors($field);
-        $this->assertDatabaseCount('produks', 1);
-        $this->assertDatabaseHas('produks', ['id_produk' => $product->id_produk, 'nama_produk' => 'Butter Croissant', 'harga' => 50000, 'status_produk' => '8']);
+        $this->assertDatabaseCount('produk', 1);
+        $this->assertDatabaseHas('produk', ['product_id' => $product->product_id, 'product_name' => 'Butter Croissant', 'price' => 50000, 'product_status' => '8']);
     }
 
     public static function stockExpiryFeedbackCases(): array
@@ -236,12 +236,12 @@ class ProductManagementTest extends CatalogTestCase
         $this->travelTo(\Carbon\Carbon::parse('2026-08-15 12:00:00', 'Asia/Jakarta'));
         $this->admin();
         $category = $this->category();
-        $product = $update ? $this->product(['tanggal_expired' => '2026-08-14']) : null;
+        $product = $update ? $this->product(['expiry_date' => '2026-08-14']) : null;
         $form = $update ? route('products.edit', $product) : route('products.create');
         $date = now(config('app.timezone'))->addDays($day)->toDateString();
         $input = $this->productInput([
             'nama_produk' => 'Expiry feedback cake', 'harga' => 33000, 'status_produk' => '10',
-            'id_kategori' => $category->id_kategori, 'tanggal_expired' => $date,
+            'id_kategori' => $category->category_id, 'tanggal_expired' => $date,
             'foto_1' => UploadedFile::fake()->image('expiry.jpg'),
         ]);
         $this->from($form);
@@ -251,22 +251,22 @@ class ProductManagementTest extends CatalogTestCase
         if ($day > 0) {
             $response->assertRedirect(route('products.index'))->assertSessionHasNoErrors();
             $saved = $update ? $product->fresh() : Produk::sole();
-            $this->assertSame('10', $saved->status_produk);
-            $this->assertSame($date, $saved->tanggal_expired);
-            Storage::disk('public')->assertExists($saved->foto_1);
+            $this->assertSame('10', $saved->product_status);
+            $this->assertSame($date, $saved->expiry_date);
+            Storage::disk('public')->assertExists($saved->photo_1);
             return;
         }
         $response->assertRedirect($form)->assertSessionHasErrors('tanggal_expired');
         $errors = session('errors');
-        $this->assertDatabaseCount('produks', $update ? 1 : 0);
+        $this->assertDatabaseCount('produk', $update ? 1 : 0);
         $this->assertSame([], Storage::disk('public')->allFiles('products'));
         if ($update) {
-            $this->assertSame('8', $product->fresh()->status_produk);
-            $this->assertSame('Butter Croissant', $product->fresh()->nama_produk);
-            $this->assertSame('2026-08-14', $product->fresh()->tanggal_expired);
+            $this->assertSame('8', $product->fresh()->product_status);
+            $this->assertSame('Butter Croissant', $product->fresh()->product_name);
+            $this->assertSame('2026-08-14', $product->fresh()->expiry_date);
         }
-        $html = (string) $this->view('Admin.kelola_produk.products_form', [
-            'produk' => $product ?? new Produk(), 'kategoris' => collect([$category]), 'errors' => $errors,
+        $html = (string) $this->view('Admin.kelola-produk.formulir-produk', [
+            'product' => $product ?? new Produk(), 'categories' => collect([$category]), 'errors' => $errors,
         ])->assertSee('Tanggal kedaluwarsa harus setelah hari ini.')
             ->assertSee('Pilih ulang foto');
         $dom = new \DOMDocument();
@@ -275,7 +275,7 @@ class ProductManagementTest extends CatalogTestCase
         foreach (['nama_produk' => 'Expiry feedback cake', 'harga' => '33000', 'status_produk' => '10', 'tanggal_expired' => $date] as $name => $value) {
             $this->assertSame($value, $xpath->query('//input[@name="' . $name . '"]')->item(0)->getAttribute('value'));
         }
-        $this->assertSame((string) $category->id_kategori, $xpath->query('//select[@name="id_kategori"]/option[@selected]')->item(0)->getAttribute('value'));
+        $this->assertSame((string) $category->category_id, $xpath->query('//select[@name="id_kategori"]/option[@selected]')->item(0)->getAttribute('value'));
         $dateInput = $xpath->query('//input[@name="tanggal_expired"]')->item(0);
         $this->assertSame('true', $dateInput->getAttribute('aria-invalid'));
         $this->assertStringContainsString('tanggal_expired_error', $dateInput->getAttribute('aria-describedby'));
@@ -293,10 +293,10 @@ class ProductManagementTest extends CatalogTestCase
         $this->admin();
         $this->postJson(route('products.store'), $this->productInput(['tanggal_expired' => $date]))
             ->assertUnprocessable()->assertJsonValidationErrors('tanggal_expired');
-        $this->assertDatabaseCount('produks', 0);
+        $this->assertDatabaseCount('produk', 0);
         $this->postJson(route('products.store'), $this->productInput(['tanggal_expired' => $date, 'status_produk' => '0']))
             ->assertUnprocessable()->assertJsonValidationErrors('tanggal_expired');
-        $this->assertDatabaseCount('produks', 0);
+        $this->assertDatabaseCount('produk', 0);
     }
 
     public static function expiredStockIncreases(): array
@@ -315,7 +315,7 @@ class ProductManagementTest extends CatalogTestCase
     {
         $this->admin();
         Storage::disk('public')->put('products/original.jpg', 'original');
-        $product = $this->product(['tanggal_expired' => $date, 'foto_1' => 'products/original.jpg']);
+        $product = $this->product(['expiry_date' => $date, 'photo_1' => 'products/original.jpg']);
         $payload = $this->productInput(array_merge([
             'nama_produk' => 'Rejected edit', 'status_produk' => '10 Pcs',
             'foto_1' => UploadedFile::fake()->image('replacement.jpg'),
@@ -325,31 +325,31 @@ class ProductManagementTest extends CatalogTestCase
         }
         $this->putJson(route('products.update', $product), $payload)
             ->assertUnprocessable()->assertJsonValidationErrors('tanggal_expired');
-        $this->assertSame('8', $product->fresh()->status_produk);
-        $this->assertSame($date, $product->fresh()->tanggal_expired);
-        $this->assertSame('Butter Croissant', $product->fresh()->nama_produk);
+        $this->assertSame('8', $product->fresh()->product_status);
+        $this->assertSame($date, $product->fresh()->expiry_date);
+        $this->assertSame('Butter Croissant', $product->fresh()->product_name);
         $this->assertSame(['products/original.jpg'], Storage::disk('public')->allFiles('products'));
-        $this->assertDatabaseCount('produk_kadaluarsas', 0);
+        $this->assertDatabaseCount('produk_kedaluwarsa', 0);
     }
 
     public function test_product_update_rejects_invalid_dates_for_unchanged_and_reduced_stock_and_allows_future_date(): void
     {
         $this->admin();
-        $product = $this->product(['tanggal_expired' => '2026-08-14']);
+        $product = $this->product(['expiry_date' => '2026-08-14']);
         foreach (['8', '7'] as $stock) {
             foreach ([null, '2026-08-14', '2026-08-15'] as $date) {
                 $this->putJson(route('products.update', $product), $this->productInput([
                     'nama_produk' => 'Rejected edit', 'status_produk' => $stock, 'tanggal_expired' => $date,
                 ]))->assertUnprocessable()->assertJsonValidationErrors('tanggal_expired');
-                $this->assertSame('Butter Croissant', $product->fresh()->nama_produk);
-                $this->assertSame('2026-08-14', $product->fresh()->tanggal_expired);
+                $this->assertSame('Butter Croissant', $product->fresh()->product_name);
+                $this->assertSame('2026-08-14', $product->fresh()->expiry_date);
             }
         }
-        $this->assertSame('8', $product->fresh()->status_produk);
+        $this->assertSame('8', $product->fresh()->product_status);
         $this->put(route('products.update', $product), $this->productInput(['status_produk' => '10 Pcs', 'tanggal_expired' => '2026-08-16']))
             ->assertRedirect(route('products.index'))->assertSessionHasNoErrors();
-        $this->assertSame('10 Pcs', $product->fresh()->status_produk);
-        $this->assertSame('2026-08-16', $product->fresh()->tanggal_expired);
+        $this->assertSame('10 Pcs', $product->fresh()->product_status);
+        $this->assertSame('2026-08-16', $product->fresh()->expiry_date);
     }
 
     public function test_product_stock_expiry_validation_uses_store_timezone(): void
@@ -359,33 +359,33 @@ class ProductManagementTest extends CatalogTestCase
         $this->admin();
         $this->postJson(route('products.store'), $this->productInput(['tanggal_expired' => '2026-08-15']))
             ->assertUnprocessable()->assertJsonValidationErrors('tanggal_expired');
-        $product = $this->product(['tanggal_expired' => '2026-08-15']);
+        $product = $this->product(['expiry_date' => '2026-08-15']);
         $this->putJson(route('products.update', $product), $this->productInput(['status_produk' => '9', 'tanggal_expired' => '2026-08-15']))
             ->assertUnprocessable()->assertJsonValidationErrors('tanggal_expired');
-        $this->assertSame('8', $product->fresh()->status_produk);
+        $this->assertSame('8', $product->fresh()->product_status);
     }
 
     public function test_custom_to_showcase_conversion_cannot_introduce_expired_stock(): void
     {
         $this->admin();
-        $product = $this->product(['jenis_produk' => 'kustom', 'tanggal_expired' => null]);
+        $product = $this->product(['product_type' => 'kustom', 'expiry_date' => null]);
         $this->putJson(route('products.update', $product), $this->productInput(['tanggal_expired' => '2026-08-15']))
             ->assertUnprocessable()->assertJsonValidationErrors('tanggal_expired');
-        $this->assertSame('kustom', $product->fresh()->jenis_produk);
-        $this->assertNull($product->fresh()->tanggal_expired);
+        $this->assertSame('kustom', $product->fresh()->product_type);
+        $this->assertNull($product->fresh()->expiry_date);
     }
 
     public function test_executable_and_oversized_uploads_are_rejected_without_file_replacement(): void
     {
         $this->admin();
         Storage::disk('public')->put('products/original.jpg', 'original');
-        $product = $this->product(['foto_1' => 'products/original.jpg']);
+        $product = $this->product(['photo_1' => 'products/original.jpg']);
         foreach ([UploadedFile::fake()->create('shell.php', 10, 'application/x-php'), UploadedFile::fake()->image('huge.jpg')->size(4097)] as $file) {
             $this->put(route('products.update', $product), $this->productInput(['foto_1' => $file]))->assertSessionHasErrors('foto_1');
         }
         Storage::disk('public')->assertExists('products/original.jpg');
         $this->assertSame(['products/original.jpg'], Storage::disk('public')->allFiles('products'));
-        $this->assertSame('products/original.jpg', $product->fresh()->foto_1);
+        $this->assertSame('products/original.jpg', $product->fresh()->photo_1);
     }
 
     public function test_zero_price_and_255_character_name_are_accepted_and_unknown_fields_are_ignored(): void
@@ -394,7 +394,7 @@ class ProductManagementTest extends CatalogTestCase
         $name = str_repeat('a', 255);
         $this->post(route('products.store'), $this->productInput(['nama_produk' => $name, 'harga' => 0, 'role' => 'admin']))
             ->assertRedirect(route('products.index'))->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('produks', ['nama_produk' => $name, 'harga' => 0]);
+        $this->assertDatabaseHas('produk', ['product_name' => $name, 'price' => 0]);
     }
 
     public function test_bulk_delete_only_selected_products_and_files_and_rejects_missing_ids_atomically(): void
@@ -403,39 +403,39 @@ class ProductManagementTest extends CatalogTestCase
         foreach (['selected', 'untouched'] as $name) {
             Storage::disk('public')->put('products/' . $name . '.jpg', 'image');
         }
-        $selected = $this->product(['nama_produk' => 'Selected', 'foto_1' => 'products/selected.jpg']);
-        $untouched = $this->product(['nama_produk' => 'Untouched', 'foto_1' => 'products/untouched.jpg']);
-        $this->postJson(route('products.bulk-delete'), ['ids' => [$selected->id_produk, 999999]])->assertUnprocessable();
+        $selected = $this->product(['product_name' => 'Selected', 'photo_1' => 'products/selected.jpg']);
+        $untouched = $this->product(['product_name' => 'Untouched', 'photo_1' => 'products/untouched.jpg']);
+        $this->postJson(route('products.bulk-delete'), ['ids' => [$selected->product_id, 999999]])->assertUnprocessable();
         $this->postJson(route('products.bulk-delete'), ['ids' => []])->assertUnprocessable();
-        $this->assertDatabaseCount('produks', 2);
+        $this->assertDatabaseCount('produk', 2);
         Storage::disk('public')->assertExists('products/selected.jpg');
-        $this->post(route('products.bulk-delete'), ['ids' => [$selected->id_produk, $selected->id_produk]])->assertRedirect(route('products.index'));
-        $this->assertDatabaseMissing('produks', ['id_produk' => $selected->id_produk]);
-        $this->assertDatabaseHas('produks', ['id_produk' => $untouched->id_produk]);
+        $this->post(route('products.bulk-delete'), ['ids' => [$selected->product_id, $selected->product_id]])->assertRedirect(route('products.index'));
+        $this->assertDatabaseMissing('produk', ['product_id' => $selected->product_id]);
+        $this->assertDatabaseHas('produk', ['product_id' => $untouched->product_id]);
         Storage::disk('public')->assertMissing('products/selected.jpg');
         Storage::disk('public')->assertExists('products/untouched.jpg');
     }
 
     public function test_cashier_cannot_edit_custom_product_by_id_or_delete_showcase(): void
     {
-        $custom = $this->product(['jenis_produk' => 'kustom']);
-        $showcase = $this->product(['nama_produk' => 'Protected Showcase']);
+        $custom = $this->product(['product_type' => 'kustom']);
+        $showcase = $this->product(['product_name' => 'Protected Showcase']);
         $this->actingAs($this->createStaff(['role' => 'kasir']));
         $this->get(route('products.custom'))->assertRedirect(route('orders.index'));
         $this->get(route('products.create', ['jenis' => 'kustom']))->assertRedirect(route('orders.index'));
         $this->get(route('products.edit', $custom))->assertRedirect(route('orders.index'));
         $this->put(route('products.update', $custom), $this->productInput(['nama_produk' => 'Tampered']))->assertRedirect(route('orders.index'));
         $this->deleteJson(route('products.destroy', $showcase))->assertForbidden();
-        $this->assertDatabaseHas('produks', ['id_produk' => $custom->id_produk, 'jenis_produk' => 'kustom', 'nama_produk' => 'Butter Croissant']);
-        $this->assertDatabaseCount('produks', 2);
+        $this->assertDatabaseHas('produk', ['product_id' => $custom->product_id, 'product_type' => 'kustom', 'product_name' => 'Butter Croissant']);
+        $this->assertDatabaseCount('produk', 2);
     }
 
     public function test_guests_and_customers_cannot_create_products_and_missing_products_return_not_found(): void
     {
         $this->postJson(route('products.store'), $this->productInput())->assertUnauthorized();
-        $this->actingAs(User::factory()->create(['role' => 'pelanggan']))
+        $this->actingAs(Pengguna::factory()->create(['role' => 'pelanggan']))
             ->postJson(route('products.store'), $this->productInput())->assertForbidden();
-        $this->assertDatabaseCount('produks', 0);
+        $this->assertDatabaseCount('produk', 0);
         $this->admin();
         $this->get(route('products.edit', 999999))->assertNotFound();
         $this->putJson(route('products.update', 999999), $this->productInput())->assertNotFound();

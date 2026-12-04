@@ -12,10 +12,10 @@ class DiscountPriceTest extends TestCase
     #[DataProvider('prices')]
     public function test_discounted_price_never_charges_more_than_expected_or_goes_negative(string $type, int $value, int $price, float $expected): void
     {
-        $discount = new Diskon(['tipe_diskon' => $type, 'nilai_diskon' => $value]);
-        $discount->setRelation('produk', new Produk(['harga' => $price]));
+        $discount = new Diskon(['discount_type' => $type, 'discount_value' => $value]);
+        $discount->setRelation('product', new Produk(['price' => $price]));
 
-        $this->assertSame($expected, (float) $discount->harga_setelah_diskon);
+        $this->assertSame($expected, (float) $discount->discounted_price);
     }
 
     public static function prices(): array
@@ -32,9 +32,9 @@ class DiscountPriceTest extends TestCase
 
     public function test_deleted_product_relation_has_no_charge(): void
     {
-        $discount = new Diskon(['tipe_diskon' => 'persen', 'nilai_diskon' => 25]);
-        $discount->setRelation('produk', null);
-        $this->assertSame(0, $discount->harga_setelah_diskon);
-        $this->assertSame(0, $discount->nominal_potongan);
+        $discount = new Diskon(['discount_type' => 'persen', 'discount_value' => 25]);
+        $discount->setRelation('product', null);
+        $this->assertSame(0, $discount->discounted_price);
+        $this->assertSame(0, $discount->discount_amount);
     }
 }

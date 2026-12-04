@@ -107,8 +107,8 @@ Http::fake([
     'https://www.googleapis.com/oauth2/v3/userinfo' => static function ($request) {
         $token = $request->header('Authorization')[0] ?? '';
         $profiles = [
-            'Bearer browser-existing-customer' => ['sub' => 'browser-google-existing', 'email' => 'customer@example.test', 'name' => 'Browser Customer'],
-            'Bearer browser-new-customer' => ['sub' => 'browser-google-new', 'email' => 'google-new@example.test', 'name' => 'Browser Google Customer'],
+            'Bearer browser-existing-customer' => ['sub' => 'browser-google-existing', 'email' => 'customer@example.test', 'name' => 'Browser Pelanggan'],
+            'Bearer browser-new-customer' => ['sub' => 'browser-google-new', 'email' => 'google-new@example.test', 'name' => 'Browser Google Pelanggan'],
             'Bearer browser-admin' => ['sub' => 'browser-google-admin', 'email' => 'admin@example.test', 'name' => 'Browser Admin'],
         ];
         return isset($profiles[$token])

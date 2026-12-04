@@ -91,7 +91,7 @@ abstract class DatabaseIntegrationTestCase extends TestCase
             self::$schemaReady = true;
         }
 
-        foreach (DB::select('SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?, ?, ?, ?)', ['produks', 'pesanans', 'kategoris', 'users']) as $table) {
+        foreach (DB::select('SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?, ?, ?, ?)', ['produk', 'pesanan', 'kategori', 'pengguna']) as $table) {
             self::assertSame('InnoDB', $table->ENGINE, $table->TABLE_NAME.' must use transactional InnoDB row locks.');
         }
         $this->travelTo('2026-11-30 12:00:00');
@@ -105,10 +105,10 @@ abstract class DatabaseIntegrationTestCase extends TestCase
                 while ($connection->transactionLevel() > 0) {
                     $connection->rollBack();
                 }
-                DB::table('pesanans')->whereIn('id', $this->orderIds)->delete();
-                DB::table('produks')->whereIn('id_produk', $this->productIds)->delete();
-                DB::table('kategoris')->whereIn('id_kategori', $this->categoryIds)->delete();
-                DB::table('users')->whereIn('user_id', $this->userIds)->delete();
+                DB::table('pesanan')->whereIn('id', $this->orderIds)->delete();
+                DB::table('produk')->whereIn('product_id', $this->productIds)->delete();
+                DB::table('kategori')->whereIn('category_id', $this->categoryIds)->delete();
+                DB::table('pengguna')->whereIn('user_id', $this->userIds)->delete();
                 DB::disconnect('integration_observer');
             }
         } finally {
@@ -119,13 +119,13 @@ abstract class DatabaseIntegrationTestCase extends TestCase
     protected function product(int $stock, array $attributes = []): Produk
     {
         $product = Produk::create(array_replace([
-            'nama_produk' => 'Integration cake',
-            'jenis_produk' => 'showcase',
-            'harga' => 12500,
-            'status_produk' => (string) $stock,
-            'tanggal_expired' => null,
+            'product_name' => 'Integration cake',
+            'product_type' => 'showcase',
+            'price' => 12500,
+            'product_status' => (string) $stock,
+            'expiry_date' => null,
         ], $attributes));
-        $this->productIds[] = $product->id_produk;
+        $this->productIds[] = $product->product_id;
 
         return $product;
     }
@@ -135,11 +135,11 @@ abstract class DatabaseIntegrationTestCase extends TestCase
         $order = Pesanan::create(array_replace([
             'order_number' => $number,
             'customer_name' => 'Integration buyer',
-            'email_pembeli' => 'integration@example.test',
-            'jenis_penjualan' => 'Online',
+            'buyer_email' => 'integration@example.test',
+            'sales_type' => 'Online',
             'payment_method' => 'COD',
             'shipping_method' => 'Pickup',
-            'alamat_pengiriman' => 'Integration address snapshot',
+            'shipping_address' => 'Integration address snapshot',
             'payment_status' => 'Pending',
             'order_status' => 'Menunggu Konfirmasi',
             'total' => 12500,
@@ -153,10 +153,10 @@ abstract class DatabaseIntegrationTestCase extends TestCase
 
     protected function category(): int
     {
-        $id = DB::table('kategoris')->insertGetId([
-            'nama_kategori' => 'Integration category',
-            'gambar_kategori' => 'integration/category.jpg',
-        ], 'id_kategori');
+        $id = DB::table('kategori')->insertGetId([
+            'category_name' => 'Integration category',
+            'category_image' => 'integration/category.jpg',
+        ], 'category_id');
         $this->categoryIds[] = $id;
 
         return $id;
@@ -164,10 +164,10 @@ abstract class DatabaseIntegrationTestCase extends TestCase
 
     protected function buyer(): int
     {
-        $id = DB::table('users')->insertGetId([
-            'nama' => 'Integration buyer',
+        $id = DB::table('pengguna')->insertGetId([
+            'name' => 'Integration buyer',
             'email' => 'integration-buyer@example.test',
-            'no_hp' => '081234567890',
+            'phone_number' => '081234567890',
             'password' => 'not-used-for-authentication',
             'role' => 'pelanggan',
         ], 'user_id');

@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\User;
+use App\Models\Pengguna;
 use Illuminate\Contracts\Http\Kernel;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
@@ -23,7 +23,7 @@ try {
     Carbon::setTestNow($argv[7]);
     CarbonImmutable::setTestNow($argv[7]);
     Mail::fake();
-    Auth::guard('web')->setUser(User::findOrFail((int) $argv[5]));
+    Auth::guard('web')->setUser(Pengguna::findOrFail((int) $argv[5]));
     $operation = $argv[3];
     $orderId = (int) $argv[4];
     $route = match ($operation) {
@@ -56,7 +56,7 @@ try {
             Http::fake(['*' => Http::response(['transaction_status' => 'settlement', 'gross_amount' => '12500.00'])]);
         }
     }
-    $files = $operation === 'upload' ? ['bukti_pembayaran' => UploadedFile::fake()->image('race.jpg')] : [];
+    $files = $operation === 'upload' ? ['payment_proof' => UploadedFile::fake()->image('race.jpg')] : [];
     $method = in_array($operation, ['expire', 'poll'], true) ? 'GET' : ($operation === 'admin-update' ? 'PUT' : 'POST');
     $request = Request::create(route($route, $orderId), $method, $parameters, [], $files, [
         'HTTP_ACCEPT' => 'application/json',

@@ -9,9 +9,11 @@ use Illuminate\Support\Facades\DB;
 
 class Produk extends Model
 {
+    protected $table = 'produk';
+
     use HasFactory;
 
-    protected $primaryKey = 'id_produk';
+    protected $primaryKey = 'product_id';
 
     protected static function booted(): void
     {
@@ -30,42 +32,42 @@ class Produk extends Model
     public static function getCachedStockMap(): array
     {
         return Cache::remember('produk_stock_map', 60, function () {
-            return self::select(['id_produk', 'status_produk'])
+            return self::select(['product_id', 'product_status'])
                 ->get()
-                ->pluck('stok', 'id_produk')
+                ->pluck('stock', 'product_id')
                 ->toArray();
         });
     }
 
     protected $fillable = [
-        'id_kategori',
-        'jenis_produk',
-        'nama_produk',
-        'harga',
-        'harga_max',
-        'status_produk',
-        'deskripsi',
-        'tanggal_expired',
-        'bisa_custom_teks',
-        'foto_1',
-        'foto_2',
-        'foto_3',
-        'foto_4',
+        'category_id',
+        'product_type',
+        'product_name',
+        'price',
+        'max_price',
+        'product_status',
+        'description',
+        'expiry_date',
+        'allows_custom_text',
+        'photo_1',
+        'photo_2',
+        'photo_3',
+        'photo_4',
         'is_signature',
     ];
 
     protected $casts = [
-        'bisa_custom_teks' => 'boolean',
+        'allows_custom_text' => 'boolean',
         'is_signature' => 'boolean',
     ];
 
-    public function setTanggalExpiredAttribute($value)
+    public function setExpiryDateAttribute($value)
     {
-        $this->attributes['tanggal_expired'] = !empty($value) ? \Carbon\Carbon::parse($value)->format('Y-m-d') : null;
+        $this->attributes['expiry_date'] = !empty($value) ? \Carbon\Carbon::parse($value)->format('Y-m-d') : null;
     }
-    public function getStokAttribute()
+    public function getStockAttribute()
     {
-        $val = $this->status_produk;
+        $val = $this->product_status;
         if (is_numeric($val)) {
             return (int)$val;
         }
@@ -86,25 +88,25 @@ class Produk extends Model
      */
     public function reduceStock(int $qty = 1)
     {
-        $currentStok = $this->stok;
-        $newStok = max(0, $currentStok - $qty);
-        $this->status_produk = (string) $newStok;
+        $currentStock = $this->stock;
+        $newStock = max(0, $currentStock - $qty);
+        $this->product_status = (string) $newStock;
         $this->save();
     }
 
     /**
      * Reduce stock atomically (with row-level lock) for all items in an order.
      *
-     * @param \App\Models\Pesanan $pesanan
+     * @param \App\Models\Pesanan $order
      * @return void
      */
-    public static function reduceStockForOrder($pesanan)
+    public static function reduceStockForOrder($order)
     {
-        if (!$pesanan) {
+        if (!$order) {
             return;
         }
 
-        self::reduceStockForQuantities(self::stockQuantities($pesanan->detailPesanan));
+        self::reduceStockForQuantities(self::stockQuantities($order->orderDetails));
     }
 
     /** @param array<int, int> $quantities */
@@ -117,14 +119,14 @@ class Produk extends Model
         DB::transaction(function () use ($quantities) {
             ksort($quantities);
             foreach ($quantities as $productId => $qty) {
-                $produk = self::where('id_produk', $productId)->lockForUpdate()->first();
-                if (!$produk) {
+                $product = self::where('product_id', $productId)->lockForUpdate()->first();
+                if (!$product) {
                     throw new \DomainException('Produk tidak ditemukan!');
                 }
-                if ($produk->stok < $qty) {
-                    throw new \DomainException('Stok produk "' . $produk->nama_produk . '" tidak mencukupi (tersisa ' . $produk->stok . ').');
+                if ($product->stock < $qty) {
+                    throw new \DomainException('Stok produk "' . $product->product_name . '" tidak mencukupi (tersisa ' . $product->stock . ').');
                 }
-                $produk->reduceStock($qty);
+                $product->reduceStock($qty);
             }
         });
     }
@@ -137,31 +139,31 @@ class Produk extends Model
      */
     public function addStock(int $qty = 1)
     {
-        $currentStok = $this->stok;
-        $newStok = $currentStok + $qty;
-        $this->status_produk = (string) $newStok;
+        $currentStock = $this->stock;
+        $newStock = $currentStock + $qty;
+        $this->product_status = (string) $newStock;
         $this->save();
     }
 
     /**
      * Idempotently restore stock for all items in an order (guarded by stock_restored_at + row lock).
      *
-     * @param \App\Models\Pesanan $pesanan
+     * @param \App\Models\Pesanan $order
      * @return void
      */
-    public static function restoreStockForOrder($pesanan)
+    public static function restoreStockForOrder($order)
     {
-        if (!$pesanan) {
+        if (!$order) {
             return;
         }
 
-        DB::transaction(function () use ($pesanan) {
-            $lockedOrder = Pesanan::whereKey($pesanan->getKey())->lockForUpdate()->first();
+        DB::transaction(function () use ($order) {
+            $lockedOrder = Pesanan::whereKey($order->getKey())->lockForUpdate()->first();
             if (!$lockedOrder || $lockedOrder->stock_restored_at !== null) {
                 return;
             }
 
-            $details = $lockedOrder->detailPesanan;
+            $details = $lockedOrder->orderDetails;
             if ($details->isEmpty()) {
                 return;
             }
@@ -170,15 +172,15 @@ class Produk extends Model
 
             ksort($aggregated);
             foreach ($aggregated as $productId => $qty) {
-                $produk = self::where('id_produk', $productId)->lockForUpdate()->first();
-                if ($produk) {
-                    $produk->addStock($qty);
+                $product = self::where('product_id', $productId)->lockForUpdate()->first();
+                if ($product) {
+                    $product->addStock($qty);
                 }
             }
 
             $now = now();
             $lockedOrder->forceFill(['stock_restored_at' => $now])->save();
-            $pesanan->stock_restored_at = $now;
+            $order->stock_restored_at = $now;
         });
     }
 
@@ -186,82 +188,82 @@ class Produk extends Model
     {
         $quantities = [];
         foreach ($details as $detail) {
-            $productId = $detail->id_produk;
-            if ($productId !== null && $detail->jumlah > 0) {
-                $quantities[$productId] = ($quantities[$productId] ?? 0) + $detail->jumlah;
+            $productId = $detail->product_id;
+            if ($productId !== null && $detail->quantity > 0) {
+                $quantities[$productId] = ($quantities[$productId] ?? 0) + $detail->quantity;
             }
         }
 
         return $quantities;
     }
 
-    public function kategori()
+    public function category()
     {
-        return $this->belongsTo(Kategori::class, 'id_kategori', 'id_kategori');
+        return $this->belongsTo(Kategori::class, 'category_id', 'category_id');
     }
 
-    public function kadaluarsa()
+    public function expiry()
     {
-        return $this->hasOne(ProdukKadaluarsa::class, 'id_produk', 'id_produk');
+        return $this->hasOne(ProdukKedaluwarsa::class, 'product_id', 'product_id');
     }
 
-    public function diskons()
+    public function discounts()
     {
-        return $this->hasMany(Diskon::class, 'id_produk', 'id_produk');
+        return $this->hasMany(Diskon::class, 'product_id', 'product_id');
     }
 
-    public function diskonAktif()
+    public function activeDiscount()
     {
         $today = \Carbon\Carbon::today()->toDateString();
-        return $this->hasOne(Diskon::class, 'id_produk', 'id_produk')
+        return $this->hasOne(Diskon::class, 'product_id', 'product_id')
             ->where('status', 'Aktif')
             ->where(function ($q) use ($today) {
-                $q->whereNull('tanggal_mulai')
-                  ->orWhere('tanggal_mulai', '<=', $today);
+                $q->whereNull('start_date')
+                  ->orWhere('start_date', '<=', $today);
             })
             ->where(function ($q) use ($today) {
-                $q->whereNull('tanggal_selesai')
-                  ->orWhere('tanggal_selesai', '>=', $today);
+                $q->whereNull('end_date')
+                  ->orWhere('end_date', '>=', $today);
             })
-            ->orderByDesc('id_diskon');
+            ->orderByDesc('discount_id');
     }
 
-    public function getHargaDiskonAttribute()
+    public function getDiscountedPriceAttribute()
     {
-        if ($this->diskonAktif) {
-            return $this->diskonAktif->harga_setelah_diskon;
+        if ($this->activeDiscount) {
+            return $this->activeDiscount->discounted_price;
         }
-        return (float) $this->harga;
+        return (float) $this->price;
     }
 
-    public function getHasDiskonAttribute()
+    public function getHasDiscountAttribute()
     {
-        return $this->diskonAktif !== null;
+        return $this->activeDiscount !== null;
     }
 
-    public function getDiskonBadgeAttribute()
+    public function getDiscountBadgeAttribute()
     {
-        if (!$this->diskonAktif) {
+        if (!$this->activeDiscount) {
             return null;
         }
-        $diskon = $this->diskonAktif;
-        if ($diskon->tipe_diskon === 'persen') {
-            return (int) $diskon->nilai_diskon . '% OFF';
+        $diskon = $this->activeDiscount;
+        if ($diskon->discount_type === 'persen') {
+            return (int) $diskon->discount_value . '% OFF';
         }
-        return 'Hemat Rp ' . number_format($diskon->nilai_diskon, 0, ',', '.');
+        return 'Hemat Rp ' . number_format($diskon->discount_value, 0, ',', '.');
     }
 
     public static function getBestSellers(int $limit = 3)
     {
         $computeBestSellerIds = static function () use ($limit): array {
             $orderedIds = DetailPesanan::query()
-                ->join('pesanans', 'pesanans.id', '=', 'detail_pesanan.pesanan_id')
-                ->where('pesanans.payment_status', 'Paid')
-                ->whereNotNull('detail_pesanan.id_produk')
-                ->groupBy('detail_pesanan.id_produk')
-                ->orderByRaw('SUM(detail_pesanan.jumlah) DESC, MIN(detail_pesanan.id) ASC')
+                ->join('pesanan', 'pesanan.id', '=', 'detail_pesanan.order_id')
+                ->where('pesanan.payment_status', 'Paid')
+                ->whereNotNull('detail_pesanan.product_id')
+                ->groupBy('detail_pesanan.product_id')
+                ->orderByRaw('SUM(detail_pesanan.quantity) DESC, MIN(detail_pesanan.id) ASC')
                 ->limit($limit)
-                ->pluck('detail_pesanan.id_produk')
+                ->pluck('detail_pesanan.product_id')
                 ->map(fn ($id) => (int) $id)
                 ->all();
 
@@ -269,14 +271,14 @@ class Produk extends Model
                 return $orderedIds;
             }
 
-            $fallbackIds = self::whereNotIn('id_produk', $orderedIds)
+            $fallbackIds = self::whereNotIn('product_id', $orderedIds)
                 ->where(function ($q) {
-                    $q->where('jenis_produk', 'showcase')
-                      ->orWhereNull('jenis_produk');
+                    $q->where('product_type', 'showcase')
+                      ->orWhereNull('product_type');
                 })
-                ->orderBy('id_produk', 'asc')
+                ->orderBy('product_id', 'asc')
                 ->limit($limit - count($orderedIds))
-                ->pluck('id_produk')
+                ->pluck('product_id')
                 ->map(fn ($id) => (int) $id)
                 ->all();
 
@@ -295,10 +297,10 @@ class Produk extends Model
             return collect();
         }
 
-        $productsById = self::with(['kategori', 'diskonAktif'])
-            ->whereIn('id_produk', $orderedIds)
+        $productsById = self::with(['category', 'activeDiscount'])
+            ->whereIn('product_id', $orderedIds)
             ->get()
-            ->keyBy('id_produk');
+            ->keyBy('product_id');
 
         $orderedProducts = collect();
         foreach ($orderedIds as $id) {
@@ -319,34 +321,34 @@ class Produk extends Model
         try {
             $today = now(config('app.timezone'))->toDateString();
             $candidateIds = self::where(function ($query) {
-                    $query->where('jenis_produk', 'showcase')->orWhereNull('jenis_produk');
+                    $query->where('product_type', 'showcase')->orWhereNull('product_type');
                 })
-                ->whereNotNull('tanggal_expired')
-                ->where('tanggal_expired', '<=', $today)
-                ->pluck('id_produk');
+                ->whereNotNull('expiry_date')
+                ->where('expiry_date', '<=', $today)
+                ->pluck('product_id');
 
             $expiredRecords = DB::transaction(function () use ($candidateIds) {
-                $products = self::whereIn('id_produk', $candidateIds)
-                    ->orderBy('id_produk')
+                $products = self::whereIn('product_id', $candidateIds)
+                    ->orderBy('product_id')
                     ->lockForUpdate()
                     ->get();
                 $today = now(config('app.timezone'))->toDateString();
                 $records = [];
                 foreach ($products as $product) {
-                    if (!in_array($product->jenis_produk, ['showcase', null], true)
-                        || !$product->tanggal_expired || $product->tanggal_expired > $today
-                        || $product->status_produk === '0' || strtolower((string) $product->status_produk) === 'habis') {
+                    if (!in_array($product->product_type, ['showcase', null], true)
+                        || !$product->expiry_date || $product->expiry_date > $today
+                        || $product->product_status === '0' || strtolower((string) $product->product_status) === 'habis') {
                         continue;
                     }
 
-                    $records[] = ProdukKadaluarsa::create([
-                        'id_produk' => $product->id_produk,
-                        'tanggal_expired' => $product->tanggal_expired,
-                        'jumlah_stok' => (string) $product->stok,
-                        'status_tindakan' => 'Perlu Tindakan',
-                        'catatan' => 'Otomatis masuk dataset produk kadaluarsa & stok dikosongkan.',
+                    $records[] = ProdukKedaluwarsa::create([
+                        'product_id' => $product->product_id,
+                        'expiry_date' => $product->expiry_date,
+                        'stock_quantity' => (string) $product->stock,
+                        'action_status' => 'Perlu Tindakan',
+                        'notes' => 'Otomatis masuk dataset produk kadaluarsa & stok dikosongkan.',
                     ]);
-                    $product->status_produk = '0';
+                    $product->product_status = '0';
                     $product->save();
                 }
                 return $records;
@@ -359,7 +361,7 @@ class Produk extends Model
         foreach ($expiredRecords as $expiredRecord) {
             DB::afterCommit(static function () use ($expiredRecord) {
                 try {
-                    \App\Services\NotificationService::sendToKasir(new \App\Mail\ProdukKadaluarsaKasirMail($expiredRecord));
+                    \App\Services\LayananNotifikasi::sendToKasir(new \App\Mail\SuratProdukKadaluarsaKasir($expiredRecord));
                 } catch (\Throwable $exception) {
                     \Illuminate\Support\Facades\Log::error('Expired product notification failed: ' . $exception->getMessage());
                 }

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Identity;
 
-use App\Models\Cassier;
+use App\Models\Kasir;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -39,7 +39,7 @@ class LoginSessionTest extends IdentityTestCase
             'cashier orders' => ['kasir', '/admin/orders', '/admin/orders'],
             'cashier report denied' => ['kasir', '/admin/all-sales/report', '/admin/dashboard'],
             'cashier export denied' => ['kasir', '/admin/all-sales/export', '/admin/dashboard'],
-            'cashier management denied' => ['kasir', '/admin/cassiers', '/admin/dashboard'],
+            'cashier management denied' => ['kasir', '/admin/kasir', '/admin/dashboard'],
             'customer external denied' => ['pelanggan', 'https://attacker.example/checkout', '/'],
             'admin external denied' => ['admin', '//attacker.example/admin/orders', '/admin/dashboard'],
             'cashier external denied' => ['kasir', 'https://attacker.example/admin/orders', '/admin/dashboard'],
@@ -66,7 +66,7 @@ class LoginSessionTest extends IdentityTestCase
             $this->get(route('checkout'))->assertForbidden();
             $this->get(route('dashboard'))->assertForbidden();
             $this->postJson(route('checkout.post'), ['items' => [['id' => 999, 'qty' => 1]], 'payment_method' => 'COD'])->assertForbidden();
-            $this->assertDatabaseCount('pesanans', 0);
+            $this->assertDatabaseCount('pesanan', 0);
         }
     }
 
@@ -109,10 +109,10 @@ class LoginSessionTest extends IdentityTestCase
     public function test_cashier_login_uses_user_credentials_and_linked_active_profile_not_email_match(): void
     {
         $user = $this->identity(['role' => 'kasir']);
-        $profile = Cassier::where('user_id', $user->user_id)->firstOrFail();
+        $profile = Kasir::where('user_id', $user->user_id)->firstOrFail();
         $profile->update(['email' => 'stale-mirror@example.test']);
         $other = $this->identity(['role' => 'kasir']);
-        Cassier::where('user_id', $other->user_id)->update(['email' => $user->email, 'status' => 'Deactive']);
+        Kasir::where('user_id', $other->user_id)->update(['email' => $user->email, 'status' => 'Deactive']);
 
         $this->post(route('login.post'), ['email' => $user->email, 'password' => 'secret123'])->assertRedirect('/admin/dashboard');
         $this->assertAuthenticatedAs($user);

@@ -10,36 +10,36 @@ class DetailPesanan extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['id_produk', 'nama_produk', 'jumlah', 'harga_satuan', 'harga_asli', 'teks_kustom', 'gambar_produk', 'urutan'];
+    protected $fillable = ['product_id', 'product_name', 'quantity', 'unit_price', 'original_price', 'custom_text', 'product_image', 'sort_order'];
 
-    protected $casts = ['jumlah' => 'integer', 'harga_satuan' => 'decimal:4', 'harga_asli' => 'decimal:4'];
+    protected $casts = ['quantity' => 'integer', 'unit_price' => 'decimal:4', 'original_price' => 'decimal:4'];
 
-    public function pesanan()
+    public function order()
     {
-        return $this->belongsTo(Pesanan::class, 'pesanan_id');
+        return $this->belongsTo(Pesanan::class, 'order_id');
     }
 
-    public function produk()
+    public function product()
     {
-        return $this->belongsTo(Produk::class, 'id_produk', 'id_produk');
+        return $this->belongsTo(Produk::class, 'product_id', 'product_id');
     }
 
     public function snapshot(): array
     {
-        $harga = (float) $this->harga_satuan;
+        $price = (float) $this->unit_price;
 
         return [
-            'id' => $this->id_produk,
-            'id_produk' => $this->id_produk,
-            'name' => $this->nama_produk,
-            'nama_produk' => $this->nama_produk,
-            'qty' => $this->jumlah,
-            'quantity' => $this->jumlah,
-            'price' => $harga,
-            'original_price' => $this->harga_asli === null ? null : (float) $this->harga_asli,
-            'custom_text' => $this->teks_kustom,
-            'image' => $this->gambar_produk,
-            'subtotal' => $this->jumlah * $harga,
+            'id' => $this->product_id,
+            'id_produk' => $this->product_id,
+            'name' => $this->product_name,
+            'nama_produk' => $this->product_name,
+            'qty' => $this->quantity,
+            'quantity' => $this->quantity,
+            'price' => $price,
+            'original_price' => $this->original_price === null ? null : (float) $this->original_price,
+            'custom_text' => $this->custom_text,
+            'image' => $this->product_image,
+            'subtotal' => $this->quantity * $price,
         ];
     }
 }

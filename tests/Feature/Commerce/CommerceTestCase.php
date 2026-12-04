@@ -5,7 +5,7 @@ namespace Tests\Feature\Commerce;
 use App\Models\Kategori;
 use App\Models\Pesanan;
 use App\Models\Produk;
-use App\Models\User;
+use App\Models\Pengguna;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -31,43 +31,43 @@ abstract class CommerceTestCase extends TestCase
         parent::tearDown();
     }
 
-    protected function customer(array $attributes = []): User
+    protected function customer(array $attributes = []): Pengguna
     {
-        return User::factory()->create(array_merge(['role' => 'pelanggan'], $attributes));
+        return Pengguna::factory()->create(array_merge(['role' => 'pelanggan'], $attributes));
     }
 
-    protected function staff(string $role = 'admin'): User
+    protected function staff(string $role = 'admin'): Pengguna
     {
         return $this->createStaff(['role' => $role]);
     }
 
     protected function product(array $attributes = []): Produk
     {
-        $category = Kategori::firstOrCreate(['nama_kategori' => 'Commerce cakes'], ['gambar_kategori' => 'fixture.png']);
+        $category = Kategori::firstOrCreate(['category_name' => 'Commerce cakes'], ['category_image' => 'fixture.png']);
 
         return Produk::create(array_merge([
-            'id_kategori' => $category->id_kategori,
-            'nama_produk' => 'Brownies Commerce',
-            'harga' => 50000,
-            'status_produk' => '5',
-            'jenis_produk' => 'showcase',
+            'category_id' => $category->category_id,
+            'product_name' => 'Brownies Commerce',
+            'price' => 50000,
+            'product_status' => '5',
+            'product_type' => 'showcase',
         ], $attributes));
     }
 
-    protected function order(User $owner, array $attributes = []): Pesanan
+    protected function order(Pengguna $owner, array $attributes = []): Pesanan
     {
         $items = Arr::pull($attributes, 'items', [['name' => 'Historical Brownies', 'price' => 50000, 'qty' => 2]]);
         $order = (new Pesanan())->forceFill(array_merge([
             'user_id' => $owner->user_id,
             'order_number' => '#COMMERCE' . (Pesanan::count() + 1),
-            'jenis_penjualan' => 'Online',
-            'customer_name' => $owner->nama,
-            'email_pembeli' => $owner->email,
+            'sales_type' => 'Online',
+            'customer_name' => $owner->name,
+            'buyer_email' => $owner->email,
             'payment_method' => 'COD',
             'payment_status' => 'Pending',
             'order_status' => 'menunggu konfirmasi',
             'shipping_method' => 'Pick Up',
-            'alamat_pengiriman' => 'Jl. Commerce No. 10',
+            'shipping_address' => 'Jl. Commerce No. 10',
             'total' => 100000,
             'shipping_cost' => 0,
         ], $attributes));
@@ -80,7 +80,7 @@ abstract class CommerceTestCase extends TestCase
     protected function checkoutPayload(Produk $product, array $attributes = []): array
     {
         return array_merge([
-            'items' => [['id' => $product->id_produk, 'qty' => 2]],
+            'items' => [['id' => $product->product_id, 'qty' => 2]],
             'payment_method' => 'COD',
             'shipping_method' => 'Pick Up',
             'address' => 'Jl. Commerce No. 10',
