@@ -171,7 +171,7 @@
                                                     data-tracking-order="{{ $order->order_number }}"
                                                     data-tracking-payload="{{ json_encode($trackingPayload) }}"
                                                     class="btn-tracking-solid"
-                                                    title="Lacak paket dengan Biteship">
+                                                    title="Lacak paket">
                                                     <i class="fa-solid fa-location-crosshairs me-1"></i> Lacak Pesanan
                                                 </button>
                                             </div>

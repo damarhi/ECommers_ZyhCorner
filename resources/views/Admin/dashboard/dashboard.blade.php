@@ -86,14 +86,14 @@
             <div class="card border-0 shadow-sm" style="border-radius: 8px;">
                 <div class="card-body p-4">
                     <h4 class="card-title mb-1 font-weight-bold">Saluran Penjualan</h4>
-                    <p class="text-muted mb-3" style="font-size: 12.5px;">Perbandingan pesanan daring dan transaksi kasir toko</p>
+                    <p class="text-muted mb-3" style="font-size: 12.5px;">Perbandingan pesanan online dan transaksi kasir toko</p>
                     <div style="position: relative; height: 200px; width: 100%;" class="d-flex justify-content-center">
                         <canvas id="channelChart"></canvas>
                     </div>
                     <div class="d-flex justify-content-around mt-3 pt-2 border-top">
                         <div class="text-center">
                             <span class="d-inline-block rounded-circle me-1" style="width: 10px; height: 10px; background-color: #844fc1;"></span>
-                            <span class="text-muted" style="font-size: 12px;">Daring:</span>
+                            <span class="text-muted" style="font-size: 12px;">Online:</span>
                             <strong class="text-dark d-block" style="font-size: 15px;">{{ $onlineCount ?? 0 }}</strong>
                         </div>
                         <div class="text-center">
@@ -150,7 +150,7 @@
                                         <td class="font-weight-500 text-muted">{{ $order->order_number }}</td>
                                         <td>
                                             <span class="badge {{ $order->sales_type === 'Online' ? 'badge-soft-info' : 'badge-soft-dark' }}">
-                                                {{ $order->sales_type === 'Offline' ? 'Kasir Toko' : 'Daring' }}
+                                                {{ $order->sales_type === 'Offline' ? 'Kasir Toko' : 'Online' }}
                                             </span>
                                             <small class="text-muted d-block mt-1" style="font-size: 11px;">{{ strtolower($order->payment_method ?? '') === 'cash' ? 'Tunai' : ($order->payment_method ?? '-') }}</small>
                                         </td>
@@ -288,7 +288,7 @@ document.addEventListener('DOMContentLoaded', function() {
         new Chart(channelCtx, {
             type: 'doughnut',
             data: {
-                labels: ['Daring', 'Kasir Toko'],
+                labels: ['Online', 'Kasir Toko'],
                 datasets: [{
                     data: hasData ? [onlineCount, offlineCount] : [1],
                     backgroundColor: hasData ? ['#844fc1', '#00d284'] : ['#e9ecef'],

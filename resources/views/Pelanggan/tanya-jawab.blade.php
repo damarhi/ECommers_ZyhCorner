@@ -77,7 +77,7 @@
                         <span class="faq-icon" id="faqIcon4" aria-hidden="true"><i class="fa-solid fa-chevron-down"></i></span>
                     </button>
                     <div class="faq-a" id="faqAnswer4" aria-labelledby="faqQuestion4" aria-hidden="true" inert>
-                        <div class="faq-a-inner">Kami mendukung pembayaran daring melalui Midtrans (Transfer Bank, QRIS, dompet digital GoPay/ShopeePay) serta pembayaran tunai saat transaksi langsung di toko.</div>
+                        <div class="faq-a-inner">Kami mendukung pembayaran online melalui Midtrans (Transfer Bank, QRIS, dompet digital GoPay/ShopeePay) serta pembayaran tunai saat transaksi langsung di toko.</div>
                     </div>
                 </div>
 

@@ -55,7 +55,7 @@
                     <label>Jenis Penjualan</label>
                     <select name="jenis_penjualan">
                         <option value="All" {{ request('jenis_penjualan') == 'All' || empty(request('jenis_penjualan')) ? 'selected' : '' }}>Semua Jenis</option>
-                        <option value="Online" {{ request('jenis_penjualan') == 'Online' ? 'selected' : '' }}>Daring</option>
+                        <option value="Online" {{ request('jenis_penjualan') == 'Online' ? 'selected' : '' }}>Online</option>
                         <option value="Offline" {{ request('jenis_penjualan') == 'Offline' ? 'selected' : '' }}>Kasir Toko</option>
                     </select>
                 </div>
@@ -141,7 +141,7 @@
             </div>
             <div class="kpi-card">
                 <div class="kpi-label">Total Transaksi Selesai</div>
-                <div class="kpi-value">{{ number_format($totalTransactions ?? 0, 0, ',', '.') }} ({{ $totalOnlineCount }} Daring / {{ $totalOfflineCount }} Kasir Toko)</div>
+                <div class="kpi-value">{{ number_format($totalTransactions ?? 0, 0, ',', '.') }} ({{ $totalOnlineCount }} Online / {{ $totalOfflineCount }} Kasir Toko)</div>
             </div>
         </div>
 
@@ -282,7 +282,7 @@
                             @if(strtolower($order->sales_type ?? '') === 'offline')
                                 <span class="badge-type badge-offline">Kasir Toko</span>
                             @else
-                                <span class="badge-type badge-online">Daring</span>
+                                <span class="badge-type badge-online">Online</span>
                             @endif
                         </td>
                         <td>{{ $order->customer_name ?? '-' }}</td>

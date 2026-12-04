@@ -1,6 +1,6 @@
 @extends('tata-letak.admin')
 
-@section('title', 'Pesanan Daring - Dashboard Admin')
+@section('title', 'Pesanan Online - Dashboard Admin')
 
 @section('content')
 <div class="content-wrapper">
@@ -9,7 +9,7 @@
             <span class="page-title-icon bg-gradient-primary text-white me-2">
                 <i class="mdi mdi-format-list-bulleted"></i>
             </span>
-            <span class="text-nowrap">Pesanan Daring</span>
+            <span class="text-nowrap">Pesanan Online</span>
         </h3>
         <div class="d-flex justify-content-center justify-content-md-end w-100 w-md-auto">
             <a href="{{ route('pos.index') }}" class="btn btn-gradient-primary btn-sm px-3 d-inline-flex align-items-center shadow-sm" style="border-radius: 6px; font-weight: 500;" title="Transaksi manual kasir toko">

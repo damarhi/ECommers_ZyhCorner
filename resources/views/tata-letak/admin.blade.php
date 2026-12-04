@@ -206,7 +206,7 @@
                     <li class="nav-item {{ Request::is('admin/orders*') ? 'active' : '' }}">
                         <a class="nav-link" href="{{ url('admin/orders') }}">
                             <span class="menu-title d-flex align-items-center justify-content-between w-100 pe-2">
-                                <span>Pesanan Daring</span>
+                                <span>Pesanan Online</span>
                                 @if($unconfirmedNotifications > 0)
                                     <span class="badge bg-warning text-dark rounded-pill px-2 py-1" style="font-size: 10px;">{{ $unconfirmedNotifications }}</span>
                                 @endif

@@ -46,7 +46,7 @@
                 <span class="meta-label">No. Pesanan</span>
                 <span class="meta-value meta-order-number">
                     {{ $order->order_number }}
-                    <span class="channel-tag">{{ $order->sales_type === 'Offline' ? 'Kasir Toko' : 'Daring' }}</span>
+                    <span class="channel-tag">{{ $order->sales_type === 'Offline' ? 'Kasir Toko' : 'Online' }}</span>
                 </span>
             </div>
             <div class="meta-row">

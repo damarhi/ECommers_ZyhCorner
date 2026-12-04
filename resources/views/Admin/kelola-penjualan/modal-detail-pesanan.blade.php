@@ -14,7 +14,7 @@
                                 Detail {{ $order->order_number }}
                             </h6>
                             <span class="badge {{ $order->sales_type == 'Online' ? 'badge-soft-info' : 'badge-soft-dark' }}" style="font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 4px;">
-                                {{ $order->sales_type === 'Offline' ? 'Kasir Toko' : 'Daring' }}
+                                {{ $order->sales_type === 'Offline' ? 'Kasir Toko' : 'Online' }}
                             </span>
                         </div>
                         <small class="d-inline-flex align-items-center gap-1.5 mt-0.5" style="font-size: 12px; color: #475569;">

@@ -132,7 +132,7 @@
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <div>
                             <h4 class="card-title mb-1 font-weight-bold">Transaksi Terbaru</h4>
-                            <p class="text-muted mb-0" style="font-size: 12.5px;">5 pesanan daring &amp; POS terakhir yang masuk</p>
+                            <p class="text-muted mb-0" style="font-size: 12.5px;">5 pesanan online &amp; POS terakhir yang masuk</p>
                         </div>
                         <a href="{{ route('orders.index') }}" class="btn btn-sm btn-gradient-primary">
                             Semua Pesanan <i class="mdi mdi-arrow-right ms-1"></i>
@@ -160,7 +160,7 @@
                                         </td>
                                         <td>
                                             <span class="badge {{ $order->sales_type === 'Online' ? 'badge-soft-info' : 'badge-soft-dark' }}">
-                                                {{ $order->sales_type === 'Offline' ? 'Kasir Toko' : 'Daring' }}
+                                                {{ $order->sales_type === 'Offline' ? 'Kasir Toko' : 'Online' }}
                                             </span>
                                         </td>
                                         <td>

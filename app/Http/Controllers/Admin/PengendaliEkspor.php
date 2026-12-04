@@ -65,7 +65,7 @@ class PengendaliEkspor extends Controller
             $tsv .= implode("\t", [
                 $clean($order->order_number),
                 $order->created_at ? $order->created_at->format('d-m-Y H:i') : '-',
-                $clean($order->sales_type === 'Offline' ? 'Kasir Toko' : 'Daring'),
+                $clean($order->sales_type === 'Offline' ? 'Kasir Toko' : 'Online'),
                 $clean($order->customer_name ?? '-'),
                 $clean($order->buyer_email ?? '-'),
                 $clean($this->paymentStatusLabel($order->payment_status)),
@@ -153,7 +153,7 @@ class PengendaliEkspor extends Controller
             $wsXml .= '   <Row>';
             $wsXml .= '<Cell><Data ss:Type="String">' . $xmlCell($order->order_number) . '</Data></Cell>';
             $wsXml .= '<Cell><Data ss:Type="String">' . $xmlCell($order->created_at ? $order->created_at->format('d-m-Y H:i') : '-') . '</Data></Cell>';
-            $wsXml .= '<Cell><Data ss:Type="String">' . $xmlCell($order->sales_type === 'Offline' ? 'Kasir Toko' : 'Daring') . '</Data></Cell>';
+            $wsXml .= '<Cell><Data ss:Type="String">' . $xmlCell($order->sales_type === 'Offline' ? 'Kasir Toko' : 'Online') . '</Data></Cell>';
             $wsXml .= '<Cell><Data ss:Type="String">' . $xmlCell($order->customer_name ?? '-') . '</Data></Cell>';
             $wsXml .= '<Cell><Data ss:Type="String">' . $xmlCell($order->buyer_email ?? '-') . '</Data></Cell>';
             $wsXml .= '<Cell><Data ss:Type="String">' . $xmlCell($this->paymentStatusLabel($order->payment_status)) . '</Data></Cell>';

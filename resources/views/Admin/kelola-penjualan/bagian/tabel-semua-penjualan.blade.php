@@ -24,7 +24,7 @@
                 <td class="text-muted">{{ $order->created_at->format('M j, g:i A') }}</td>
                 <td>
                     @if($order->sales_type == 'Online')
-                        <span class="badge badge-soft-info">Daring</span>
+                        <span class="badge badge-soft-info">Online</span>
                     @else
                         <span class="badge badge-soft-dark">Kasir Toko</span>
                     @endif

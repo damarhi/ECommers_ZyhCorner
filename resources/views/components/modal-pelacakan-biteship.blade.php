@@ -5,7 +5,6 @@
     <div class="biteship-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalTrackingTitle">
         <div class="biteship-modal-header">
             <div class="biteship-modal-title-group">
-                <span class="visually-hidden">Didukung oleh Biteship</span>
                 <h3 id="modalTrackingTitle" class="biteship-modal-title">Pelacakan Pengiriman</h3>
                 <div class="biteship-modal-subtitle">
                     Pesanan <strong id="modalOrderNumberDisplay">-</strong> &bull; Resi: <strong id="modalResiCodeDisplay">-</strong>

@@ -48,9 +48,9 @@
                         <i class="mdi mdi-cart-outline"></i>
                     </div>
                     <div>
-                        <p class="stat-label mb-0">Penjualan Daring</p>
+                        <p class="stat-label mb-0">Penjualan Online</p>
                         <h3 class="stat-value" data-kpi="online-count">{{ $totalOnlineCount ?? 0 }}</h3>
-                        <p class="stat-change mb-0">Transaksi pesanan daring yang selesai</p>
+                        <p class="stat-change mb-0">Transaksi pesanan online yang selesai</p>
                     </div>
                 </div>
             </div>
@@ -95,7 +95,7 @@
                                     <h6 class="dropdown-header px-0 mb-2 text-primary" style="font-size: 13px; font-weight: 600;">Jenis Penjualan</h6>
                                     <div class="form-check mb-2">
                                         <label class="form-check-label text-muted" style="cursor: pointer;">
-                                            <input type="checkbox" name="jenis_penjualan[]" value="Online" class="form-check-input" {{ is_array(request('jenis_penjualan')) && in_array('Online', request('jenis_penjualan')) ? 'checked' : '' }}> Daring
+                                            <input type="checkbox" name="jenis_penjualan[]" value="Online" class="form-check-input" {{ is_array(request('jenis_penjualan')) && in_array('Online', request('jenis_penjualan')) ? 'checked' : '' }}> Online
                                         </label>
                                     </div>
                                     <div class="form-check mb-3">
