@@ -30,7 +30,6 @@ class FileUploadSecurityTest extends TestCase
             'payment_status' => 'Paid',
             'order_status' => 'selesai',
             'total' => 75000,
-            'items' => [],
         ]);
 
         // 1. Attempt PHP file upload via photo field

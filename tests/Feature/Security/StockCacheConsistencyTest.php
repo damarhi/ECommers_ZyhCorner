@@ -29,7 +29,8 @@ class StockCacheConsistencyTest extends TestCase
         Pesanan::create([
             'order_number' => '#CACHE-NEW-SALE', 'customer_name' => 'Buyer', 'jenis_penjualan' => 'Online',
             'payment_status' => 'Paid', 'order_status' => 'selesai', 'total' => 60000,
-            'items' => [['id' => $second->id_produk, 'name' => $second->nama_produk, 'price' => 30000, 'qty' => 2]],
+        ])->storeItemSnapshots([
+            ['id' => $second->id_produk, 'name' => $second->nama_produk, 'price' => 30000, 'qty' => 2],
         ]);
         $this->get(route('home'))->assertOk()->assertViewHas('bestSellers', fn ($products) => $products->first()->id_produk === $second->id_produk);
     }

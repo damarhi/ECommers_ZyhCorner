@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use App\Models\Pesanan;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class PesananSeeder extends Seeder
 {
@@ -14,8 +15,6 @@ class PesananSeeder extends Seeder
      */
     public function run(): void
     {
-        Pesanan::query()->delete();
-
         $pesanans = [
             // ── Online Orders ──────────────────────────────────────
             [
@@ -272,33 +271,33 @@ class PesananSeeder extends Seeder
             ],
         ];
 
-        $produks = \App\Models\Produk::all();
-        foreach ($pesanans as $index => $pesananData) {
-            if ($produks->isNotEmpty()) {
-                $offset = $index % $produks->count();
-                $selected = $produks->slice($offset, 2);
-                if ($selected->isEmpty()) {
-                    $selected = $produks->take(2);
-                }
+        DB::transaction(function () use ($pesanans) {
+            Pesanan::query()->delete();
+
+            $produks = \App\Models\Produk::all();
+            foreach ($pesanans as $index => $pesananData) {
                 $orderItems = [];
-                $calcTotal = 0;
-                foreach ($selected as $prod) {
-                    $qty = (($index + $prod->id_produk) % 2) + 1;
-                    $price = $prod->harga;
-                    $orderItems[] = [
-                        'id' => $prod->id_produk,
-                        'nama_produk' => $prod->nama_produk,
-                        'price' => $price,
-                        'qty' => $qty,
-                        'subtotal' => $price * $qty,
-                        'img' => $prod->foto_1 ? asset('storage/' . $prod->foto_1) : asset('image/logo_circle.png')
-                    ];
-                    $calcTotal += ($price * $qty);
+                if ($produks->isNotEmpty()) {
+                    $selected = $produks->slice($index % $produks->count(), 2);
+                    $calcTotal = 0;
+                    foreach ($selected as $prod) {
+                        $qty = (($index + $prod->id_produk) % 2) + 1;
+                        $price = $prod->harga;
+                        $orderItems[] = [
+                            'id' => $prod->id_produk,
+                            'nama_produk' => $prod->nama_produk,
+                            'price' => $price,
+                            'qty' => $qty,
+                            'image' => $prod->foto_1 ? asset('storage/' . $prod->foto_1) : asset('image/logo_circle.png'),
+                        ];
+                        $calcTotal += $price * $qty;
+                    }
+                    $pesananData['total'] = $calcTotal;
                 }
-                $pesananData['items'] = $orderItems;
-                $pesananData['total'] = $calcTotal;
+
+                $order = Pesanan::create($pesananData);
+                $order->storeItemSnapshots($orderItems);
             }
-            Pesanan::create($pesananData);
-        }
+        });
     }
 }

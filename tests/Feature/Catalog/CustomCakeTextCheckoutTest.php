@@ -28,14 +28,8 @@ class CustomCakeTextCheckoutTest extends CatalogTestCase
             'items' => [['id' => $product->id_produk, 'qty' => 1, 'bisa_custom_teks' => true, 'custom_text' => $text]],
             'address' => 'Jl. Bakery No. 42', 'payment_method' => 'COD', 'shipping_method' => 'Pick Up',
         ])->assertOk()->assertJsonPath('success', true);
-        $order = Pesanan::sole();
-        $item = $order->items[0];
-        if ($expected === null) {
-            $this->assertArrayNotHasKey('custom_text', $item);
-        } else {
-            $this->assertSame($expected, $item['custom_text']);
-        }
-        $this->assertSame($eligible, $item['bisa_custom_teks'] ?? false);
+        $detail = Pesanan::sole()->detailPesanan()->sole();
+        $this->assertSame($expected, $detail->teks_kustom);
         $this->assertSame('7', $product->fresh()->status_produk);
     }
 

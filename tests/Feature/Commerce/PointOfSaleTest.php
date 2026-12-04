@@ -27,6 +27,10 @@ class PointOfSaleTest extends CommerceTestCase
         $this->assertEquals(45000, $response->json('order.items.0.price'));
         $this->assertEquals(0, $product->fresh()->stok);
         $this->assertDatabaseCount('pesanans', 1);
+        $this->assertDatabaseHas('detail_pesanan', [
+            'pesanan_id' => $response->json('order.id'), 'id_produk' => $product->id_produk,
+            'nama_produk' => $product->nama_produk, 'jumlah' => 2, 'harga_satuan' => 45000, 'harga_asli' => 50000,
+        ]);
     }
 
     public static function rejectedCarts(): array

@@ -90,7 +90,6 @@ class KasirEmailNotificationTest extends TestCase
             'payment_status' => 'Paid',
             'order_status' => 'selesai',
             'total' => 50000,
-            'items' => [],
         ]);
 
         $file = \Illuminate\Http\UploadedFile::fake()->image('bukti.jpg');

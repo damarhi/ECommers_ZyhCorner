@@ -43,8 +43,9 @@ class HomeCollectionsTest extends CatalogTestCase
         $promo = $this->product(['nama_produk' => 'Promotion Cake']);
         $sold = $this->product(['nama_produk' => 'Paid Bestseller Cake']);
         Diskon::create(['id_produk' => $promo->id_produk, 'nama_diskon' => 'Promo', 'tipe_diskon' => 'persen', 'nilai_diskon' => 20, 'status' => 'Aktif']);
-        foreach (['Paid' => [$sold->id_produk, 5], 'Pending' => [$regular->id_produk, 100]] as $status => [$id, $quantity]) {
-            Pesanan::create(['order_number' => '#HOME-' . $status, 'jenis_penjualan' => 'Online', 'customer_name' => 'Home Buyer', 'payment_status' => $status, 'order_status' => 'selesai', 'total' => 100000, 'items' => [['id' => $id, 'qty' => $quantity, 'price' => 50000]]]);
+        foreach (['Paid' => [$sold, 5], 'Pending' => [$regular, 100]] as $status => [$product, $quantity]) {
+            Pesanan::create(['order_number' => '#HOME-' . $status, 'jenis_penjualan' => 'Online', 'customer_name' => 'Home Buyer', 'payment_status' => $status, 'order_status' => 'selesai', 'total' => 100000])
+                ->storeItemSnapshots([['id' => $product->id_produk, 'name' => $product->nama_produk, 'qty' => $quantity, 'price' => 50000]]);
         }
         $response = $this->get(route('home'))->assertOk()->assertSee('Promotion Cake')->assertSee('Paid Bestseller Cake');
         $deals = $response->viewData('hotDeals')->pluck('id_produk')->all();

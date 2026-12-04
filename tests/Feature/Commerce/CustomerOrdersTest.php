@@ -93,19 +93,25 @@ class CustomerOrdersTest extends CommerceTestCase
         $this->get(route('order.detail', $legacy->id))->assertOk();
     }
 
-    public function test_order_detail_displays_historical_prices_address_notes_custom_text_and_tracking(): void
+    public function test_order_history_and_detail_keep_purchase_values_after_catalog_rename_and_reprice(): void
     {
         StoreSetting::set('store_phone', '081298765432');
         $owner = $this->customer();
-        $product = $this->product(['harga' => 999000, 'bisa_custom_teks' => true]);
+        $product = $this->product(['nama_produk' => 'Original Cherry Tart', 'harga' => 50000, 'bisa_custom_teks' => true]);
         $order = $this->order($owner, [
             'order_number' => '#DETAILSNAP', 'payment_method' => 'Midtrans (BCA)', 'payment_status' => 'Paid', 'order_status' => 'sedang dikirim',
             'shipping_method' => 'JNE Express', 'alamat_pengiriman' => 'Jl. Historical Address No. 12', 'catatan_pesanan' => 'Kirim sore hari', 'total' => 115000,
             'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2, 'custom_text' => 'Selamat Ulang Tahun!']],
         ]);
+        $product->update(['nama_produk' => 'Renamed Cherry Dessert', 'harga' => 999000]);
+
         $response = $this->actingAs($owner)->get(route('order.detail', $order->id));
-        $response->assertOk()->assertSee('#DETAILSNAP')->assertSee($product->nama_produk)->assertSee('Selamat Ulang Tahun!')->assertSee('Jl. Historical Address No. 12')->assertSee('Kirim sore hari')->assertSee('JNE Express')->assertSee('Rp. 15.000')->assertSee('Rp. 115.000')->assertSee('6281298765432')->assertSee($order->resi_code);
-        $this->get(route('order.history'))->assertOk()->assertSee('#DETAILSNAP')->assertSee('Dalam Perjalanan')->assertSee('JNE Express')->assertSee($order->resi_code);
+        $response->assertOk()->assertSee('#DETAILSNAP')->assertSee('Original Cherry Tart')->assertDontSee('Renamed Cherry Dessert')
+            ->assertSee('Rp. 50.000')->assertSee('Rp. 100.000')->assertDontSee('Rp. 999.000')
+            ->assertSee('Selamat Ulang Tahun!')->assertSee('Jl. Historical Address No. 12')->assertSee('Kirim sore hari')
+            ->assertSee('JNE Express')->assertSee('Rp. 15.000')->assertSee('Rp. 115.000')->assertSee('6281298765432')->assertSee($order->resi_code);
+        $this->get(route('order.history'))->assertOk()->assertSee('#DETAILSNAP')->assertSee('Dalam Perjalanan')
+            ->assertSee('Rp. 115.000')->assertSee('(2 Products)')->assertSee('JNE Express')->assertSee($order->resi_code);
     }
 
     public function test_legacy_local_snapshot_images_resolve_on_all_customer_order_surfaces(): void
@@ -114,7 +120,7 @@ class CustomerOrdersTest extends CommerceTestCase
         \Illuminate\Support\Facades\Storage::disk('public')->put('historical.png', 'historical-image');
         $owner = $this->customer();
         $order = $this->order($owner, [
-            'items' => [['id' => 99999, 'name' => 'Historical Cake', 'price' => 25000, 'qty' => 1,
+            'items' => [['name' => 'Historical Cake', 'price' => 25000, 'qty' => 1,
                 'image' => 'http://localhost:8080/storage/historical.png']],
         ]);
         $this->actingAs($owner);
@@ -129,8 +135,8 @@ class CustomerOrdersTest extends CommerceTestCase
         \Illuminate\Support\Facades\Storage::fake('public');
         $owner = $this->customer();
         $order = $this->order($owner, ['items' => [
-            ['id' => 99999, 'name' => 'External Cake', 'price' => 25000, 'qty' => 1, 'image' => 'https://cdn.example.test/cake.png'],
-            ['id' => 99998, 'name' => 'Missing Cake', 'price' => 25000, 'qty' => 1, 'img' => 'missing.png'],
+            ['name' => 'External Cake', 'price' => 25000, 'qty' => 1, 'image' => 'https://cdn.example.test/cake.png'],
+            ['name' => 'Missing Cake', 'price' => 25000, 'qty' => 1, 'image' => 'missing.png'],
         ]]);
         $this->actingAs($owner)->get(route('order.detail', $order->id))->assertOk()
             ->assertSee('https://cdn.example.test/cake.png', false)

@@ -588,11 +588,11 @@
                                         <td>
                                             <div class="product-cell">
                                                 <div class="product-img-wrap">
-                                                    <img src="{{ $item['img'] }}" alt="{{ $item['product']->nama_produk }}">
+                                                    <img src="{{ $item['img'] }}" alt="{{ $item['name'] }}">
                                                 </div>
                                                 <div class="product-info-wrap">
-                                                    <span class="product-title">{{ $item['product']->nama_produk }}</span>
-                                                    @if(!empty($item['custom_text']))
+                                                    <span class="product-title">{{ $item['name'] }}</span>
+                                                    @if($item['custom_text'] !== null && $item['custom_text'] !== '')
                                                         <div class="custom-cake-text-pill">
                                                             <i class="fa-solid fa-pen-nib me-1"></i> Tulisan Kue: "{{ $item['custom_text'] }}"
                                                         </div>
@@ -624,11 +624,11 @@
                             <div class="mobile-product-card">
                                 <div class="mobile-product-card-top">
                                     <div class="mobile-product-img-wrap">
-                                        <img src="{{ $item['img'] }}" alt="{{ $item['product']->nama_produk }}">
+                                        <img src="{{ $item['img'] }}" alt="{{ $item['name'] }}">
                                     </div>
                                     <div class="mobile-product-details">
-                                        <div class="mobile-product-title">{{ $item['product']->nama_produk }}</div>
-                                        @if(!empty($item['custom_text']))
+                                        <div class="mobile-product-title">{{ $item['name'] }}</div>
+                                        @if($item['custom_text'] !== null && $item['custom_text'] !== '')
                                             <div class="custom-cake-text-pill mobile-custom-text-pill">
                                                 <i class="fa-solid fa-pen-nib me-1"></i> Tulisan Kue: "{{ $item['custom_text'] }}"
                                             </div>

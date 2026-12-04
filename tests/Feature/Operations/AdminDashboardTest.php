@@ -36,9 +36,8 @@ class AdminDashboardTest extends TestCase
             'order_status' => 'selesai',
             'jenis_penjualan' => 'Offline',
             'payment_method' => 'Cash',
-            'items' => [
-                ['id' => 1, 'name' => 'Roti Keju', 'price' => 85000, 'qty' => 1],
-            ],
+        ])->storeItemSnapshots([
+            ['name' => 'Roti Keju', 'price' => 85000, 'qty' => 1],
         ]);
 
         $response = $this->actingAs($kasir)->get(route('admin.dashboard'));
@@ -54,7 +53,7 @@ class AdminDashboardTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin', 'nama' => 'Admin Utama']);
 
         // Create paid order this week
-        $order = Pesanan::create([
+        Pesanan::create([
             'order_number' => 'ORD-DASH-001',
             'customer_name' => 'Budi Santoso',
             'total' => 250000,
@@ -62,9 +61,8 @@ class AdminDashboardTest extends TestCase
             'order_status' => 'selesai',
             'jenis_penjualan' => 'Online',
             'payment_method' => 'Midtrans',
-            'items' => [
-                ['id' => 1, 'name' => 'Kue Coklat', 'price' => 250000, 'qty' => 1]
-            ]
+        ])->storeItemSnapshots([
+            ['name' => 'Kue Coklat', 'price' => 250000, 'qty' => 1],
         ]);
 
         $response = $this->actingAs($admin)->get(route('admin.dashboard'));
@@ -92,10 +90,8 @@ class AdminDashboardTest extends TestCase
             'payment_status' => 'Paid',
             'order_status' => 'selesai',
             'jenis_penjualan' => 'Online',
-            'items' => [
-                ['id' => 1, 'name' => 'Dessert Box', 'price' => 100000, 'qty' => 1]
-            ]
         ]);
+        $order->storeItemSnapshots([['name' => 'Dessert Box', 'price' => 100000, 'qty' => 1]]);
 
         $response = $this->actingAs($admin)->get(route('orders.invoice', $order->id));
 

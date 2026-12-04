@@ -12,6 +12,7 @@ use App\Models\UserAddress;
 use App\Models\StoreSetting;
 use App\Mail\PesananBaruKasirMail;
 use App\Services\NotificationService;
+use App\Support\OrderItemImage;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -96,6 +97,7 @@ class CustomerOrderController extends Controller
         $addresses = $user->addresses()->get();
 
         $recentOrders = Pesanan::ownedBy($user)
+            ->with('detailPesanan')
             ->orderBy('created_at', 'desc')
             ->limit(5)
             ->get();
@@ -123,7 +125,7 @@ class CustomerOrderController extends Controller
             }
         }
 
-        $orders = $query->orderBy('created_at', 'desc')->paginate(5);
+        $orders = $query->with('detailPesanan')->orderBy('created_at', 'desc')->paginate(5);
 
         // Fetch returns strictly owned by the authenticated customer (anti-IDOR)
         $returs = collect();
@@ -157,33 +159,11 @@ class CustomerOrderController extends Controller
             app(\App\Http\Controllers\Pelanggan\PembayaranController::class)->verifyAndSyncOrderPayment($order);
             $order->refresh();
         }
-        $items = [];
-        $orderItems = $order->items;
-
-        if (is_array($orderItems) && count($orderItems) > 0) {
-            foreach ($orderItems as $item) {
-                $product = Produk::find($item['id'] ?? null);
-                if (!$product) {
-                    $product = new Produk();
-                    $product->id_produk = $item['id'] ?? null;
-                    $product->nama_produk = $item['name'] ?? 'Product Removed';
-                    $product->harga = $item['price'] ?? 0;
-                    $product->foto_1 = null;
-                }
-
-                $qty = isset($item['qty']) ? intval($item['qty']) : 1;
-                $price = isset($item['price']) ? floatval($item['price']) : floatval($product->harga);
-
-                $items[] = [
-                    'product' => $product,
-                    'qty' => $qty,
-                    'price' => $price,
-                    'subtotal' => $price * $qty,
-                    'img' => \App\Support\OrderItemImage::url($item, $product),
-                    'custom_text' => $item['custom_text'] ?? null,
-                ];
-            }
+        $items = $order->itemSnapshots();
+        foreach ($items as &$item) {
+            $item['img'] = OrderItemImage::url($item['image']);
         }
+        unset($item);
 
         $itemsSubtotal = array_sum(array_column($items, 'subtotal'));
         $shippingCost = max(0, floatval($order->total) - $itemsSubtotal);

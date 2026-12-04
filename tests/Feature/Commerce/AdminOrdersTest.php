@@ -8,7 +8,6 @@ use App\Models\Retur;
 use App\Models\UserAddress;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
-use PHPUnit\Framework\Attributes\DataProvider;
 
 class AdminOrdersTest extends CommerceTestCase
 {
@@ -45,7 +44,7 @@ class AdminOrdersTest extends CommerceTestCase
     public function test_staff_update_cancels_and_restores_once_and_rejects_invalid_state_or_total(): void
     {
         $product = $this->product(['status_produk' => '3']);
-        $order = $this->order($this->customer(), ['items' => [['id' => $product->id_produk, 'qty' => 2]]]);
+        $order = $this->order($this->customer(), ['items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
         $this->actingAs($this->staff())->put(route('orders.update', $order->id), ['payment_status' => 'Pending', 'order_status' => 'batal'])->assertRedirect(route('orders.index'));
         $this->put(route('orders.update', $order->id), ['payment_status' => 'Pending', 'order_status' => 'batal'])->assertRedirect(route('orders.index'));
         $this->assertEquals(5, $product->fresh()->stok);
@@ -64,18 +63,21 @@ class AdminOrdersTest extends CommerceTestCase
                 $product = $this->product(['status_produk' => '3']);
                 $metric = \App\Models\Customer::create(['user_id' => $owner->user_id, 'name' => $owner->nama, 'orders_count' => 7, 'spent' => 123]);
                 $metricBefore = $metric->fresh()->getAttributes();
-                $order = $this->order($owner, ['payment_method' => 'Transfer Bank', 'bukti_pembayaran' => $proof, 'catatan_verifikasi_pembayaran' => $proof === 'bukti_pembayaran/rejected.jpg' ? 'Bukti ditolak' : null, 'items' => [['id' => $product->id_produk, 'qty' => 2]]]);
+                $order = $this->order($owner, ['payment_method' => 'Transfer Bank', 'bukti_pembayaran' => $proof, 'catatan_verifikasi_pembayaran' => $proof === 'bukti_pembayaran/rejected.jpg' ? 'Bukti ditolak' : null, 'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
                 if ($proof) Storage::disk('public')->put($proof, 'proof');
                 $before = $order->fresh()->getAttributes();
+                $itemsBefore = $order->itemSnapshots();
                 foreach ([['Paid', 'menunggu konfirmasi'], ['Pending', 'dikemas'], ['Paid', 'dikirim'], ['Pending', 'selesai']] as [$payment, $state]) {
                     $this->putJson(route('orders.update', $order->id), ['payment_status' => $payment, 'order_status' => $state, 'total' => 1, 'customer_name' => 'Forged'])->assertUnprocessable();
                     $this->assertSame($before, $order->fresh()->getAttributes());
+                    $this->assertSame($itemsBefore, $order->fresh()->itemSnapshots());
                     $this->assertSame($metricBefore, $metric->fresh()->getAttributes());
                     $this->assertEquals(3, $product->fresh()->stok);
                     if ($proof) Storage::disk('public')->assertExists($proof);
                 }
                 $this->from(route('orders.index'))->put(route('orders.update', $order->id), ['payment_status' => 'Paid', 'order_status' => 'dikemas'])->assertSessionHasErrors('payment_status');
                 $this->assertSame($before, $order->fresh()->getAttributes());
+                $this->assertSame($itemsBefore, $order->fresh()->itemSnapshots());
                 $this->assertSame($metricBefore, $metric->fresh()->getAttributes());
             }
             $paid = $this->order($this->customer(), ['payment_method' => 'Transfer Bank', 'payment_status' => 'Paid']);
@@ -131,7 +133,7 @@ class AdminOrdersTest extends CommerceTestCase
         $order = $this->order($owner, [
             'customer_name' => 'Sarah Amalia', 'payment_method' => 'Transfer BCA', 'payment_status' => 'Paid', 'shipping_method' => 'JNE Reguler',
             'alamat_pengiriman' => 'Jl. Mawar No. 45, Pelalawan', 'catatan_pesanan' => 'Tolong kirimkan sore hari', 'total' => 115000, 'shipping_cost' => 15000,
-            'items' => [['id' => $product->id_produk, 'name' => 'Historical Tart', 'price' => 50000, 'quantity' => 1, 'custom_text' => 'Happy Seventeen'], ['id' => 99999, 'name' => 'Deleted Choux', 'price' => 50000, 'qty' => 1]],
+            'items' => [['id' => $product->id_produk, 'name' => 'Historical Tart', 'price' => 50000, 'qty' => 1, 'custom_text' => 'Happy Seventeen'], ['name' => 'Deleted Choux', 'price' => 50000, 'qty' => 1]],
         ]);
         $this->actingAs($this->staff())->get(route('orders.invoice', $order->id))->assertOk()->assertSee($order->order_number)->assertSee('Sarah Amalia')->assertSee('081399887766')->assertSee('JNE Reguler')->assertSee('Jl. Mawar No. 45, Pelalawan')->assertSee('Tolong kirimkan sore hari')->assertSee('Historical Tart')->assertSee('Deleted Choux')->assertSee('Happy Seventeen')->assertSee('Rp. 100.000')->assertSee('Rp. 15.000')->assertSee('Rp. 115.000')->assertSee('[LUNAS]');
     }
@@ -175,20 +177,17 @@ class AdminOrdersTest extends CommerceTestCase
         Storage::disk('public')->assertMissing('bukti_pembayaran/deleted.jpg');
     }
 
-    public static function salesSearchFormats(): array
-    {
-        return ['legacy name' => ['nama_produk', 'Black Forest'], 'current name' => ['name', 'Black Forest']];
-    }
-
-    #[DataProvider('salesSearchFormats')]
-    public function test_all_sales_search_supports_both_snapshot_name_keys_and_json_totals(string $key, string $term): void
+    public function test_all_sales_search_uses_the_historical_product_name_and_preserves_json_totals(): void
     {
         $owner = $this->customer();
-        $match = $this->order($owner, ['order_number' => '#SALESMATCH', 'payment_status' => 'Paid', 'order_status' => 'selesai', 'total' => 200000, 'items' => [[$key => 'Black Forest Cake', 'price' => 100000, 'qty' => 2]]]);
+        $term = 'Black Forest';
+        $product = $this->product(['nama_produk' => 'Current Chocolate Cake']);
+        $match = $this->order($owner, ['order_number' => '#SALESMATCH', 'payment_status' => 'Paid', 'order_status' => 'selesai', 'total' => 200000, 'items' => [['id' => $product->id_produk, 'name' => 'Black Forest Cake', 'price' => 100000, 'qty' => 2]]]);
         $foreign = $this->order($owner, ['order_number' => '#SALESEXCLUDED', 'jenis_penjualan' => 'Offline', 'items' => [['name' => 'Tiramisu', 'price' => 50000, 'qty' => 2]]]);
         $this->actingAs($this->staff())->get(route('all-sales.index', ['search' => $term]))->assertOk()->assertSee($match->order_number)->assertDontSee($foreign->order_number);
         $this->get(route('all-sales.index', ['search' => $term]), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->assertSee($match->order_number)->assertDontSee($foreign->order_number)->assertSee('Menampilkan 1 - 1 dari 1 hasil');
         $this->getJson(route('all-sales.index', ['search' => $term, 'ajax' => 1]), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->assertJsonPath('total', 1)->assertJsonPath('totalPendapatan', 'Rp. 200.000')->assertJsonPath('totalOnlineCount', 1)->assertJsonPath('totalOfflineCount', 0);
+        $this->get(route('all-sales.index', ['search' => $product->nama_produk]))->assertOk()->assertDontSee($match->order_number);
     }
 
     public function test_all_sales_ajax_search_has_honest_empty_result(): void

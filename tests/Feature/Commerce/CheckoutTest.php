@@ -38,8 +38,12 @@ class CheckoutTest extends CommerceTestCase
         $order = Pesanan::findOrFail($response->json('order.id'));
         $this->assertEquals(195000, $order->total);
         $this->assertEquals(45000, $order->shipping_cost);
-        $this->assertEquals(75000, $order->items[0]['price']);
-        $this->assertEquals(100000, $order->items[0]['original_price']);
+        $item = $order->detailPesanan()->sole();
+        $this->assertEquals($product->id_produk, $item->id_produk);
+        $this->assertSame($product->nama_produk, $item->nama_produk);
+        $this->assertEquals(75000, $item->harga_satuan);
+        $this->assertEquals(100000, $item->harga_asli);
+        $this->assertSame(2, $item->jumlah);
     }
 
     public function test_pickup_overrides_client_shipping_and_aliases_sell_exact_remaining_stock(): void
@@ -143,7 +147,8 @@ class CheckoutTest extends CommerceTestCase
         $response = $this->actingAs($owner)->postJson(route('checkout.post'), $this->checkoutPayload($product));
         $response->assertOk();
         $id = $response->json('order.id');
-        $this->get(route('order.success', ['order_id' => $id]))->assertOk()->assertViewHas('order', fn ($order) => $order->items[0]['name'] === $product->nama_produk && (int) $order->items[0]['qty'] === 2)->assertSee($product->nama_produk);
+        $this->get(route('order.success', ['order_id' => $id]))->assertOk()
+            ->assertSee($product->nama_produk)->assertSee('Quantity: 2')->assertSee('Price: Rp. 50.000');
         $this->actingAs($this->customer())->get(route('order.success', ['order_id' => $id]))->assertRedirect(route('home'));
     }
 }

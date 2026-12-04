@@ -350,7 +350,8 @@ class CartCheckoutController extends Controller
                 $orderStatus,
                 $total,
                 $shippingCost,
-                $serverItems
+                $serverItems,
+                $aggregatedQty
             ) {
                 $created = Pesanan::create([
                     'user_id' => $authenticatedUserId,
@@ -366,11 +367,11 @@ class CartCheckoutController extends Controller
                     'order_status' => $orderStatus,
                     'total' => $total + $shippingCost,
                     'shipping_cost' => $shippingCost,
-                    'items' => $serverItems,
                 ]);
 
-                // Potong stok secara atomik dengan lockForUpdate() di dalam transaksi yang sama
-                Produk::reduceStockForOrder($created);
+                // Lock product rows before inserting details with product foreign keys.
+                Produk::reduceStockForQuantities($aggregatedQty);
+                $created->storeItemSnapshots($serverItems);
 
                 return $created;
             });
@@ -394,7 +395,7 @@ class CartCheckoutController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Pesanan berhasil dibuat dengan nomor order ' . $orderNumber,
-                'order' => $pesanan,
+                'order' => $pesanan->attributesToArray() + ['items' => $serverItems],
                 'snap_token' => $snapToken
             ]);
         } catch (\DomainException $de) {
@@ -425,6 +426,7 @@ class CartCheckoutController extends Controller
             $cleanId = preg_replace('/[^a-zA-Z0-9\-\_\~\.]/', '', $orderId);
 
             $order = Pesanan::ownedBy($user)
+                ->with('detailPesanan')
                 ->where(function ($q) use ($orderId, $cleanId) {
                     $q->where('id', $orderId)
                       ->orWhere('order_number', $orderId)

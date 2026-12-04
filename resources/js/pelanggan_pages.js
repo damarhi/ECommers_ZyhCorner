@@ -640,7 +640,6 @@ document.addEventListener('DOMContentLoaded', function() {
         window.cart = [];
         try {
             localStorage.removeItem('zyh_cart');
-            localStorage.removeItem('zyh_last_order');
         } catch (e) {}
     }
 
@@ -670,7 +669,6 @@ window.confirmLogout = function() {
                 localStorage.removeItem('zyh_cust_email');
                 localStorage.removeItem('zyh_cust_phone');
                 localStorage.removeItem('zyh_cart');
-                localStorage.removeItem('zyh_last_order');
                 localStorage.removeItem('zyh_pos_cart');
             } catch (e) {}
             const logoutForm = document.getElementById('logoutForm');

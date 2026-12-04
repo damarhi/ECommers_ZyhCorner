@@ -21,14 +21,12 @@ class Pesanan extends Model
      * Batch-preload buyer Users, default UserAddresses, Customers, and item Produks for a collection/paginator of orders.
      *
      * @param  iterable<\App\Models\Pesanan>  $orders
-     * @return \Illuminate\Support\Collection<int, \App\Models\Produk>
      */
-    public static function preloadModalContext(iterable $orders): \Illuminate\Support\Collection
+    public static function preloadModalContext(iterable $orders): void
     {
         $list = [];
         $userIds = [];
         $emails = [];
-        $productIds = [];
 
         foreach ($orders as $order) {
             $list[] = $order;
@@ -37,14 +35,6 @@ class Pesanan extends Model
             }
             if (!empty($order->email_pembeli)) {
                 $emails[] = (string) $order->email_pembeli;
-            }
-            if (is_array($order->items)) {
-                foreach ($order->items as $it) {
-                    $pid = $it['id'] ?? $it['id_produk'] ?? null;
-                    if ($pid) {
-                        $productIds[] = (int) $pid;
-                    }
-                }
             }
         }
 
@@ -93,10 +83,6 @@ class Pesanan extends Model
             $order->preloadedCustomer = $matchedUser ? $customersByUserId->get($matchedUser->user_id) : null;
             $order->hasPreloadedCustomer = true;
         }
-
-        return !empty($productIds)
-            ? Produk::whereIn('id_produk', array_values(array_unique($productIds)))->get()->keyBy('id_produk')
-            : collect();
     }
 
     protected static function booted(): void
@@ -128,7 +114,6 @@ class Pesanan extends Model
         'order_status',
         'total',
         'shipping_cost',
-        'items',
         'cancel_reason',
         'stock_restored_at',
         'bukti_pembayaran',
@@ -139,6 +124,34 @@ class Pesanan extends Model
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id', 'user_id');
+    }
+
+    public function detailPesanan()
+    {
+        return $this->hasMany(DetailPesanan::class, 'pesanan_id')->orderBy('urutan');
+    }
+
+    public function storeItemSnapshots(array $items): void
+    {
+        $rows = [];
+        foreach (array_values($items) as $index => $item) {
+            $rows[] = [
+                'id_produk' => $item['id'] ?? $item['id_produk'] ?? null,
+                'nama_produk' => $item['name'] ?? $item['nama_produk'],
+                'jumlah' => $item['qty'] ?? $item['quantity'],
+                'harga_satuan' => $item['price'],
+                'harga_asli' => $item['original_price'] ?? null,
+                'teks_kustom' => $item['custom_text'] ?? null,
+                'gambar_produk' => $item['image'] ?? $item['img'] ?? null,
+                'urutan' => $index,
+            ];
+        }
+        $this->setRelation('detailPesanan', $this->detailPesanan()->createMany($rows));
+    }
+
+    public function itemSnapshots(): array
+    {
+        return $this->detailPesanan->map(static fn (DetailPesanan $detail) => $detail->snapshot())->all();
     }
 
     public function scopeOwnedBy($query, User $user)
@@ -260,15 +273,7 @@ class Pesanan extends Model
 
     public function getItemsSubtotalAttribute(): float
     {
-        $items = $this->items;
-        if (!is_array($items)) return 0.0;
-        $subtotal = 0.0;
-        foreach ($items as $item) {
-            $qty = isset($item['qty']) ? intval($item['qty']) : 1;
-            $price = isset($item['price']) ? floatval($item['price']) : 0.0;
-            $subtotal += ($price * $qty);
-        }
-        return $subtotal;
+        return $this->detailPesanan->sum(static fn (DetailPesanan $detail) => $detail->jumlah * (float) $detail->harga_satuan);
     }
 
     public function getShippingCostAttribute(): float
@@ -473,7 +478,6 @@ class Pesanan extends Model
     }
 
     protected $casts = [
-        'items' => 'array',
         'stock_restored_at' => 'datetime',
         'bukti_pembayaran_uploaded_at' => 'datetime',
     ];

@@ -143,7 +143,7 @@ class SalesReportService
                 $q->where('order_number', 'like', $searchTerm)
                   ->orWhere('customer_name', 'like', $searchTerm)
                   ->orWhere('email_pembeli', 'like', $searchTerm)
-                  ->orWhere('items', 'like', $searchTerm);
+                  ->orWhereHas('detailPesanan', fn ($detail) => $detail->where('nama_produk', 'like', $searchTerm));
             });
         }
 
@@ -151,7 +151,7 @@ class SalesReportService
         $hasDiscountFilter = $request->input('has_discount');
         $discountedProductIds = Diskon::pluck('id_produk')->filter()->map(fn ($id) => (int) $id)->all();
 
-        $allSales = $query->latest()->get();
+        $allSales = $query->with('detailPesanan')->latest()->get();
 
         if (!empty($hasDiscountFilter) && $hasDiscountFilter !== 'All') {
             $sales = $allSales->filter(function (Pesanan $order) use ($hasDiscountFilter, $discountedProductIds) {
@@ -176,13 +176,11 @@ class SalesReportService
      */
     public static function orderHasDiscount(Pesanan $order, array $discountedProductIds): bool
     {
-        $items = is_array($order->items) ? $order->items : [];
-        foreach ($items as $item) {
-            if (isset($item['original_price'], $item['price']) && (float) $item['original_price'] > (float) $item['price']) {
+        foreach ($order->detailPesanan as $detail) {
+            if ($detail->harga_asli !== null && (float) $detail->harga_asli > (float) $detail->harga_satuan) {
                 return true;
             }
-            $pId = isset($item['id']) ? (int) $item['id'] : (isset($item['id_produk']) ? (int) $item['id_produk'] : 0);
-            if ($pId > 0 && in_array($pId, $discountedProductIds, true)) {
+            if ($detail->id_produk !== null && in_array((int) $detail->id_produk, $discountedProductIds, true)) {
                 return true;
             }
         }
@@ -196,33 +194,21 @@ class SalesReportService
     public static function calculateMetrics(Collection $sales, ?string $startDate, ?string $endDate): array
     {
         $totalPemasukkanSetelahDiskon = (float) $sales->sum('total');
-        $allProducts = Produk::all()->keyBy('id_produk');
+        $allProducts = Produk::query()->get(['id_produk', 'nama_produk', 'harga'])->keyBy('id_produk');
 
         $totalPotonganDiskon = 0.0;
         foreach ($sales as $order) {
-            $items = is_array($order->items) ? $order->items : [];
-            $orderDiscount = 0.0;
-
-            foreach ($items as $item) {
-                $qty = max(1, (int) ($item['qty'] ?? $item['quantity'] ?? 1));
-                $paidUnitPrice = (float) ($item['price'] ?? 0);
-                $pId = $item['id'] ?? $item['id_produk'] ?? null;
-                $product = $pId ? $allProducts->get($pId) : null;
-
-                if (isset($item['original_price']) && (float) $item['original_price'] > 0) {
-                    $originalUnitPrice = (float) $item['original_price'];
-                } elseif ($product) {
-                    $originalUnitPrice = (float) $product->harga;
-                } else {
-                    $originalUnitPrice = $paidUnitPrice;
+            foreach ($order->detailPesanan as $detail) {
+                $paidUnitPrice = (float) $detail->harga_satuan;
+                $originalUnitPrice = (float) $detail->harga_asli;
+                if ($originalUnitPrice <= 0) {
+                    $originalUnitPrice = (float) ($allProducts->get($detail->id_produk)?->harga ?? $paidUnitPrice);
                 }
 
                 if ($originalUnitPrice > $paidUnitPrice) {
-                    $orderDiscount += ($originalUnitPrice - $paidUnitPrice) * $qty;
+                    $totalPotonganDiskon += ($originalUnitPrice - $paidUnitPrice) * $detail->jumlah;
                 }
             }
-
-            $totalPotonganDiskon += $orderDiscount;
         }
 
         // Gross revenue before discount includes shipping so Bruto - Diskon == Net holds even when shipping > discount
@@ -264,7 +250,7 @@ class SalesReportService
 
         $returOrderIds = $returnedProductsList->pluck('order_id')->filter()->unique()->values()->all();
         $orderMapByNumber = !empty($returOrderIds)
-            ? Pesanan::whereIn('order_number', $returOrderIds)->get()->keyBy('order_number')
+            ? Pesanan::with('detailPesanan')->whereIn('order_number', $returOrderIds)->get()->keyBy('order_number')
             : collect();
 
         $returResolvedPrices = [];
@@ -294,24 +280,18 @@ class SalesReportService
 
     public static function resolveReturnNominal(Retur $retur, Collection $productMapByName, Collection $orderMapByNumber): float
     {
-        $price = 0.0;
-        if ($retur->product_name && $productMapByName->has($retur->product_name)) {
-            $price = (float) $productMapByName->get($retur->product_name)->harga;
-        } elseif ($retur->order_id && $orderMapByNumber->has($retur->order_id)) {
-            $ord = $orderMapByNumber->get($retur->order_id);
-            $items = is_array($ord->items) ? $ord->items : [];
-            foreach ($items as $it) {
-                $itemName = $it['name'] ?? $it['nama_produk'] ?? '';
-                if (strcasecmp((string) $itemName, (string) ($retur->product_name ?? '')) === 0) {
-                    $price = (float) ($it['price'] ?? 0);
-                    break;
+        $items = $orderMapByNumber->get($retur->order_id)?->detailPesanan;
+        if ($items && $items->isNotEmpty()) {
+            foreach ($items as $item) {
+                if (strcasecmp($item->nama_produk, (string) $retur->product_name) === 0) {
+                    return (float) $item->harga_satuan;
                 }
             }
-            if ($price <= 0 && count($items) > 0) {
-                $price = (float) ($items[0]['price'] ?? 0);
-            }
+
+            // A customer return can name the whole order rather than a single line.
+            return (float) $items->first()->harga_satuan;
         }
 
-        return $price;
+        return (float) ($productMapByName->get($retur->product_name)?->harga ?? 0);
     }
 }

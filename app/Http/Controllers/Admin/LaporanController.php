@@ -51,7 +51,7 @@ class LaporanController extends Controller
                 $q->where('order_number', 'like', $searchTerm)
                   ->orWhere('customer_name', 'like', $searchTerm)
                   ->orWhere('email_pembeli', 'like', $searchTerm)
-                  ->orWhere('items', 'like', $searchTerm);
+                  ->orWhereHas('detailPesanan', fn ($detail) => $detail->where('nama_produk', 'like', $searchTerm));
             });
         }
 
@@ -60,11 +60,11 @@ class LaporanController extends Controller
         $totalOnlineCount = (clone $query)->where('jenis_penjualan', 'Online')->count();
         $totalOfflineCount = (clone $query)->where('jenis_penjualan', 'Offline')->count();
 
-        $sales = $query->latest()->paginate(10)->withQueryString();
-        $preloadedProducts = Pesanan::preloadModalContext($sales->items());
+        $sales = $query->with('detailPesanan')->latest()->paginate(10)->withQueryString();
+        Pesanan::preloadModalContext($sales->items());
 
         if ($request->ajax() || $request->has('ajax') || $request->header('X-Requested-With') === 'XMLHttpRequest') {
-            $tableHtml = view('Admin.kelola_penjualan.partials.all_sales_table', compact('sales', 'preloadedProducts'))->render();
+            $tableHtml = view('Admin.kelola_penjualan.partials.all_sales_table', compact('sales'))->render();
             if ($request->wantsJson()) {
                 return response()->json([
                     'html' => $tableHtml,
@@ -79,7 +79,7 @@ class LaporanController extends Controller
             return response($tableHtml);
         }
 
-        return view('Admin.kelola_penjualan.all_sales', compact('sales', 'preloadedProducts', 'totalPendapatan', 'totalOnlineCount', 'totalOfflineCount'));
+        return view('Admin.kelola_penjualan.all_sales', compact('sales', 'totalPendapatan', 'totalOnlineCount', 'totalOfflineCount'));
     }
 
     /**

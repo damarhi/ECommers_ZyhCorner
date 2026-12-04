@@ -93,7 +93,7 @@ class PaymentProofTest extends CommerceTestCase
     {
         $product = $this->product(['status_produk' => '3']);
         Storage::disk('public')->put('bukti_pembayaran/confirm.jpg', 'proof');
-        $order = $this->order($this->customer(), ['payment_method' => 'Transfer Bank', 'bukti_pembayaran' => 'bukti_pembayaran/confirm.jpg', 'bukti_pembayaran_uploaded_at' => now(), 'items' => [['id' => $product->id_produk, 'qty' => 2]]]);
+        $order = $this->order($this->customer(), ['payment_method' => 'Transfer Bank', 'bukti_pembayaran' => 'bukti_pembayaran/confirm.jpg', 'bukti_pembayaran_uploaded_at' => now(), 'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
         $this->actingAs($this->staff($role))->postJson(route($confirm, $order->id))->assertOk()->assertJsonPath('payment_status', 'Paid')->assertJsonPath('order_status', 'dikemas');
         $this->assertNotNull($order->fresh()->catatan_verifikasi_pembayaran);
         $this->postJson(route($confirm, $order->id))->assertUnprocessable();

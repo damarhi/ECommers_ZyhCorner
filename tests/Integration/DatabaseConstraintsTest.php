@@ -88,6 +88,9 @@ final class DatabaseConstraintsTest extends DatabaseIntegrationTestCase
         $product = $this->product(6);
         $snapshot = [['id' => $product->id_produk, 'name' => 'Historical cake', 'price' => 12500, 'qty' => 2]];
         $order = $this->order($snapshot);
+        $expected = $order->detailPesanan()->sole()->snapshot();
+        self::assertEquals($product->id_produk, $expected['id']);
+        $expected['id'] = $expected['id_produk'] = null;
         $orderBefore = (array) DB::table('pesanans')->where('id', $order->id)->first();
         $discountId = DB::table('diskons')->insertGetId(array_replace(
             $this->childAttributes('diskons'),
@@ -104,8 +107,11 @@ final class DatabaseConstraintsTest extends DatabaseIntegrationTestCase
 
         self::assertFalse(DB::table('diskons')->where('id_diskon', $discountId)->exists());
         self::assertFalse(DB::table('produk_kadaluarsas')->where('id_expired', $expiryId)->exists());
-        self::assertSame($snapshot, $order->fresh()->items);
+        self::assertSame([$expected], $order->fresh()->itemSnapshots());
         self::assertSame($orderBefore, (array) DB::table('pesanans')->where('id', $order->id)->first());
+
+        DB::table('pesanans')->where('id', $order->id)->delete();
+        $this->assertDatabaseMissing('detail_pesanan', ['pesanan_id' => $order->id]);
     }
 
     public function test_deleting_an_account_cascades_addresses_but_preserves_order_customer_and_return_history(): void

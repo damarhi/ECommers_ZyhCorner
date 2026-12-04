@@ -144,9 +144,9 @@ abstract class DatabaseIntegrationTestCase extends TestCase
             'order_status' => 'Menunggu Konfirmasi',
             'total' => 12500,
             'shipping_cost' => 0,
-            'items' => $items,
         ], $attributes));
         $this->orderIds[] = $order->id;
+        $order->storeItemSnapshots($items);
 
         return $order;
     }

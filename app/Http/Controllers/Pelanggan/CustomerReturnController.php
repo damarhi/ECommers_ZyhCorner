@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Pelanggan;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pesanan;
-use App\Models\Produk;
 use App\Models\Retur;
 use App\Services\NotificationService;
 use App\Mail\ReturProdukKasirMail;
+use App\Support\OrderItemImage;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -141,13 +141,8 @@ class CustomerReturnController extends Controller
                 $combinedReason = Str::limit($combinedReason, 250, '...');
 
                 $itemNames = [];
-                if (is_array($order->items)) {
-                    foreach ($order->items as $ordItem) {
-                        $nm = $ordItem['name'] ?? $ordItem['nama_produk'] ?? null;
-                        if ($nm) {
-                            $itemNames[] = $nm;
-                        }
-                    }
+                foreach ($order->detailPesanan as $detail) {
+                    $itemNames[] = $detail->nama_produk;
                 }
                 $resolvedProductName = !empty($itemNames)
                     ? Str::limit(implode(', ', $itemNames), 250, '...')
@@ -212,43 +207,15 @@ class CustomerReturnController extends Controller
 
         // Find the associated order owned by this user
         $order = Pesanan::ownedBy($user)
+            ->with('detailPesanan')
             ->where('order_number', $retur->order_id)
             ->first();
 
-        // Populate actual items from $order->items (preserving exact view data structure)
-        $items = [];
-        if ($order && is_array($order->items) && count($order->items) > 0) {
-            $productIds = array_values(array_filter(array_map(
-                fn ($it) => $it['id'] ?? $it['id_produk'] ?? null,
-                $order->items
-            )));
-            $productsMap = !empty($productIds)
-                ? Produk::whereIn('id_produk', $productIds)->get()->keyBy('id_produk')
-                : collect();
-
-            foreach ($order->items as $item) {
-                $pid = $item['id'] ?? $item['id_produk'] ?? null;
-                $product = $pid ? $productsMap->get($pid) : null;
-
-                if (!$product) {
-                    $product = new Produk();
-                    $product->id_produk = $pid;
-                    $product->nama_produk = $item['name'] ?? $item['nama_produk'] ?? 'Produk Pesanan';
-                    $product->harga = $item['price'] ?? 0;
-                    $product->foto_1 = null;
-                }
-
-                $qty = max(1, (int) ($item['qty'] ?? $item['quantity'] ?? 1));
-                $itemPrice = isset($item['price']) ? (float) $item['price'] : (float) $product->harga;
-
-                $items[] = [
-                    'product' => $product,
-                    'qty' => $qty,
-                    'price' => $itemPrice,
-                    'subtotal' => $itemPrice * $qty,
-                ];
-            }
+        $items = $order?->itemSnapshots() ?? [];
+        foreach ($items as &$item) {
+            $item['img'] = OrderItemImage::url($item['image']);
         }
+        unset($item);
 
         return view('Pelanggan.return_detail', compact('user', 'retur', 'order', 'items'));
     }

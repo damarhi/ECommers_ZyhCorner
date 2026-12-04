@@ -153,14 +153,16 @@ class PosController extends Controller
                     'order_status' => 'selesai',
                     'total' => $total,
                     'shipping_cost' => 0,
-                    'items' => $normalizedItems,
                 ]);
-                Produk::reduceStockForOrder($pesanan);
+                foreach ($productsById as $product) {
+                    $product->reduceStock($aggregatedQty[$product->id_produk]);
+                }
+                $pesanan->storeItemSnapshots($normalizedItems);
 
                 return response()->json([
                     'success' => true,
                     'message' => 'Checkout berhasil dengan nomor order ' . $orderNumber,
-                    'order' => $pesanan,
+                    'order' => $pesanan->attributesToArray() + ['items' => $normalizedItems],
                 ]);
             });
         } catch (\DomainException $de) {

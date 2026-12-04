@@ -405,22 +405,20 @@ class PelangganController extends Controller
             $orders = Pesanan::ownedBy($user)
                 ->whereIn('order_status', ['menunggu pembayaran', 'menunggu', 'pending'])
                 ->where('payment_status', '!=', 'Paid')
+                ->whereHas('detailPesanan', fn ($detail) => $detail->where('id_produk', $product->id_produk))
                 ->orderBy('created_at', 'desc')
                 ->get();
 
             $pembayaranCtrl = app(\App\Http\Controllers\Pelanggan\PembayaranController::class);
-            foreach ($orders as $o) {
-                $items = $o->items;
-                if (is_array($items)) {
-                    foreach ($items as $item) {
-                        if (isset($item['id']) && $item['id'] == $id) {
-                            $isPaid = $pembayaranCtrl->verifyAndSyncOrderPayment($o);
-                            if (!$isPaid && $o->fresh()->payment_status !== 'Paid' && !in_array($o->fresh()->order_status, ['batal', 'cancelled', 'failed'])) {
-                                $unpaidOrder = $o->fresh();
-                                break 2;
-                            }
-                        }
-                    }
+            foreach ($orders as $order) {
+                if ($pembayaranCtrl->verifyAndSyncOrderPayment($order)) {
+                    continue;
+                }
+
+                $order = $order->fresh();
+                if ($order && $order->payment_status !== 'Paid' && !in_array($order->order_status, ['batal', 'cancelled', 'failed'])) {
+                    $unpaidOrder = $order;
+                    break;
                 }
             }
         }

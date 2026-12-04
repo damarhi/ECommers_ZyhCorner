@@ -87,6 +87,7 @@ class CustomerReturnsTest extends CommerceTestCase
             'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]],
         ]);
         $originalOrder = $order->fresh()->getAttributes();
+        $originalItems = $order->itemSnapshots();
         Storage::disk('public')->put('uploads/returs/existing.png', 'existing evidence');
         $insertObserved = false;
         Event::listen('eloquent.created: '.Retur::class, function (Retur $retur) use (&$insertObserved): void {
@@ -105,6 +106,7 @@ class CustomerReturnsTest extends CommerceTestCase
         $this->assertSame(['uploads/returs/existing.png'], Storage::disk('public')->allFiles());
         $this->assertSame('existing evidence', Storage::disk('public')->get('uploads/returs/existing.png'));
         $this->assertSame($originalOrder, $order->fresh()->getAttributes());
+        $this->assertSame($originalItems, $order->fresh()->itemSnapshots());
         $this->assertSame(7, $product->fresh()->stok);
         Mail::assertNothingSent();
     }
@@ -147,6 +149,7 @@ class CustomerReturnsTest extends CommerceTestCase
             'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]],
         ]);
         $originalOrder = $order->fresh()->getAttributes();
+        $originalItems = $order->itemSnapshots();
         $transactionLevel = DB::transactionLevel();
         $notificationObserved = false;
         config(['services.notifications.kasir_email' => 'cashier@example.test']);
@@ -169,6 +172,7 @@ class CustomerReturnsTest extends CommerceTestCase
         $this->assertSame('New', $retur->status);
         Storage::disk('public')->assertExists(substr($retur->foto_retur, 8));
         $this->assertSame($originalOrder, $order->fresh()->getAttributes());
+        $this->assertSame($originalItems, $order->fresh()->itemSnapshots());
         $this->assertSame(7, $product->fresh()->stok);
     }
 

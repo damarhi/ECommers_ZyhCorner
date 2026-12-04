@@ -82,7 +82,7 @@ class CustomerProfileTest extends IdentityTestCase
         $other = $this->identity();
         $orders = [];
         foreach ([[$user->user_id, 'different@example.com'], [null, 'old@example.com'], [$other->user_id, 'old@example.com'], [null, 'unrelated@example.com']] as $index => [$owner, $email]) {
-            $orders[] = Pesanan::create(['order_number' => '#PROFILE'.$index, 'user_id' => $owner, 'customer_name' => 'Buyer '.$index, 'email_pembeli' => $email, 'total' => 10000, 'payment_status' => 'Pending', 'order_status' => 'pending', 'items' => []]);
+            $orders[] = Pesanan::create(['order_number' => '#PROFILE'.$index, 'user_id' => $owner, 'customer_name' => 'Buyer '.$index, 'email_pembeli' => $email, 'total' => 10000, 'payment_status' => 'Pending', 'order_status' => 'pending']);
         }
         $this->actingAs($user)->postJson(route('settings.account'), ['nama' => 'Updated Customer', 'email' => 'new@example.com', 'no_hp' => '082222222222', 'role' => 'admin', 'google_id' => 'injected', 'user_id' => $other->user_id])
             ->assertOk()->assertJsonPath('success', true)->assertJsonPath('user.nama', 'Updated Customer')->assertJsonMissingPath('user.password');

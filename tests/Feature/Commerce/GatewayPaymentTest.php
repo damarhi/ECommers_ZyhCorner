@@ -75,7 +75,7 @@ class GatewayPaymentTest extends CommerceTestCase
     public function test_paid_order_ignores_late_pending_expiry_cancel_and_duplicate_settlement(): void
     {
         $product = $this->product(['status_produk' => '3']);
-        $order = $this->order($this->customer(), ['items' => [['id' => $product->id_produk, 'qty' => 2]]]);
+        $order = $this->order($this->customer(), ['items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
         $this->postJson(route('midtrans.callback'), $this->gatewayCallback($order, 'settlement'))->assertOk();
         foreach (['pending', 'expire', 'cancel', 'settlement'] as $event) {
             $this->postJson(route('midtrans.callback'), $this->gatewayCallback($order, $event))->assertOk();
@@ -145,7 +145,7 @@ class GatewayPaymentTest extends CommerceTestCase
         Http::fake(['https://api.sandbox.midtrans.com/v2/POLL/status' => Http::response(['transaction_status' => $event, 'gross_amount' => '100000.00'])]);
         $owner = $this->customer();
         $product = $this->product(['status_produk' => '3']);
-        $order = $this->order($owner, ['midtrans_order_id' => 'POLL', 'items' => [['id' => $product->id_produk, 'qty' => 2]]]);
+        $order = $this->order($owner, ['midtrans_order_id' => 'POLL', 'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
         $this->actingAs($owner)->getJson(route('order.checkPayment', $order->id))->assertOk()->assertJsonPath('status', $expected);
         $this->assertEquals($expected, $order->fresh()->payment_status);
         $this->assertEquals($expected === 'Failed' ? 5 : 3, $product->fresh()->stok);
@@ -183,7 +183,7 @@ class GatewayPaymentTest extends CommerceTestCase
         $this->staff('kasir');
         $metric = Customer::create(['user_id' => $owner->user_id, 'name' => $owner->nama, 'orders_count' => 1, 'spent' => 0]);
         $product = $this->product(['status_produk' => '3']);
-        $order = $this->order($owner, ['payment_method' => 'Midtrans', 'order_status' => 'menunggu pembayaran', 'items' => [['id' => $product->id_produk, 'qty' => 2]]]);
+        $order = $this->order($owner, ['payment_method' => 'Midtrans', 'order_status' => 'menunggu pembayaran', 'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
         if ($cancellation === 'owner') {
             $this->actingAs($owner)->postJson(route('order.cancel', $order->id))->assertOk();
         } else {
@@ -213,7 +213,7 @@ class GatewayPaymentTest extends CommerceTestCase
     {
         $owner = $this->customer();
         $product = $this->product(['status_produk' => '3']);
-        $order = $this->order($owner, ['payment_method' => 'Midtrans', 'midtrans_order_id' => 'POLL', 'items' => [['id' => $product->id_produk, 'qty' => 2]]]);
+        $order = $this->order($owner, ['payment_method' => 'Midtrans', 'midtrans_order_id' => 'POLL', 'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
         config(['services.midtrans.server_key' => 'SB-commerce-test-key']);
         Http::fake(function () use ($order) {
             $order->update(['order_status' => 'batal', 'payment_status' => 'Cancelled']);
@@ -255,7 +255,7 @@ class GatewayPaymentTest extends CommerceTestCase
         $owner = $this->customer();
         $metric = Customer::create(['user_id' => $owner->user_id, 'name' => $owner->nama, 'orders_count' => 7, 'spent' => 123]);
         $product = $this->product(['status_produk' => '3']);
-        $order = $this->order($owner, ['midtrans_order_id' => 'POLL', 'order_status' => 'menunggu pembayaran', 'items' => [['id' => $product->id_produk, 'qty' => 2]]]);
+        $order = $this->order($owner, ['midtrans_order_id' => 'POLL', 'order_status' => 'menunggu pembayaran', 'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
         $armed = true;
         Event::listen('eloquent.updated: ' . Customer::class, function () use (&$armed): void {
             if ($armed) {

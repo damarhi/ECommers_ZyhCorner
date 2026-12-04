@@ -49,15 +49,8 @@ class OperationsRegressionTest extends TestCase
             'order_status' => 'selesai',
             'total' => 110000,
             'shipping_cost' => 20000,
-            'items' => [
-                [
-                    'id' => $produk->id_produk,
-                    'name' => 'Tiramisu Box',
-                    'price' => 90000,
-                    'original_price' => 100000,
-                    'qty' => 1,
-                ],
-            ],
+        ])->storeItemSnapshots([
+            ['id' => $produk->id_produk, 'name' => 'Tiramisu Box', 'price' => 90000, 'original_price' => 100000, 'qty' => 1],
         ]);
 
         // 1. Sales report renders 200 and calculates exact Rp 10.000 discount (not 0!) & Bruto Rp 120.000
@@ -111,9 +104,8 @@ class OperationsRegressionTest extends TestCase
             'payment_status' => 'Paid',
             'order_status' => 'selesai',
             'total' => 130000,
-            'items' => [
-                ['id' => $produk->id_produk, 'name' => 'Cheesecake Lumer', 'price' => 65000, 'qty' => 2],
-            ],
+        ])->storeItemSnapshots([
+            ['id' => $produk->id_produk, 'name' => 'Cheesecake Lumer', 'price' => 65000, 'qty' => 2],
         ]);
 
         // 1st request populates database cache; 2nd request unserializes with serializable_classes = false
@@ -163,7 +155,6 @@ class OperationsRegressionTest extends TestCase
             'payment_status' => 'Pending',
             'order_status' => 'menunggu konfirmasi',
             'total' => 25000,
-            'items' => [],
         ]);
 
         $this->actingAs($kasir)->delete(route('orders.destroy', $order->id))
@@ -190,7 +181,6 @@ class OperationsRegressionTest extends TestCase
             'payment_status' => 'Pending',
             'order_status' => 'menunggu konfirmasi',
             'total' => 50000,
-            'items' => [],
         ]);
 
         NotificationService::sendToKasir(new PesananBaruKasirMail($pesanan));
@@ -230,7 +220,7 @@ class OperationsRegressionTest extends TestCase
         $inactive = $this->createStaff(['role' => 'kasir']);
         Cassier::where('user_id', $inactive->user_id)->update(['status' => 'Deactive']);
         User::factory()->create(['role' => 'kasir']);
-        $order = Pesanan::create(['order_number' => '#NO-ACTIVE', 'customer_name' => 'Buyer', 'total' => 50000, 'items' => []]);
+        $order = Pesanan::create(['order_number' => '#NO-ACTIVE', 'customer_name' => 'Buyer', 'total' => 50000]);
 
         NotificationService::sendToKasir(new PesananBaruKasirMail($order));
 

@@ -273,14 +273,7 @@
             </thead>
             <tbody>
                 @forelse($sales as $index => $order)
-                    @php
-                        $items = is_array($order->items) ? $order->items : [];
-                        $itemIds = array_column($items, 'id');
-                        $hasDisc = false;
-                        foreach($itemIds as $pId) {
-                            if (in_array($pId, $discountedProductIds ?? [])) $hasDisc = true;
-                        }
-                    @endphp
+                    @php($hasDisc = \App\Services\SalesReportService::orderHasDiscount($order, $discountedProductIds))
                     <tr>
                         <td>{{ $index + 1 }}</td>
                         <td><strong>{{ $order->order_number }}</strong></td>

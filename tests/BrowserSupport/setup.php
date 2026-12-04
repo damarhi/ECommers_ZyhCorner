@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Cassier;
 use App\Models\Customer;
 use App\Models\Kategori;
+use App\Models\Pesanan;
 use App\Models\Produk;
 use App\Models\User;
 use App\Models\UserAddress;
@@ -75,17 +76,18 @@ foreach ([['Rumah Browser', 'Browser Home Recipient', 'Jalan Browser Rumah 1', t
 }
 // Existing lifecycle states are fixtures; browser actions perform every mutation under test.
 foreach ([[101, 'menunggu pembayaran', 'Unpaid', 'BANK TRANSFER'], [102, 'selesai', 'Paid', 'COD'], [103, 'menunggu konfirmasi', 'Pending', 'BANK TRANSFER'], [104, 'dikemas', 'Paid', 'BANK TRANSFER'], [105, 'dikirim', 'Paid', 'BANK TRANSFER']] as [$id, $status, $payment, $method]) {
-    (new \App\Models\Pesanan())->forceFill([
+    $order = new Pesanan();
+    $order->forceFill([
         'id' => $id, 'order_number' => 'BROWSER-' . $id, 'user_id' => 3,
         'customer_name' => 'Browser Customer', 'email_pembeli' => 'customer@example.test',
         'jenis_penjualan' => 'Online', 'payment_method' => $method,
         'shipping_method' => 'Pick Up', 'alamat_pengiriman' => 'Jalan Browser Rumah 1',
         'order_status' => $status, 'payment_status' => $payment, 'total' => 25000,
-        'items' => [['id' => 1, 'name' => 'Browser Chocolate Cake', 'price' => 25000, 'qty' => 1, 'image' => $id === 102 ? 'http://localhost/storage/browser.png' : 'browser.png']],
     ])->save();
+    $order->storeItemSnapshots([['id' => 1, 'name' => 'Browser Chocolate Cake', 'price' => 25000, 'qty' => 1, 'image' => $id === 102 ? 'http://localhost/storage/browser.png' : 'browser.png']]);
     if ($id === 103) {
         file_put_contents(storage_path('app/public/browser-proof-103.png'), $image);
-        \App\Models\Pesanan::findOrFail($id)->forceFill([
+        $order->forceFill([
             'bukti_pembayaran' => 'browser-proof-103.png',
             'bukti_pembayaran_uploaded_at' => now(),
         ])->save();

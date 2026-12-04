@@ -42,7 +42,7 @@ class OrderLifecycleTest extends CommerceTestCase
     {
         $owner = $this->customer();
         $product = $this->product();
-        $order = $this->order($owner, ['order_status' => $state, 'payment_status' => 'Paid', 'items' => [['id' => $product->id_produk, 'qty' => 2]]]);
+        $order = $this->order($owner, ['order_status' => $state, 'payment_status' => 'Paid', 'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
         $this->actingAs($owner)->postJson(route('order.cancel', $order->id), ['cancel_reason' => 'Change address'])->assertStatus(400)->assertJsonPath('success', false);
         $this->assertEquals($state, $order->fresh()->order_status);
         $this->assertNull($order->fresh()->stock_restored_at);
@@ -69,7 +69,7 @@ class OrderLifecycleTest extends CommerceTestCase
     {
         $owner = $this->customer();
         $product = $this->product(['status_produk' => '3']);
-        $order = $this->order($owner, ['payment_method' => 'Transfer Bank', 'order_status' => 'menunggu pembayaran', 'items' => [['id' => $product->id_produk, 'qty' => 2, 'price' => 50000]], 'created_at' => now()->subSeconds($age)]);
+        $order = $this->order($owner, ['payment_method' => 'Transfer Bank', 'order_status' => 'menunggu pembayaran', 'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'qty' => 2, 'price' => 50000]], 'created_at' => now()->subSeconds($age)]);
         $this->actingAs($owner)->get(route('order.history'))->assertOk();
         $this->get(route('dashboard'))->assertOk();
         $this->assertEquals($expired ? 'batal' : 'menunggu pembayaran', $order->fresh()->order_status);
@@ -100,7 +100,7 @@ class OrderLifecycleTest extends CommerceTestCase
     public function test_staff_quick_confirm_preserves_payment_and_does_not_reduce_stock_twice(string $role): void
     {
         $product = $this->product(['status_produk' => '3']);
-        $order = $this->order($this->customer(), ['items' => [['id' => $product->id_produk, 'qty' => 2]]]);
+        $order = $this->order($this->customer(), ['items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
         $this->actingAs($this->staff($role))->postJson(route('orders.quickConfirm', $order->id))->assertOk()->assertJsonPath('order_status', 'dikemas')->assertJsonPath('status_label', 'Sedang Dikemas');
         $this->assertEquals('Pending', $order->fresh()->payment_status);
         $this->postJson(route('orders.quickConfirm', $order->id))->assertUnprocessable();
@@ -137,7 +137,7 @@ class OrderLifecycleTest extends CommerceTestCase
         $owner = $this->customer();
         $metric = Customer::create(['user_id' => $owner->user_id, 'name' => $owner->nama, 'orders_count' => 1, 'spent' => 100000]);
         $product = $this->product(['status_produk' => '3']);
-        $order = $this->order($owner, ['payment_status' => 'Paid', 'items' => [['id' => $product->id_produk, 'qty' => 2]]]);
+        $order = $this->order($owner, ['payment_status' => 'Paid', 'items' => [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 50000, 'qty' => 2]]]);
         $armed = true;
         Event::listen('eloquent.updated: ' . Customer::class, function () use (&$armed): void {
             if ($armed) {

@@ -45,6 +45,7 @@ final class ReturnSubmissionTransactionsTest extends DatabaseIntegrationTestCase
         $product = $this->product(7);
         $order = $this->returnableOrder([['id' => $product->id_produk, 'name' => 'Historical cake', 'qty' => 2, 'price' => 12500]]);
         $originalOrder = $order->fresh()->getAttributes();
+        $originalItems = $order->itemSnapshots();
         $workers = [];
 
         try {
@@ -79,6 +80,7 @@ final class ReturnSubmissionTransactionsTest extends DatabaseIntegrationTestCase
             self::assertSame('Historical cake', $retur->product_name);
             self::assertNull($retur->foto_retur);
             self::assertSame($originalOrder, $order->fresh()->getAttributes());
+            self::assertSame($originalItems, $order->fresh()->itemSnapshots());
             self::assertSame(7, $product->fresh()->stok);
         } finally {
             foreach ($workers as $worker) {
@@ -145,6 +147,7 @@ final class ReturnSubmissionTransactionsTest extends DatabaseIntegrationTestCase
         Mail::fake();
         $order = $this->returnableOrder();
         $originalOrder = $order->fresh()->getAttributes();
+        $originalItems = $order->itemSnapshots();
         Storage::disk('public')->put('uploads/returs/existing.png', 'existing evidence');
         $insertObserved = false;
         Event::listen('eloquent.created: '.Retur::class, function (Retur $retur) use (&$insertObserved): void {
@@ -165,6 +168,7 @@ final class ReturnSubmissionTransactionsTest extends DatabaseIntegrationTestCase
         self::assertSame(['uploads/returs/existing.png'], Storage::disk('public')->allFiles());
         self::assertSame('existing evidence', Storage::disk('public')->get('uploads/returs/existing.png'));
         self::assertSame($originalOrder, $order->fresh()->getAttributes());
+        self::assertSame($originalItems, $order->fresh()->itemSnapshots());
         Mail::assertNothingSent();
     }
 
@@ -173,6 +177,7 @@ final class ReturnSubmissionTransactionsTest extends DatabaseIntegrationTestCase
         $this->isolateEvidenceStorage();
         $order = $this->returnableOrder();
         $originalOrder = $order->fresh()->getAttributes();
+        $originalItems = $order->itemSnapshots();
         $notificationObserved = false;
         config([
             'services.notifications.kasir_email' => 'cashier@example.test',
@@ -199,6 +204,7 @@ final class ReturnSubmissionTransactionsTest extends DatabaseIntegrationTestCase
             self::assertSame('New', $retur->status);
             Storage::disk('public')->assertExists(substr($retur->foto_retur, 8));
             self::assertSame($originalOrder, $order->fresh()->getAttributes());
+            self::assertSame($originalItems, $order->fresh()->itemSnapshots());
         } finally {
             DB::disconnect('return_submission_observer');
         }

@@ -100,26 +100,23 @@ class Produk extends Model
      */
     public static function reduceStockForOrder($pesanan)
     {
-        if (!$pesanan || empty($pesanan->items) || !is_array($pesanan->items)) {
+        if (!$pesanan) {
             return;
         }
 
-        $aggregated = [];
-        foreach ($pesanan->items as $item) {
-            $productId = $item['id'] ?? $item['id_produk'] ?? null;
-            $qty = (int) ($item['qty'] ?? $item['quantity'] ?? 1);
-            if ($productId && $qty > 0) {
-                $aggregated[(int) $productId] = ($aggregated[(int) $productId] ?? 0) + $qty;
-            }
-        }
+        self::reduceStockForQuantities(self::stockQuantities($pesanan->detailPesanan));
+    }
 
-        if (empty($aggregated)) {
+    /** @param array<int, int> $quantities */
+    public static function reduceStockForQuantities(array $quantities): void
+    {
+        if (!$quantities) {
             return;
         }
 
-        DB::transaction(function () use ($aggregated) {
-            ksort($aggregated);
-            foreach ($aggregated as $productId => $qty) {
+        DB::transaction(function () use ($quantities) {
+            ksort($quantities);
+            foreach ($quantities as $productId => $qty) {
                 $produk = self::where('id_produk', $productId)->lockForUpdate()->first();
                 if (!$produk) {
                     throw new \DomainException('Produk tidak ditemukan!');
@@ -154,29 +151,22 @@ class Produk extends Model
      */
     public static function restoreStockForOrder($pesanan)
     {
-        if (!$pesanan || empty($pesanan->items) || !is_array($pesanan->items)) {
+        if (!$pesanan) {
             return;
         }
 
         DB::transaction(function () use ($pesanan) {
-            $lockedOrder = null;
-            if (!empty($pesanan->id)) {
-                $lockedOrder = Pesanan::where('id', $pesanan->id)->lockForUpdate()->first();
-                if (!$lockedOrder || $lockedOrder->stock_restored_at !== null) {
-                    return;
-                }
-            } elseif ($pesanan->stock_restored_at !== null) {
+            $lockedOrder = Pesanan::whereKey($pesanan->getKey())->lockForUpdate()->first();
+            if (!$lockedOrder || $lockedOrder->stock_restored_at !== null) {
                 return;
             }
 
-            $aggregated = [];
-            foreach ($pesanan->items as $item) {
-                $productId = $item['id'] ?? $item['id_produk'] ?? null;
-                $qty = (int) ($item['qty'] ?? $item['quantity'] ?? 1);
-                if ($productId && $qty > 0) {
-                    $aggregated[(int) $productId] = ($aggregated[(int) $productId] ?? 0) + $qty;
-                }
+            $details = $lockedOrder->detailPesanan;
+            if ($details->isEmpty()) {
+                return;
             }
+
+            $aggregated = self::stockQuantities($details);
 
             ksort($aggregated);
             foreach ($aggregated as $productId => $qty) {
@@ -187,11 +177,22 @@ class Produk extends Model
             }
 
             $now = now();
-            if ($lockedOrder) {
-                $lockedOrder->forceFill(['stock_restored_at' => $now])->save();
-            }
+            $lockedOrder->forceFill(['stock_restored_at' => $now])->save();
             $pesanan->stock_restored_at = $now;
         });
+    }
+
+    private static function stockQuantities(iterable $details): array
+    {
+        $quantities = [];
+        foreach ($details as $detail) {
+            $productId = $detail->id_produk;
+            if ($productId !== null && $detail->jumlah > 0) {
+                $quantities[$productId] = ($quantities[$productId] ?? 0) + $detail->jumlah;
+            }
+        }
+
+        return $quantities;
     }
 
     public function kategori()
@@ -253,42 +254,19 @@ class Produk extends Model
     public static function getBestSellers(int $limit = 3)
     {
         $computeBestSellerIds = static function () use ($limit): array {
-            $productSales = [];
-            $orders = Pesanan::where('payment_status', 'Paid')
-                ->whereNotNull('items')
-                ->get(['items']);
+            $orderedIds = DetailPesanan::query()
+                ->join('pesanans', 'pesanans.id', '=', 'detail_pesanan.pesanan_id')
+                ->where('pesanans.payment_status', 'Paid')
+                ->whereNotNull('detail_pesanan.id_produk')
+                ->groupBy('detail_pesanan.id_produk')
+                ->orderByRaw('SUM(detail_pesanan.jumlah) DESC, MIN(detail_pesanan.id) ASC')
+                ->limit($limit)
+                ->pluck('detail_pesanan.id_produk')
+                ->map(fn ($id) => (int) $id)
+                ->all();
 
-            foreach ($orders as $order) {
-                if (is_array($order->items)) {
-                    foreach ($order->items as $item) {
-                        $pid = $item['id'] ?? $item['id_produk'] ?? null;
-                        $qty = (int) ($item['qty'] ?? $item['quantity'] ?? 1);
-                        if ($pid) {
-                            $productSales[(int) $pid] = ($productSales[(int) $pid] ?? 0) + $qty;
-                        }
-                    }
-                }
-            }
-
-            $orderedIds = [];
-            if (!empty($productSales)) {
-                arsort($productSales);
-                $candidateIds = array_slice(array_keys($productSales), 0, $limit);
-                $existingIds = self::whereIn('id_produk', $candidateIds)
-                    ->pluck('id_produk')
-                    ->map(fn ($id) => (int) $id)
-                    ->all();
-                $existingLookup = array_flip($existingIds);
-
-                foreach ($candidateIds as $cid) {
-                    if (isset($existingLookup[(int) $cid])) {
-                        $orderedIds[] = (int) $cid;
-                    }
-                }
-
-                if (count($orderedIds) >= $limit) {
-                    return array_slice($orderedIds, 0, $limit);
-                }
+            if (count($orderedIds) >= $limit) {
+                return $orderedIds;
             }
 
             $fallbackIds = self::whereNotIn('id_produk', $orderedIds)

@@ -68,14 +68,31 @@
                     </div>
                 </div>
 
-                <!-- Dynamically Populated Order Items -->
                 <div class="order-items-card">
                     <h3 class="card-section-title"><i class="fa-solid fa-basket-shopping text-green"></i> Items Ordered</h3>
-                    <div id="successOrderItemsList" class="items-list-container">
-                        <!-- Loaded dynamically from localStorage.getItem('zyh_last_order') -->
-                        <div class="items-loading-placeholder">
-                            <i class="fa-solid fa-spinner fa-spin"></i> Loading items...
-                        </div>
+                    <div class="items-list-container">
+                        @forelse($order->itemSnapshots() as $item)
+                            <div class="success-order-item">
+                                <div class="success-item-img-wrapper">
+                                    <img src="{{ \App\Support\OrderItemImage::url($item['image']) }}" alt="{{ $item['name'] }}">
+                                </div>
+                                <div class="success-item-info">
+                                    <h4 class="success-item-name">{{ $item['name'] }}</h4>
+                                    @if($item['custom_text'] !== null && $item['custom_text'] !== '')
+                                        <div class="success-item-meta">Tulisan: "{{ $item['custom_text'] }}"</div>
+                                    @endif
+                                    <div class="success-item-meta">
+                                        <span>Quantity: {{ $item['qty'] }}</span>
+                                        <span>Price: Rp. {{ number_format($item['price'], 0, ',', '.') }}</span>
+                                    </div>
+                                </div>
+                                <div class="success-item-subtotal">Rp. {{ number_format($item['subtotal'], 0, ',', '.') }}</div>
+                            </div>
+                        @empty
+                            <div class="empty-items-placeholder">
+                                <i class="fa-solid fa-basket-shopping"></i> No item details for this order.
+                            </div>
+                        @endforelse
                     </div>
                 </div>
             </div>
@@ -349,65 +366,8 @@
     const remainingSeconds = {{ (int) $remainingSeconds }};
     const snapToken = @json($order->snap_token ?? '');
     const orderNumber = @json($order->order_number ?? '');
-    const serverOrderItems = @json(is_array($order->items) ? $order->items : []);
-    const fallbackItemImg = @json(asset('image/logo_circle.png'));
-
-    function escapeSuccessHtml(str) {
-        if (str === null || str === undefined) return '';
-        return String(str)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#039;');
-    }
 
     document.addEventListener('DOMContentLoaded', function() {
-        const itemsList = document.getElementById('successOrderItemsList');
-        if (itemsList) {
-            let orderItemsToRender = Array.isArray(serverOrderItems) && serverOrderItems.length > 0
-                ? serverOrderItems
-                : [];
-            if (orderItemsToRender.length === 0) {
-                try {
-                    orderItemsToRender = JSON.parse(localStorage.getItem('zyh_last_order')) || [];
-                } catch (e) {
-                    orderItemsToRender = [];
-                }
-            }
-            if (orderItemsToRender.length > 0) {
-                itemsList.innerHTML = orderItemsToRender.map(item => {
-                    const name = escapeSuccessHtml(item.name || item.nama_produk || 'Produk');
-                    const img = escapeSuccessHtml(item.image || item.img || fallbackItemImg);
-                    const qty = parseInt(item.qty || item.quantity || 1) || 1;
-                    const price = parseFloat(item.price || 0) || 0;
-                    return `
-                    <div class="success-order-item">
-                        <div class="success-item-img-wrapper">
-                            <img src="${img}" alt="${name}">
-                        </div>
-                        <div class="success-item-info">
-                            <h4 class="success-item-name">${name}</h4>
-                            <div class="success-item-meta">
-                                <span>Quantity: ${qty}</span>
-                                <span>Price: Rp. ${new Intl.NumberFormat('id-ID').format(price)}</span>
-                            </div>
-                        </div>
-                        <div class="success-item-subtotal">
-                            Rp. ${new Intl.NumberFormat('id-ID').format(price * qty)}
-                        </div>
-                    </div>
-                `;
-                }).join('');
-            } else {
-                itemsList.innerHTML = `
-                    <div class="empty-items-placeholder">
-                        <i class="fa-solid fa-basket-shopping"></i> No items details cached.
-                    </div>
-                `;
-            }
-        }
-
         // Live Countdown Clock Initialization
         if (remainingSeconds > 0 && document.getElementById('countdownSection')) {
             startCountdownTimer(remainingSeconds);

@@ -7742,7 +7742,7 @@
     color: #1a1a1a;
 }
 
-.items-loading-placeholder, .empty-items-placeholder {
+.empty-items-placeholder {
     padding: 20px;
     text-align: center;
     color: #888;

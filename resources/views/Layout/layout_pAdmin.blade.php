@@ -373,7 +373,6 @@
             // Clear any leftover guest storefront cart state once staff enters Admin/POS panel
             try {
                 localStorage.removeItem('zyh_cart');
-                localStorage.removeItem('zyh_last_order');
             } catch (e) {}
 
             // Global Success Alert
@@ -427,7 +426,6 @@
                     try {
                         localStorage.removeItem('zyh_pos_cart');
                         localStorage.removeItem('zyh_cart');
-                        localStorage.removeItem('zyh_last_order');
                     } catch (e) {}
                     document.getElementById('logout-form').submit();
                 }

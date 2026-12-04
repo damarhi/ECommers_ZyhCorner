@@ -167,7 +167,7 @@
                 <div class="item-title-row">
                     <span class="item-name">{{ $index + 1 }}. {{ $item['name'] }}</span>
                 </div>
-                @if(!empty($item['custom_text']))
+                @if($item['custom_text'] !== null && $item['custom_text'] !== '')
                 <div class="item-custom-text">
                     &bull; Tulisan: "{{ $item['custom_text'] }}"
                 </div>

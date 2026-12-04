@@ -68,7 +68,7 @@ class ProofTransactionsTest extends DatabaseIntegrationTestCase
         $product = $this->product(3);
         $proof = 'bukti_pembayaran/race.jpg';
         Storage::disk('public')->put($proof, 'existing proof');
-        $order = $this->order([['id' => $product->id_produk, 'qty' => 2]], 'DB-PROOF-RACE', [
+        $order = $this->order([['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 12500, 'qty' => 2]], 'DB-PROOF-RACE', [
             'user_id' => $ownerId,
             'email_pembeli' => $owner->email,
             'payment_method' => 'Transfer Bank',

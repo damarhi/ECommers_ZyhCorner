@@ -14,6 +14,7 @@ class ReportFiltersTest extends TestCase
 
     private function sale(string $number, array $attributes = []): Pesanan
     {
+        $items = \Illuminate\Support\Arr::pull($attributes, 'items', [['name' => 'Snapshot cake', 'price' => 90000, 'original_price' => 100000, 'qty' => 1]]);
         $sale = Pesanan::create(array_replace([
             'order_number' => $number,
             'customer_name' => 'Matching buyer',
@@ -24,9 +25,9 @@ class ReportFiltersTest extends TestCase
             'total' => 110000,
             'shipping_cost' => 20000,
             'created_at' => '2026-11-25 12:00:00',
-            'items' => [['name' => 'Snapshot cake', 'price' => 90000, 'original_price' => 100000, 'qty' => 1]],
         ], $attributes));
         $sale->forceFill(['created_at' => $attributes['created_at'] ?? '2026-11-25 12:00:00'])->save();
+        $sale->storeItemSnapshots($items);
 
         return $sale;
     }

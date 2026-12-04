@@ -2,21 +2,11 @@
 
 namespace App\Support;
 
-use App\Models\Produk;
-
 final class OrderItemImage
 {
-    public static function url(array $item, ?Produk $product = null): string
+    public static function url(?string $path): string
     {
-        $path = $item['image'] ?? null;
-        if (!is_string($path) || trim($path) === '') {
-            $path = $item['img'] ?? null;
-        }
-        if (!is_string($path) || trim($path) === '') {
-            $product ??= Produk::find($item['id'] ?? null);
-            $path = $product?->foto_1;
-        }
-        if (!is_string($path) || trim($path) === '') {
+        if ($path === null || trim($path) === '') {
             return asset('image/logo_circle.png');
         }
         if (str_starts_with($path, 'https://') || str_starts_with($path, 'http://')) {

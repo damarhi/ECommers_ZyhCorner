@@ -38,7 +38,8 @@
         </tr>
     </table>
 
-    @if(is_array($pesanan->items) && count($pesanan->items) > 0)
+    @php($items = $pesanan->itemSnapshots())
+    @if($items !== [])
         <div class="items-header">Rincian Produk:</div>
         <table class="items-table">
             <thead>
@@ -49,11 +50,16 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach($pesanan->items as $item)
+                @foreach($items as $item)
                     <tr>
-                        <td>{{ $item['name'] ?? 'Produk' }}</td>
-                        <td style="text-align: center;">{{ $item['qty'] ?? 1 }}</td>
-                        <td style="text-align: right;">Rp {{ number_format(($item['price'] ?? 0) * ($item['qty'] ?? 1), 0, ',', '.') }}</td>
+                        <td>
+                            {{ $item['name'] }}
+                            @if($item['custom_text'] !== null && $item['custom_text'] !== '')
+                                <br>Tulisan: "{{ $item['custom_text'] }}"
+                            @endif
+                        </td>
+                        <td style="text-align: center;">{{ $item['qty'] }}</td>
+                        <td style="text-align: right;">Rp {{ number_format($item['subtotal'], 0, ',', '.') }}</td>
                     </tr>
                 @endforeach
             </tbody>

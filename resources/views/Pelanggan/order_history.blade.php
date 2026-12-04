@@ -63,20 +63,10 @@
                         <div class="order-cards-list">
                             @forelse($orders as $order)
                                 @php
-                                    $firstItem = null;
-                                    $itemCount = 0;
-                                    $totalQty = 0;
-                                    $orderItems = $order->items;
-                                    
-                                    if (is_array($orderItems) && count($orderItems) > 0) {
-                                        $firstItem = $orderItems[0];
-                                        $itemCount = count($orderItems);
-                                        foreach ($orderItems as $item) {
-                                            $totalQty += isset($item['qty']) ? intval($item['qty']) : 1;
-                                        }
-                                    }
-                                    
-                                    $displayImg = \App\Support\OrderItemImage::url($firstItem ?? []);
+                                    $orderItems = $order->detailPesanan;
+                                    $itemCount = $orderItems->count();
+                                    $totalQty = $orderItems->sum('jumlah');
+                                    $displayImg = \App\Support\OrderItemImage::url($orderItems->first()?->gambar_produk);
 
                                     $trackingPayload = [
                                         'order_id' => $order->id,

@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Arr;
 use Tests\TestCase;
 
 abstract class CommerceTestCase extends TestCase
@@ -55,6 +56,7 @@ abstract class CommerceTestCase extends TestCase
 
     protected function order(User $owner, array $attributes = []): Pesanan
     {
+        $items = Arr::pull($attributes, 'items', [['name' => 'Historical Brownies', 'price' => 50000, 'qty' => 2]]);
         $order = (new Pesanan())->forceFill(array_merge([
             'user_id' => $owner->user_id,
             'order_number' => '#COMMERCE' . (Pesanan::count() + 1),
@@ -68,9 +70,9 @@ abstract class CommerceTestCase extends TestCase
             'alamat_pengiriman' => 'Jl. Commerce No. 10',
             'total' => 100000,
             'shipping_cost' => 0,
-            'items' => [['id' => 99999, 'name' => 'Historical Brownies', 'price' => 50000, 'qty' => 2]],
         ], $attributes));
         $order->save();
+        $order->storeItemSnapshots($items);
 
         return $order;
     }

@@ -17,10 +17,7 @@
         <tbody>
             @forelse($sales as $order)
             @php
-                $productNames = collect(is_array($order->items) ? $order->items : [])
-                    ->map(fn($item) => $item['nama_produk'] ?? $item['name'] ?? '')
-                    ->filter()
-                    ->implode(' ');
+                $productNames = $order->detailPesanan->implode('nama_produk', ' ');
             @endphp
             <tr data-search="{{ strtolower($order->order_number . ' ' . $order->customer_name . ' ' . $productNames . ' ' . $order->jenis_penjualan . ' ' . $order->metode_pembayaran . ' ' . $order->status_pembayaran . ' ' . $order->status_pesanan) }}">
                 <td class="font-weight-600 text-dark">{{ $order->order_number }}</td>

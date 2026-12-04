@@ -15,8 +15,9 @@ final class StockTransactionsTest extends DatabaseIntegrationTestCase
     public function test_competing_orders_cannot_both_buy_the_last_stock(): void
     {
         $product = $this->product(3);
-        $firstOrder = $this->order([['id' => $product->id_produk, 'qty' => 3]], 'DB-RACE-FIRST');
-        $secondOrder = $this->order([['id_produk' => $product->id_produk, 'quantity' => 3]], 'DB-RACE-SECOND');
+        $items = [['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 12500, 'qty' => 3]];
+        $firstOrder = $this->order($items, 'DB-RACE-FIRST');
+        $secondOrder = $this->order($items, 'DB-RACE-SECOND');
         $workers = [];
 
         try {
@@ -52,9 +53,9 @@ final class StockTransactionsTest extends DatabaseIntegrationTestCase
         $first = $this->product(7);
         $second = $this->product(4);
         $order = $this->order([
-            ['id' => $first->id_produk, 'qty' => 1],
-            ['id_produk' => $first->id_produk, 'quantity' => 2],
-            ['id' => $second->id_produk, 'qty' => 2],
+            ['id' => $first->id_produk, 'name' => $first->nama_produk, 'price' => 12500, 'qty' => 1],
+            ['id' => $first->id_produk, 'name' => $first->nama_produk, 'price' => 12500, 'qty' => 2],
+            ['id' => $second->id_produk, 'name' => $second->nama_produk, 'price' => 12500, 'qty' => 2],
         ]);
         Produk::reduceStockForOrder($order);
         self::assertSame(4, $first->fresh()->stok);
@@ -95,7 +96,7 @@ final class StockTransactionsTest extends DatabaseIntegrationTestCase
     public function test_sale_waiting_for_pos_restock_uses_the_committed_new_quantity(): void
     {
         $product = $this->product(2);
-        $order = $this->order([['id' => $product->id_produk, 'qty' => 4]]);
+        $order = $this->order([['id' => $product->id_produk, 'name' => $product->nama_produk, 'price' => 12500, 'qty' => 4]]);
         $staffId = $this->buyer();
         DB::table('users')->where('user_id', $staffId)->update(['role' => 'admin']);
         $worker = null;
@@ -134,17 +135,25 @@ final class StockTransactionsTest extends DatabaseIntegrationTestCase
     {
         $first = $this->product(8);
         $second = $this->product(1);
-        $secondId = $second->id_produk;
         if ($failure === 'missing') {
             $second->delete();
         }
         $orderNumber = 'DB-ROLLBACK-'.$failure;
 
         try {
-            DB::transaction(function () use ($first, $secondId, $orderNumber): void {
+            DB::transaction(function () use ($first, $second, $orderNumber, $failure): void {
+                // A deleted product cannot be linked from a new detail, so the missing-product
+                // race must be detected while reducing the checkout quantities before insertion.
+                if ($failure === 'missing') {
+                    $this->order([], $orderNumber);
+                    Produk::reduceStockForQuantities([$first->id_produk => 3, $second->id_produk => 2]);
+
+                    return;
+                }
+
                 $order = $this->order([
-                    ['id' => $first->id_produk, 'qty' => 3],
-                    ['id' => $secondId, 'qty' => 2],
+                    ['id' => $first->id_produk, 'name' => $first->nama_produk, 'price' => 12500, 'qty' => 3],
+                    ['id' => $second->id_produk, 'name' => $second->nama_produk, 'price' => 12500, 'qty' => 2],
                 ], $orderNumber);
                 Produk::reduceStockForOrder($order);
             });
@@ -169,8 +178,8 @@ final class StockTransactionsTest extends DatabaseIntegrationTestCase
         $first = $this->product(5);
         $second = $this->product(4);
         $order = $this->order([
-            ['id' => $first->id_produk, 'qty' => 2],
-            ['id' => $second->id_produk, 'qty' => 3],
+            ['id' => $first->id_produk, 'name' => $first->nama_produk, 'price' => 12500, 'qty' => 2],
+            ['id' => $second->id_produk, 'name' => $second->nama_produk, 'price' => 12500, 'qty' => 3],
         ]);
         Produk::reduceStockForOrder($order);
         $failure = new RuntimeException('Abort the enclosing cancellation.');

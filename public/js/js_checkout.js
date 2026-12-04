@@ -642,9 +642,6 @@ window.currentShippingCost = 12000;
         .then(data => {
             Swal.close();
             if (data.success) {
-                // Save cart to zyh_last_order for order success display
-                localStorage.setItem('zyh_last_order', JSON.stringify(localCart));
-
                 // Clear the cart locally immediately since order is created
                 localStorage.removeItem('zyh_cart');
                 if (typeof window.updateHeaderCart === 'function') {

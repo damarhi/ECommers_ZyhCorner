@@ -189,19 +189,13 @@
                         @foreach ($items as $item)
                             <div class="product-item">
                                 <div class="product-thumb">
-                                    @php
-                                        $returnProductThumb = $item['product']->foto_1 ?? $item['product']->gambar ?? null;
-                                    @endphp
-                                    @if ($returnProductThumb)
-                                        <img src="{{ asset('storage/' . $returnProductThumb) }}"
-                                            alt="{{ $item['product']->nama_produk }}">
-                                    @else
-                                        <img src="{{ asset('image/logo_circle.png') }}"
-                                            alt="{{ $item['product']->nama_produk }}">
-                                    @endif
+                                    <img src="{{ $item['img'] }}" alt="{{ $item['name'] }}">
                                 </div>
                                 <div class="product-info">
-                                    <div class="product-name">{{ $item['product']->nama_produk }}</div>
+                                    <div class="product-name">{{ $item['name'] }}</div>
+                                    @if($item['custom_text'] !== null && $item['custom_text'] !== '')
+                                        <div class="product-price-qty">Tulisan: "{{ $item['custom_text'] }}"</div>
+                                    @endif
                                     <div class="product-price-qty">Rp. {{ number_format($item['price'], 0, ',', '.') }} ×
                                         {{ $item['qty'] }}</div>
                                 </div>

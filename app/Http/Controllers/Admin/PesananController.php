@@ -45,9 +45,9 @@ class PesananController extends Controller
             $query->whereIn('order_status', $request->order_status);
         }
 
-        $orders = $query->latest()->paginate(10)->withQueryString();
-        $preloadedProducts = Pesanan::preloadModalContext($orders->items());
-        return view('Admin.kelola_penjualan.orders', compact('orders', 'preloadedProducts'));
+        $orders = $query->with('detailPesanan')->latest()->paginate(10)->withQueryString();
+        Pesanan::preloadModalContext($orders->items());
+        return view('Admin.kelola_penjualan.orders', compact('orders'));
     }
 
     /**
@@ -187,34 +187,9 @@ class PesananController extends Controller
      */
     public function printInvoice($id)
     {
-        $order = Pesanan::findOrFail($id);
-        
-        $items = [];
-        $orderItems = $order->items;
+        $order = Pesanan::with('detailPesanan')->findOrFail($id);
+        $items = $order->itemSnapshots();
 
-        if (is_array($orderItems) && count($orderItems) > 0) {
-            foreach ($orderItems as $item) {
-                $product = Produk::find($item['id'] ?? null);
-                if (!$product) {
-                    $product = new Produk();
-                    $product->id_produk = $item['id'] ?? 0;
-                    $product->nama_produk = $item['name'] ?? 'Product Removed';
-                    $product->harga = $item['price'] ?? 0;
-                    $product->foto_1 = null;
-                }
-                
-                $qty = isset($item['qty']) ? intval($item['qty']) : (isset($item['quantity']) ? intval($item['quantity']) : 1);
-                $price = isset($item['price']) ? floatval($item['price']) : floatval($product->harga);
-                
-                $items[] = [
-                    'name' => $item['name'] ?? $product->nama_produk,
-                    'qty' => $qty,
-                    'price' => $price,
-                    'subtotal' => $price * $qty,
-                    'custom_text' => $item['custom_text'] ?? null,
-                ];
-            }
-        }
         $customerPhone = null;
         $customerAddress = [
             'label' => null,

@@ -265,41 +265,11 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @php
-                                    $modalItems = [];
-                                    $orderItems = $order->items;
-                                    if (is_array($orderItems) && count($orderItems) > 0) {
-                                        foreach ($orderItems as $item) {
-                                            $lookupPid = $item['id'] ?? $item['id_produk'] ?? null;
-                                            $product = ($lookupPid && isset($preloadedProducts) && $preloadedProducts instanceof \Illuminate\Support\Collection)
-                                                ? $preloadedProducts->get((int) $lookupPid)
-                                                : ($lookupPid ? \App\Models\Produk::find($lookupPid) : null);
-                                            if (!$product) {
-                                                $product = new \App\Models\Produk();
-                                                $product->id_produk = $item['id'] ?? 0;
-                                                $product->nama_produk = $item['name'] ?? 'Product Removed';
-                                                $product->harga = $item['price'] ?? 0;
-                                            }
-                                            
-                                            $qty = isset($item['qty']) ? intval($item['qty']) : (isset($item['quantity']) ? intval($item['quantity']) : 1);
-                                            $price = isset($item['price']) ? floatval($item['price']) : floatval($product->harga);
-                                            
-                                            $modalItems[] = [
-                                                'name' => $item['name'] ?? $product->nama_produk,
-                                                'qty' => $qty,
-                                                'price' => $price,
-                                                'subtotal' => $price * $qty,
-                                                'custom_text' => $item['custom_text'] ?? null,
-                                            ];
-                                        }
-                                    }
-                                @endphp
-
-                                @forelse($modalItems as $item)
+                                @forelse($order->itemSnapshots() as $item)
                                 <tr>
                                     <td style="padding: 12px 18px; white-space: normal; word-wrap: break-word;">
                                         <div class="font-weight-500" style="font-size: 13px; color: #0f172a;">{{ $item['name'] }}</div>
-                                        @if(!empty($item['custom_text']))
+                                        @if($item['custom_text'] !== null && $item['custom_text'] !== '')
                                             <div class="badge badge-soft-info mt-1.5 d-inline-flex align-items-center gap-1.5" style="font-size: 11px; font-weight: 500; white-space: normal; text-align: left; max-width: 100%; padding: 3px 8px; border-radius: 4px;">
                                                 <i class="mdi mdi-lead-pencil flex-shrink-0" style="font-size: 12px; line-height: 1;"></i>
                                                 <span>Tulisan: "{{ $item['custom_text'] }}"</span>
