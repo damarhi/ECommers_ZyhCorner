@@ -24,7 +24,7 @@ class ProductManagementTest extends CatalogTestCase
             'product_id' => $product->product_id, 'category_id' => $category->category_id,
             'is_signature' => 1, 'allows_custom_text' => 1, 'max_price' => null, 'expiry_date' => '2026-08-20',
         ]);
-        $this->get(route('product.detail', $product))->assertOk()->assertSee('Butter Croissant')->assertSee('Andalan Zyh Corner');
+        $this->get(route('product.detail', $product))->assertOk()->assertSee('Butter Croissant')->assertSee('Signature Zyh Corner');
     }
 
     public function test_custom_product_has_price_range_no_expiry_and_can_be_converted_to_showcase(): void

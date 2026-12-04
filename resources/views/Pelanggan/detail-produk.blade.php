@@ -102,7 +102,7 @@
                     <div class="pi-category">{{ $product->category->category_name ?? 'Produk' }}</div>
                     @if ($product->is_signature)
                         <span class="signature-badge eyebrow-signature detail-signature-badge">
-                            <i class="fa-solid fa-crown"></i> Andalan Zyh Corner
+                            <i class="fa-solid fa-crown"></i> Signature Zyh Corner
                         </span>
                     @endif
                 </div>
@@ -312,7 +312,7 @@
                                 @if ($rp->is_signature || $rp->stock == 0)
                                     <div class="product-meta-eyebrow mb-1">
                                         @if ($rp->is_signature)
-                                            <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Andalan</span>
+                                            <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Signature</span>
                                         @endif
                                         @if ($rp->stock == 0)
                                             <span class="stock-status-inline">Habis</span>

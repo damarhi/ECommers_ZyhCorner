@@ -192,7 +192,7 @@
                     <div class="product-info">
                         @if ($product->is_signature)
                             <div class="product-meta-eyebrow">
-                                <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Andalan</span>
+                                <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Signature</span>
                             </div>
                         @endif
                         <a href="{{ route('product.detail', $product->product_id) }}"
@@ -261,7 +261,7 @@
                                 @if ($product->is_signature || $product->has_discount)
                                     <div class="product-meta-eyebrow">
                                         @if ($product->is_signature)
-                                            <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Andalan</span>
+                                            <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Signature</span>
                                         @endif
                                         @if ($product->has_discount)
                                             <span class="eyebrow-discount">{{ $product->discount_badge }}</span>
@@ -349,7 +349,7 @@
                                 @if ($product->is_signature || $product->has_discount)
                                     <div class="product-meta-eyebrow">
                                         @if ($product->is_signature)
-                                            <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Andalan</span>
+                                            <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Signature</span>
                                         @endif
                                         @if ($product->has_discount)
                                             <span class="eyebrow-discount">{{ $product->discount_badge }}</span>
@@ -423,7 +423,7 @@
 
             <!-- 3. Zyh Signatures -->
             <div>
-                <h3 class="col-title">Andalan Zyh Corner</h3>
+                <h3 class="col-title">Signature Zyh Corner</h3>
                 <div class="small-product-list">
                     @forelse (($signatureProducts ?? $topRated) as $product)
                         <div class="small-product-card {{ $product->stock == 0 ? 'is-out-of-stock' : '' }} {{ $product->is_signature ? 'is-signature' : '' }} scroll-reveal" style="--reveal-delay: {{ $loop->index * 0.05 }}s;"
@@ -437,7 +437,7 @@
                                 @if ($product->is_signature || $product->has_discount)
                                     <div class="product-meta-eyebrow">
                                         @if ($product->is_signature)
-                                            <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Andalan</span>
+                                            <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Signature</span>
                                         @endif
                                         @if ($product->has_discount)
                                             <span class="eyebrow-discount">{{ $product->discount_badge }}</span>
@@ -504,7 +504,7 @@
                             </div>
                         </div>
                     @empty
-                        <div style="padding: 15px; color: #777; font-size: 13px;">Belum ada produk andalan.</div>
+                        <div style="padding: 15px; color: #777; font-size: 13px;">Belum ada produk signature.</div>
                     @endforelse
                 </div>
             </div>
@@ -634,7 +634,7 @@
                     <div class="product-info">
                         @if ($product->is_signature)
                             <div class="product-meta-eyebrow">
-                                <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Andalan</span>
+                                <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Signature</span>
                             </div>
                         @endif
                         <a href="{{ route('product.detail', $product->product_id) }}"

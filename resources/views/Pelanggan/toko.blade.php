@@ -303,7 +303,7 @@
                         @if ($product->is_signature || $product->stock == 0)
                             <div class="product-meta-eyebrow mb-1">
                                 @if ($product->is_signature)
-                                    <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Andalan</span>
+                                    <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Signature</span>
                                 @endif
                                 @if ($product->stock == 0)
                                     <span class="stock-status-inline">Habis</span>

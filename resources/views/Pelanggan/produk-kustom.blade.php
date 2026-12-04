@@ -290,7 +290,7 @@
                     <div class="product-info">
                         @if ($product->is_signature)
                             <div class="product-meta-eyebrow mb-1">
-                                <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Andalan</span>
+                                <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Signature</span>
                             </div>
                         @endif
                         <a href="{{ route('product.detail', $product->product_id) }}?custom=1"

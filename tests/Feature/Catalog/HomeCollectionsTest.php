@@ -9,7 +9,7 @@ class HomeCollectionsTest extends CatalogTestCase
 {
     public function test_home_is_available_without_products(): void
     {
-        $response = $this->get(route('home'))->assertOk()->assertSee('Andalan Zyh Corner');
+        $response = $this->get(route('home'))->assertOk()->assertSee('Signature Zyh Corner');
         foreach (['featuredProducts', 'hotDeals', 'bestSellers', 'signatureProducts'] as $collection) {
             $this->assertCount(0, $response->viewData($collection));
         }

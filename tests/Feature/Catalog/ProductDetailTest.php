@@ -28,14 +28,14 @@ class ProductDetailTest extends CatalogTestCase
     public function test_signature_identity_is_visible_only_for_curated_product(): void
     {
         $signature = $this->product(['product_name' => 'Royal Velvet Cake', 'is_signature' => true]);
-        $this->get(route('product.detail', $signature))->assertOk()->assertSee('Andalan Zyh Corner');
+        $this->get(route('product.detail', $signature))->assertOk()->assertSee('Signature Zyh Corner');
         $signature->update(['is_signature' => false]);
         $response = $this->get(route('product.detail', $signature))->assertOk()->assertViewHas('product', fn ($product) => ! $product->is_signature);
         $document = new \DOMDocument();
         @$document->loadHTML($response->getContent());
         $panel = (new \DOMXPath($document))->query('//h1/parent::*')->item(0);
         $this->assertNotNull($panel);
-        $this->assertStringNotContainsString('Andalan Zyh Corner', $panel->textContent);
+        $this->assertStringNotContainsString('Signature Zyh Corner', $panel->textContent);
     }
 
     public function test_expired_signature_detail_shows_date_and_empty_stock(): void

@@ -367,7 +367,7 @@
                         <div class="pm-eyebrow-row">
                             <span class="pm-eyebrow" id="pmEyebrow">Kategori Produk</span>
                             <span class="signature-badge eyebrow-signature pm-signature-badge is-hidden" id="pmSignatureBadge" style="display: none !important;">
-                                <i class="fa-solid fa-crown"></i> Andalan Zyh Corner
+                                <i class="fa-solid fa-crown"></i> Signature Zyh Corner
                             </span>
                         </div>
                         <h2 class="pm-title" id="pmName">Nama Produk</h2>
