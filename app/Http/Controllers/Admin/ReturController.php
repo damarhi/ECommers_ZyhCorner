@@ -120,7 +120,7 @@ class ReturController extends Controller
         $file = $request->file('foto_retur') ?? $request->file('photo');
 
         if ($file) {
-            $storedPath = Storage::disk('public')->putFile('uploads/returs', $file);
+            $storedPath = \App\Support\ImageUpload::store($file, 'uploads/returs', $request->hasFile('foto_retur') ? 'foto_retur' : 'photo', 'evidence');
             $data['foto_retur'] = 'storage/' . $storedPath;
         }
 
@@ -133,7 +133,12 @@ class ReturController extends Controller
         $retur->product_name = $data['product_name'];
         $retur->status = $data['status'];
         $retur->foto_retur = $data['foto_retur'] ?? null;
-        $retur->save();
+        try {
+            $retur->save();
+        } catch (\Throwable $error) {
+            $this->deleteReturPhoto($retur->foto_retur);
+            throw $error;
+        }
 
         $returSaved = Retur::findOrFail($retur->id);
 
@@ -198,13 +203,23 @@ class ReturController extends Controller
         }
 
         $file = $request->file('foto_retur') ?? $request->file('photo');
+        $oldPhoto = $retur->foto_retur;
         if ($file) {
-            $this->deleteReturPhoto($retur->foto_retur);
-            $storedPath = Storage::disk('public')->putFile('uploads/returs', $file);
+            $storedPath = \App\Support\ImageUpload::store($file, 'uploads/returs', $request->hasFile('foto_retur') ? 'foto_retur' : 'photo', 'evidence');
             $data['foto_retur'] = 'storage/' . $storedPath;
         }
 
-        $retur->update($data);
+        try {
+            $retur->update($data);
+        } catch (\Throwable $error) {
+            if ($file) {
+                $this->deleteReturPhoto($data['foto_retur']);
+            }
+            throw $error;
+        }
+        if ($file) {
+            $this->deleteReturPhoto($oldPhoto);
+        }
 
         return redirect()->route('returs.index')->with('success', 'Return updated successfully!');
     }

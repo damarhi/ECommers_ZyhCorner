@@ -126,10 +126,7 @@ class CustomerReturnController extends Controller
                 $fotoPath = null;
                 $file = $request->file('foto_retur') ?? $request->file('photo');
                 if ($file) {
-                    $path = Storage::disk('public')->putFile('uploads/returs', $file);
-                    if ($path === false) {
-                        throw new RuntimeException('Foto bukti retur gagal disimpan.');
-                    }
+                    $path = \App\Support\ImageUpload::store($file, 'uploads/returs', $request->hasFile('foto_retur') ? 'foto_retur' : 'photo', 'evidence');
                     $storedRelativePath = $path;
                     $fotoPath = 'storage/' . $storedRelativePath;
                 }
@@ -171,6 +168,9 @@ class CustomerReturnController extends Controller
             }
             if ($e instanceof ModelNotFoundException && $e->getModel() === Pesanan::class) {
                 throw $e;
+            }
+            if ($e instanceof \Illuminate\Validation\ValidationException) {
+                return response()->json(['success' => false, 'message' => $e->getMessage(), 'errors' => $e->errors()], 422);
             }
             Log::error('Customer submitReturn error: ' . $e->getMessage());
             return response()->json([

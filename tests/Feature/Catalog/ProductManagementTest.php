@@ -135,11 +135,11 @@ class ProductManagementTest extends CatalogTestCase
         $product = $update ? $this->product(['foto_1' => 'products/original.jpg']) : null;
         $writes = 0;
         $failingDisk = \Mockery::mock(FilesystemAdapter::class);
-        $failingDisk->shouldReceive('putFileAs')->andReturnUsing(function (...$arguments) use ($disk, $failedWrite, &$writes) {
+        $failingDisk->shouldReceive('put')->andReturnUsing(function (...$arguments) use ($disk, $failedWrite, &$writes) {
             if (++$writes === $failedWrite) {
                 return false;
             }
-            return $disk->putFileAs(...$arguments);
+            return $disk->put(...$arguments);
         });
         $failingDisk->shouldReceive('delete')->andReturnUsing(fn ($paths) => $disk->delete($paths));
         Storage::shouldReceive('disk')->with('public')->andReturn($failingDisk);

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Cassier;
 use App\Models\User;
+use App\Support\ImageUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -28,30 +29,35 @@ class CassierController extends Controller
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|extensions:jpeg,png,jpg,gif,webp|max:2048'
         ]);
 
-        $imagePath = null;
-        if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('cassier_images', 'public');
-        }
-
         $hashedPassword = Hash::make($request->password);
+        $imagePath = $request->hasFile('image')
+            ? ImageUpload::store($request->file('image'), 'cassier_images', 'image', 'avatar')
+            : null;
 
-        DB::transaction(function () use ($request, $imagePath, $hashedPassword) {
-            $user = new User();
-            $user->forceFill([
-                'nama' => $request->name,
-                'email' => $request->email,
-                'password' => $hashedPassword,
-                'role' => 'kasir',
-                'no_hp' => null,
-            ])->save();
-            Cassier::create([
-                'user_id' => $user->user_id,
-                'name' => $request->name,
-                'email' => $request->email,
-                'status' => $request->status,
-                'image' => $imagePath,
-            ]);
-        });
+        try {
+            DB::transaction(function () use ($request, $imagePath, $hashedPassword) {
+                $user = new User();
+                $user->forceFill([
+                    'nama' => $request->name,
+                    'email' => $request->email,
+                    'password' => $hashedPassword,
+                    'role' => 'kasir',
+                    'no_hp' => null,
+                ])->save();
+                Cassier::create([
+                    'user_id' => $user->user_id,
+                    'name' => $request->name,
+                    'email' => $request->email,
+                    'status' => $request->status,
+                    'image' => $imagePath,
+                ]);
+            });
+        } catch (\Throwable $exception) {
+            if ($imagePath !== null) {
+                Storage::disk('public')->delete($imagePath);
+            }
+            throw $exception;
+        }
 
         return redirect()->route('cassiers.index')->with('success', 'Cassier added successfully!');
     }
@@ -71,28 +77,37 @@ class CassierController extends Controller
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|extensions:jpeg,png,jpg,gif,webp|max:2048'
         ]);
 
+        $hashedPassword = $request->filled('password') ? Hash::make($request->password) : null;
         $oldImage = $cassier->image;
-        if ($request->hasFile('image')) {
-            $cassier->image = $request->file('image')->store('cassier_images', 'public');
+        $imagePath = $request->hasFile('image')
+            ? ImageUpload::store($request->file('image'), 'cassier_images', 'image', 'avatar')
+            : null;
+
+        try {
+            DB::transaction(function () use ($request, $cassier, $user, $hashedPassword, $imagePath) {
+                $cassier->name = $request->name;
+                $cassier->email = $request->email;
+                $cassier->status = $request->status;
+                if ($imagePath !== null) {
+                    $cassier->image = $imagePath;
+                }
+                $cassier->save();
+
+                $user->nama = $request->name;
+                $user->email = $request->email;
+                if ($hashedPassword !== null) {
+                    $user->password = $hashedPassword;
+                }
+                $user->save();
+            });
+        } catch (\Throwable $exception) {
+            if ($imagePath !== null) {
+                Storage::disk('public')->delete($imagePath);
+            }
+            throw $exception;
         }
 
-        $hashedPassword = $request->filled('password') ? Hash::make($request->password) : null;
-
-        DB::transaction(function () use ($request, $cassier, $user, $hashedPassword) {
-            $cassier->name = $request->name;
-            $cassier->email = $request->email;
-            $cassier->status = $request->status;
-            $cassier->save();
-
-            $user->nama = $request->name;
-            $user->email = $request->email;
-            if ($hashedPassword !== null) {
-                $user->password = $hashedPassword;
-            }
-            $user->save();
-        });
-
-        if ($request->hasFile('image') && $oldImage) {
+        if ($imagePath !== null && $oldImage) {
             Storage::disk('public')->delete($oldImage);
         }
 

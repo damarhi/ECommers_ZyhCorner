@@ -443,7 +443,7 @@
                                                                onchange="previewEditBanner(event, '{{ $b->id_banner }}')">
                                                         <i class="mdi mdi-image-plus text-primary mb-1" style="font-size: 26px; display: block;"></i>
                                                         <div class="fw-semibold text-dark" style="font-size: 11.5px;">Pilih atau seret gambar baru</div>
-                                                        <small class="text-muted d-block mt-0.5" style="font-size: 10.5px;">Maks. 4MB (JPG, PNG, WEBP)</small>
+                                                        <small class="text-muted d-block mt-0.5" style="font-size: 10.5px;">Maks. 10 MB (JPG, PNG, WEBP)</small>
                                                     </div>
                                                     <small class="text-muted mt-2 d-block" style="font-size: 10.5px; line-height: 1.4;">
                                                         <i class="mdi mdi-information-outline me-0.5 text-muted"></i> Kosongkan bila gambar tidak ingin diubah.
@@ -644,7 +644,7 @@
                                                onchange="previewAddBanner(event)" required>
                                         <i class="mdi mdi-cloud-upload text-success mb-1" style="font-size: 26px; display: block;"></i>
                                         <div class="fw-semibold text-dark" style="font-size: 11.5px;">Pilih atau seret gambar banner</div>
-                                        <small class="text-muted d-block mt-0.5" style="font-size: 10.5px;">Maks. 4MB (JPG, PNG, WEBP)</small>
+                                        <small class="text-muted d-block mt-0.5" style="font-size: 10.5px;">Maks. 10 MB (JPG, PNG, WEBP)</small>
                                     </div>
                                     <small class="text-muted mt-2 d-block" style="font-size: 10.5px; line-height: 1.4;">
                                         <i class="mdi mdi-information-outline me-0.5 text-muted"></i> Disarankan gambar lanskap horizontal (16:9).

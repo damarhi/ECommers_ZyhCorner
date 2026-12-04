@@ -182,27 +182,30 @@ class CustomerSettingsController extends Controller
 
         if ($request->hasFile('avatar')) {
             $file = $request->file('avatar');
+            $oldAvatar = $user->avatar;
+            $storedPath = \App\Support\ImageUpload::store($file, 'uploads/avatars', 'avatar', 'avatar');
+            $avatarPath = 'storage/' . $storedPath;
+            try {
+                $user->update(['avatar' => $avatarPath]);
+            } catch (\Throwable $error) {
+                Storage::disk('public')->delete($storedPath);
+                throw $error;
+            }
 
             // Delete old avatar safely if exists and not default static asset
-            if (!empty($user->avatar)) {
-                if (str_starts_with($user->avatar, 'storage/')) {
-                    $oldDiskPath = substr($user->avatar, 8);
+            if (!empty($oldAvatar)) {
+                if (str_starts_with($oldAvatar, 'storage/')) {
+                    $oldDiskPath = substr($oldAvatar, 8);
                     if ($oldDiskPath !== '' && Storage::disk('public')->exists($oldDiskPath)) {
                         Storage::disk('public')->delete($oldDiskPath);
                     }
-                } elseif (str_starts_with($user->avatar, 'uploads/avatars/') && !str_contains($user->avatar, '..')) {
-                    $oldFullPath = public_path($user->avatar);
+                } elseif (str_starts_with($oldAvatar, 'uploads/avatars/') && !str_contains($oldAvatar, '..')) {
+                    $oldFullPath = public_path($oldAvatar);
                     if (is_file($oldFullPath)) {
                         @unlink($oldFullPath);
                     }
                 }
             }
-
-            $storedPath = Storage::disk('public')->putFile('uploads/avatars', $file);
-            $avatarPath = 'storage/' . $storedPath;
-            $user->update([
-                'avatar' => $avatarPath,
-            ]);
 
             return response()->json([
                 'success' => true,

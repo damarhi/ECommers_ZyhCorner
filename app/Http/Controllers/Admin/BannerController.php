@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Banner;
+use App\Support\ImageUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -64,20 +65,23 @@ class BannerController extends Controller
         $validated = $request->validate([
             'judul_banner' => 'required|string|max:255',
             'subjudul' => 'nullable|string|max:255',
-            'gambar_banner' => 'required|image|mimes:jpeg,png,jpg,gif,webp|extensions:jpeg,png,jpg,gif,webp|max:4096',
+            'gambar_banner' => 'required|image|mimes:jpeg,png,jpg,gif,webp|extensions:jpeg,png,jpg,gif,webp|max:10240',
             'posisi_banner' => 'required|in:home_hero,shop_header,custom_header,popup_promo',
             'link_url' => ['nullable', 'string', 'max:255', $this->safeBannerLinkRule()],
             'urutan' => 'nullable|integer|min:0',
             'status' => 'required|in:Aktif,Nonaktif',
         ]);
 
-        if ($request->hasFile('gambar_banner')) {
-            $validated['gambar_banner'] = $request->file('gambar_banner')->store('banners', 'public');
-        }
-
         $validated['urutan'] = $validated['urutan'] ?? 0;
 
-        Banner::create($validated);
+        $path = ImageUpload::store($request->file('gambar_banner'), 'banners', 'gambar_banner', 'banner');
+        $validated['gambar_banner'] = $path;
+        try {
+            Banner::create($validated);
+        } catch (\Throwable $exception) {
+            Storage::disk('public')->delete($path);
+            throw $exception;
+        }
 
         return redirect()->route('banners.index')->with('success', 'Banner berhasil ditambahkan.');
     }
@@ -87,23 +91,35 @@ class BannerController extends Controller
         $validated = $request->validate([
             'judul_banner' => 'required|string|max:255',
             'subjudul' => 'nullable|string|max:255',
-            'gambar_banner' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|extensions:jpeg,png,jpg,gif,webp|max:4096',
+            'gambar_banner' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|extensions:jpeg,png,jpg,gif,webp|max:10240',
             'posisi_banner' => 'required|in:home_hero,shop_header,custom_header,popup_promo',
             'link_url' => ['nullable', 'string', 'max:255', $this->safeBannerLinkRule()],
             'urutan' => 'nullable|integer|min:0',
             'status' => 'required|in:Aktif,Nonaktif',
         ]);
 
+        $oldPath = $banner->gambar_banner;
+        $path = null;
+        unset($validated['gambar_banner']);
         if ($request->hasFile('gambar_banner')) {
-            if ($banner->gambar_banner && Storage::disk('public')->exists($banner->gambar_banner)) {
-                Storage::disk('public')->delete($banner->gambar_banner);
-            }
-            $validated['gambar_banner'] = $request->file('gambar_banner')->store('banners', 'public');
+            $path = ImageUpload::store($request->file('gambar_banner'), 'banners', 'gambar_banner', 'banner');
+            $validated['gambar_banner'] = $path;
         }
 
         $validated['urutan'] = $validated['urutan'] ?? 0;
 
-        $banner->update($validated);
+        try {
+            $banner->update($validated);
+        } catch (\Throwable $exception) {
+            if ($path !== null) {
+                Storage::disk('public')->delete($path);
+            }
+            throw $exception;
+        }
+
+        if ($path !== null && $oldPath) {
+            Storage::disk('public')->delete($oldPath);
+        }
 
         return redirect()->route('banners.index')->with('success', 'Banner berhasil diperbarui.');
     }

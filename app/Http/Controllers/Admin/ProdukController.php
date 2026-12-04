@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Produk;
 use App\Models\Kategori;
 use App\Services\SalesReportService;
+use App\Support\ImageUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -241,12 +242,10 @@ class ProdukController extends Controller
     {
         foreach (['foto_1', 'foto_2', 'foto_3', 'foto_4'] as $photo) {
             if (!$request->hasFile($photo)) {
+                unset($attributes[$photo]);
                 continue;
             }
-            $path = $request->file($photo)->store('products', 'public');
-            if (!is_string($path) || $path === '') {
-                throw new \RuntimeException('Foto produk gagal disimpan.');
-            }
+            $path = ImageUpload::store($request->file($photo), 'products', $photo);
             $newPhotos[] = $path;
             $attributes[$photo] = $path;
         }

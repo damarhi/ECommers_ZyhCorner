@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\StoreSetting;
+use App\Support\ImageUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -53,23 +54,35 @@ class AdminSettingsController extends Controller
 
         $oldPhoto = $admin->foto;
         $oldAvatar = $admin->avatar;
+        $storedProfile = null;
         if ($request->hasFile('foto')) {
-            $storedProfile = $request->file('foto')->store('profiles', 'public');
+            $storedProfile = ImageUpload::store($request->file('foto'), 'profiles', 'foto', 'avatar');
             $validated['avatar'] = 'storage/' . $storedProfile;
         }
         unset($validated['foto']);
 
-        DB::transaction(function () use ($admin, $validated, $existingCassier) {
-            $admin->update($validated);
-            if ($existingCassier) {
-                $existingCassier->update([
-                    'name' => $validated['nama'],
-                    'email' => $validated['email'],
-                ]);
+        $syncStorePhone = $admin->role === 'admin' && !empty($validated['no_hp']);
+        try {
+            DB::transaction(function () use ($admin, $validated, $existingCassier, $syncStorePhone) {
+                $admin->update($validated);
+                if ($existingCassier) {
+                    $existingCassier->update([
+                        'name' => $validated['nama'],
+                        'email' => $validated['email'],
+                    ]);
+                }
+                if ($syncStorePhone) {
+                    StoreSetting::set('store_phone', $validated['no_hp'], 'Nomor WhatsApp / Telepon', 'contact');
+                }
+            });
+        } catch (\Throwable $exception) {
+            if ($storedProfile !== null) {
+                Storage::disk('public')->delete($storedProfile);
             }
-        });
+            throw $exception;
+        }
 
-        if ($request->hasFile('foto')) {
+        if ($storedProfile !== null) {
             if ($oldPhoto && Storage::disk('public')->exists($oldPhoto)) {
                 Storage::disk('public')->delete($oldPhoto);
             } elseif ($oldAvatar && str_starts_with($oldAvatar, 'uploads/avatars/') && !str_contains($oldAvatar, '..') && is_file(public_path($oldAvatar))) {
@@ -77,8 +90,7 @@ class AdminSettingsController extends Controller
             }
         }
 
-        if ($admin->role === 'admin' && !empty($validated['no_hp'])) {
-            StoreSetting::set('store_phone', $validated['no_hp'], 'Nomor WhatsApp / Telepon', 'contact');
+        if ($syncStorePhone) {
             session(['store_phone' => $validated['no_hp']]);
         }
 

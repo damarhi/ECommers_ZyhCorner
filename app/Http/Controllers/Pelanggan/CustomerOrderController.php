@@ -304,10 +304,7 @@ class CustomerOrderController extends Controller
                 if ($request->hasFile('bukti_pembayaran')) {
                     $oldProof = $order->bukti_pembayaran;
 
-                    $path = $request->file('bukti_pembayaran')->store('bukti_pembayaran', 'public');
-                    if (!$path) {
-                        throw new \RuntimeException('Gagal menyimpan berkas bukti pembayaran.');
-                    }
+                    $path = \App\Support\ImageUpload::store($request->file('bukti_pembayaran'), 'bukti_pembayaran', 'bukti_pembayaran', 'evidence');
 
                     $order->update([
                         'bukti_pembayaran' => $path,

@@ -151,7 +151,7 @@ class BannerManagementTest extends CatalogTestCase
     {
         $this->admin();
         $this->postJson(route('banners.store'), $this->bannerInput())->assertUnprocessable()->assertJsonValidationErrors('gambar_banner');
-        foreach ([UploadedFile::fake()->create('shell.php', 1, 'application/x-php'), UploadedFile::fake()->image('large.jpg')->size(4097)] as $file) {
+        foreach ([UploadedFile::fake()->create('shell.php', 1, 'application/x-php'), UploadedFile::fake()->image('large.jpg')->size(10241)] as $file) {
             $this->post(route('banners.store'), $this->bannerInput(['gambar_banner' => $file]))->assertSessionHasErrors('gambar_banner');
         }
         $this->assertDatabaseCount('banners', 0);

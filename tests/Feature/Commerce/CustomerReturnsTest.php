@@ -118,7 +118,7 @@ class CustomerReturnsTest extends CommerceTestCase
         $order = $this->order($owner, ['order_status' => 'selesai']);
         $publicDisk = Storage::disk('public');
         $failingDisk = Mockery::mock(FilesystemAdapter::class);
-        $write = $failingDisk->shouldReceive('putFile')->once();
+        $write = $failingDisk->shouldReceive('put')->once();
         if ($failure === 'false') {
             $write->andReturn(false);
         } else {
