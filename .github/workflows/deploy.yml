@@ -1,0 +1,57 @@
+name: Deploy Laravel ke cPanel Rumahweb
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout kode terbaru
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js & Build Vite Assets
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci && npm run build
+
+      - name: Upload file Laravel ke clone_PA_ZYHCORNER
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: /clone_PA_ZYHCORNER/
+          state-name: .ftp-deploy-sync-state-app.json
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            .env
+            .env.*
+            node_modules/**
+            vendor/**
+            public/**
+            storage/**
+
+      - name: Upload isi folder public & build ke public_html
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          local-dir: ./public/
+          server-dir: /public_html/
+          state-name: .ftp-deploy-sync-state-public.json
+          exclude: |
+            index.php
+            .htaccess
+            php.ini
+            .user.ini
+            uploads/**
+            cgi-bin/**
+            .well-known/**
