@@ -244,27 +244,38 @@ body {
 }
 
 .sidebar .nav > .nav-item.nav-dropdown.active > .nav-link .menu-title,
+.sidebar .nav > .nav-item.nav-dropdown.parent-active > .nav-link .menu-title,
+.sidebar .nav > .nav-item.nav-dropdown > .nav-link[aria-expanded="true"] .menu-title {
+    color: #FFFFFF !important;
+    font-family: "ubuntu-medium", sans-serif !important;
+    font-weight: 500 !important;
+}
+
 .sidebar .nav > .nav-item.nav-dropdown.active > .nav-link i.menu-icon,
 .sidebar .nav > .nav-item.nav-dropdown.active > .nav-link i.menu-arrow,
-.sidebar .nav > .nav-item.nav-dropdown.parent-active > .nav-link .menu-title,
 .sidebar .nav > .nav-item.nav-dropdown.parent-active > .nav-link i.menu-icon,
 .sidebar .nav > .nav-item.nav-dropdown.parent-active > .nav-link i.menu-arrow,
-.sidebar .nav > .nav-item.nav-dropdown > .nav-link[aria-expanded="true"] .menu-title,
 .sidebar .nav > .nav-item.nav-dropdown > .nav-link[aria-expanded="true"] i.menu-icon,
 .sidebar .nav > .nav-item.nav-dropdown > .nav-link[aria-expanded="true"] i.menu-arrow {
     color: #FFFFFF !important;
+    font-weight: normal !important;
 }
 
-/* Active Submenu: color & weight change only, no background highlight */
+/* Active Submenu: match parent menu white color & crisp medium weight, no background highlight */
 .sidebar .nav.sub-menu .nav-item.active > .nav-link {
     background: transparent !important;
     color: #FFFFFF !important;
 }
 
-.sidebar .nav.sub-menu .nav-item.active > .nav-link .menu-title,
+.sidebar .nav.sub-menu .nav-item.active > .nav-link .menu-title {
+    color: #FFFFFF !important;
+    font-family: "ubuntu-medium", sans-serif !important;
+    font-weight: 500 !important;
+}
+
 .sidebar .nav.sub-menu .nav-item.active > .nav-link i.menu-icon {
     color: #FFFFFF !important;
-    font-weight: 600 !important;
+    font-weight: normal !important;
 }
 
 /* Prevent default nav-item backgrounds */
@@ -289,7 +300,8 @@ body {
 /* Active sub-menu legacy selector fallback */
 .sidebar .nav.sub-menu .nav-item .nav-link.text-primary {
     color: #FFFFFF !important;
-    font-weight: 600;
+    font-family: "ubuntu-medium", sans-serif !important;
+    font-weight: 500 !important;
 }
 
 /* ==========================================================================

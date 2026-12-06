@@ -30,6 +30,14 @@ test('sidebar hides submenus in dropdowns by default and uses accordion switchin
     await expect(sidebar.locator('#menu-penjualan')).toHaveClass(/show/);
     await expect(penjualanToggle).toHaveAttribute('aria-expanded', 'true');
     await expect(sidebar.locator('a[href$="/admin/orders"]')).toBeVisible();
+    const dataPenjualanLink = sidebar.locator('#menu-penjualan a[href$="/admin/all-sales"]');
+    await expect(dataPenjualanLink).toContainText('Data Penjualan');
+    const fitsInSidebar = await page.evaluate(() => {
+        const sidebarRect = document.querySelector('#sidebar').getBoundingClientRect();
+        const titleRect = document.querySelector('#menu-penjualan a[href$="/admin/all-sales"] .menu-title').getBoundingClientRect();
+        return titleRect.right <= sidebarRect.right;
+    });
+    expect(fitsInSidebar).toBe(true);
 
     await produkToggle.click();
     await expect(sidebar.locator('#menu-produk')).toHaveClass(/show/);
@@ -57,26 +65,39 @@ test('opening a submenu page auto-opens its dropdown and keeps active submenu hi
     await expect(sidebar.locator('#menu-penjualan')).not.toHaveClass(/show/);
     await expect(sidebar.locator('#menu-produk')).not.toHaveClass(/show/);
 
-    // Active submenu changes text & icon color without background highlight box
+    // Active submenu matches parent menu white color & crisp medium weight without background highlight
     const colors = await page.evaluate(() => {
         const sub = document.querySelector('#menu-akun .nav-item.active > .nav-link');
         const subTitle = document.querySelector('#menu-akun .nav-item.active > .nav-link .menu-title');
         const subIcon = document.querySelector('#menu-akun .nav-item.active > .nav-link i.menu-icon');
         const inactiveSub = document.querySelector('#menu-akun .nav-item:not(.active) > .nav-link');
         const parent = document.querySelector('a[href="#menu-akun"]');
+        const parentTitle = document.querySelector('a[href="#menu-akun"] .menu-title');
+        const parentIcon = document.querySelector('a[href="#menu-akun"] i.menu-icon');
         return {
             subBg: getComputedStyle(sub).backgroundColor,
             subColor: getComputedStyle(subTitle).color,
             subIconColor: getComputedStyle(subIcon).color,
+            subFont: getComputedStyle(subTitle).fontFamily,
             subWeight: getComputedStyle(subTitle).fontWeight,
+            subIconWeight: getComputedStyle(subIcon).fontWeight,
             inactiveColor: getComputedStyle(inactiveSub).color,
             parentBg: getComputedStyle(parent).backgroundColor,
+            parentColor: getComputedStyle(parentTitle).color,
+            parentIconColor: getComputedStyle(parentIcon).color,
+            parentFont: getComputedStyle(parentTitle).fontFamily,
+            parentWeight: getComputedStyle(parentTitle).fontWeight,
+            parentIconWeight: getComputedStyle(parentIcon).fontWeight,
         };
     });
     expect(colors.subBg).toBe('rgba(0, 0, 0, 0)');
+    expect(colors.subColor).toBe(colors.parentColor);
+    expect(colors.subIconColor).toBe(colors.parentIconColor);
+    expect(colors.subFont).toBe(colors.parentFont);
+    expect(colors.subWeight).toBe(colors.parentWeight);
+    expect(colors.subIconWeight).toBe(colors.parentIconWeight);
     expect(colors.subColor).toBe('rgb(255, 255, 255)');
-    expect(colors.subIconColor).toBe('rgb(255, 255, 255)');
-    expect(Number(colors.subWeight)).toBeGreaterThanOrEqual(600);
+    expect(colors.subWeight).toBe('500');
     expect(colors.inactiveColor).toBe('rgba(255, 255, 255, 0.58)');
     expect(colors.parentBg).toBe('rgba(255, 255, 255, 0.05)');
 

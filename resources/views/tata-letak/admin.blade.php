@@ -264,7 +264,7 @@
                                 </li>
                                 <li class="nav-item {{ $isAllSalesActive ? 'active' : '' }}">
                                     <a class="nav-link" href="{{ url('admin/all-sales') }}">
-                                        <span class="menu-title">{{ $isCashierSidebar ? 'Riwayat Transaksi' : 'Data Seluruh Penjualan' }}</span>
+                                        <span class="menu-title">{{ $isCashierSidebar ? 'Riwayat Transaksi' : 'Data Penjualan' }}</span>
                                         <i class="mdi mdi-chart-line menu-icon"></i>
                                     </a>
                                 </li>
