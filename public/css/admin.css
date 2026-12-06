@@ -160,7 +160,7 @@ body {
 }
 
 .sidebar .nav.sub-menu .nav-item .nav-link {
-    color: rgba(255, 255, 255, 0.72) !important;
+    color: rgba(255, 255, 255, 0.58) !important;
     font-size: 13.5px;
 }
 
@@ -168,7 +168,8 @@ body {
     content: none !important;
 }
 
-.sidebar .nav.sub-menu .nav-item .nav-link:hover {
+.sidebar .nav.sub-menu .nav-item .nav-link:hover,
+.sidebar .nav.sub-menu .nav-item .nav-link:hover i.menu-icon {
     color: #FFFFFF !important;
 }
 
@@ -186,6 +187,7 @@ body {
     margin-right: auto !important;
     margin-left: 0 !important;
     font-weight: 500;
+    white-space: nowrap !important;
 }
 
 .sidebar .nav .nav-item .nav-link i.menu-arrow {
@@ -205,14 +207,15 @@ body {
 }
 
 .sidebar .nav.sub-menu .nav-item .nav-link {
-    padding: 9px 14px 9px 32px !important;
+    padding: 9px 12px 9px 28px !important;
     margin: 0 8px 2px 8px !important;
     border-radius: 8px !important;
 }
 
 .sidebar .nav.sub-menu .nav-item .nav-link i.menu-icon {
+    color: rgba(255, 255, 255, 0.48) !important;
     font-size: 16px !important;
-    margin-right: 11px !important;
+    margin-right: 10px !important;
 }
 
 .sidebar .nav.sub-menu .nav-item .nav-link .menu-title {
@@ -220,7 +223,7 @@ body {
     font-weight: 500;
 }
 
-/* Active State (Top-level direct links & active submenu items) */
+/* Active State (Top-level direct links) */
 .sidebar .nav .nav-item.active > .nav-link {
     background: rgba(255, 255, 255, 0.12) !important;
     color: #FFFFFF !important;
@@ -232,7 +235,7 @@ body {
     color: #FFFFFF !important;
 }
 
-/* Parent Dropdown Active / Expanded State: keep emphasis subtle so active submenu pill stands out */
+/* Parent Dropdown Active / Expanded State: subtle tint */
 .sidebar .nav > .nav-item.nav-dropdown.active > .nav-link,
 .sidebar .nav > .nav-item.nav-dropdown.parent-active > .nav-link,
 .sidebar .nav > .nav-item.nav-dropdown > .nav-link[aria-expanded="true"] {
@@ -252,9 +255,9 @@ body {
     color: #FFFFFF !important;
 }
 
-/* Active Submenu Highlight Pill */
+/* Active Submenu: color & weight change only, no background highlight */
 .sidebar .nav.sub-menu .nav-item.active > .nav-link {
-    background: rgba(255, 255, 255, 0.14) !important;
+    background: transparent !important;
     color: #FFFFFF !important;
 }
 
@@ -275,9 +278,12 @@ body {
 }
 
 /* Hover State */
-.sidebar .nav .nav-item:not(.active):not(.parent-active):hover > .nav-link,
-.sidebar .nav.sub-menu .nav-item:not(.active):hover > .nav-link {
+.sidebar .nav .nav-item:not(.active):not(.parent-active):hover > .nav-link {
     background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.sidebar .nav.sub-menu .nav-item:not(.active):hover > .nav-link {
+    background: rgba(255, 255, 255, 0.05) !important;
 }
 
 /* Active sub-menu legacy selector fallback */

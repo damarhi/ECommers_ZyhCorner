@@ -22,7 +22,7 @@
     <!-- End layout styles -->
     <link rel="shortcut icon" href="{{ asset('image/logo_circle.png') }}" type="image/png" />
     <!-- Custom Styles -->
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/admin.css') }}?v={{ file_exists(public_path('css/admin.css')) ? filemtime(public_path('css/admin.css')) : '1' }}">
     @yield('styles')
 </head>
 
