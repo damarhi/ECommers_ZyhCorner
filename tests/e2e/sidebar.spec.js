@@ -25,6 +25,26 @@ test('sidebar hides submenus in dropdowns by default and uses accordion switchin
     await expect(sidebar.locator('a[href$="/admin/messages"]')).toBeVisible();
     await expect(sidebar.locator('a[href$="/admin/banners"]')).toBeVisible();
 
+    // Ensure all dropdown "<" arrows align on the exact same right column without overflow
+    const arrowMetrics = await page.evaluate(() => ['#menu-penjualan', '#menu-produk', '#menu-akun'].map(id => {
+        const a = document.querySelector(`a[href="${id}"]`);
+        const ar = a.querySelector('.menu-arrow');
+        return {
+            id,
+            aLeft: a.getBoundingClientRect().left,
+            aRight: a.getBoundingClientRect().right,
+            arLeft: ar.getBoundingClientRect().left,
+            arRight: ar.getBoundingClientRect().right,
+        };
+    }));
+    const first = arrowMetrics[0];
+    for (const metric of arrowMetrics) {
+        expect(Math.abs(metric.aRight - first.aRight)).toBeLessThanOrEqual(1);
+        expect(Math.abs(metric.arLeft - first.arLeft)).toBeLessThanOrEqual(1);
+        expect(Math.abs(metric.arRight - first.arRight)).toBeLessThanOrEqual(1);
+        expect(metric.arRight).toBeLessThanOrEqual(metric.aRight);
+    }
+
     // Opening one dropdown shows its submenus; opening another collapses the first (accordion)
     await penjualanToggle.click();
     await expect(sidebar.locator('#menu-penjualan')).toHaveClass(/show/);
@@ -144,6 +164,7 @@ test('collapsed icon-only sidebar hides all labels including d-flex titles, cent
     const sidebar = page.locator('#sidebar');
     await page.locator('[data-toggle="minimize"]').click();
     await expect(page.locator('body')).toHaveClass(/sidebar-icon-only/);
+    await expect(sidebar).toHaveCSS('width', '70px');
 
     // Ensure no menu-title (including d-flex items like Kelola Penjualan and Pesan Kontak) bleeds out
     await expect(sidebar.locator('a[href="#menu-penjualan"] > .menu-title')).toBeHidden();

@@ -126,13 +126,17 @@ body {
     padding-top: 24px !important;
 }
 
+.sidebar .nav > .nav-item {
+    padding: 0 12px !important;
+}
+
 /* Sidebar Text */
 .sidebar .nav .nav-item .nav-link {
     color: rgba(255, 255, 255, 0.75) !important;
     display: flex !important;
     align-items: center !important;
-    margin: 0 8px 2px 8px !important;
-    padding: 11px 16px !important;
+    margin: 0 4px 2px 4px !important;
+    padding: 11px 14px !important;
     border-radius: 8px !important;
     white-space: nowrap !important;
     transition: all 0.2s ease;
@@ -177,14 +181,18 @@ body {
 .sidebar .nav .nav-item .nav-link i.menu-icon {
     font-size: 19px !important;
     order: 1 !important;
-    margin-right: 14px !important;
+    margin-right: 12px !important;
     margin-left: 0 !important;
+    flex-shrink: 0 !important;
 }
 
 .sidebar .nav .nav-item .nav-link .menu-title {
     font-size: 14px !important;
     order: 2 !important;
-    margin-right: auto !important;
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    margin-right: 0 !important;
     margin-left: 0 !important;
     font-weight: 500;
     white-space: nowrap !important;
@@ -192,7 +200,8 @@ body {
 
 .sidebar .nav .nav-item .nav-link i.menu-arrow {
     order: 3 !important;
-    margin-left: 10px !important;
+    margin-left: 8px !important;
+    flex-shrink: 0 !important;
     font-size: 16px !important;
     line-height: 1 !important;
     transition: transform 0.2s ease, color 0.2s ease;
@@ -206,9 +215,13 @@ body {
     margin-bottom: 4px !important;
 }
 
+.sidebar .nav.sub-menu .nav-item {
+    padding: 0 !important;
+}
+
 .sidebar .nav.sub-menu .nav-item .nav-link {
-    padding: 9px 12px 9px 28px !important;
-    margin: 0 8px 2px 8px !important;
+    padding: 9px 14px 9px 36px !important;
+    margin: 0 4px 2px 4px !important;
     border-radius: 8px !important;
 }
 
@@ -1447,6 +1460,10 @@ label {
     }
 
     /* Center icons cleanly within the 70px collapsed rail */
+    .sidebar-icon-only .sidebar .nav > .nav-item {
+        padding: 0 !important;
+    }
+
     .sidebar-icon-only .sidebar .nav > .nav-item > .nav-link {
         display: flex !important;
         align-items: center !important;
