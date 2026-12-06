@@ -191,6 +191,25 @@
                         $sidebarUnreadCount = $sidebarUnreadCount ?? 0;
                         $unconfirmedNotifications = $unconfirmedNotifications ?? 0;
                         $returnNotifications = $returnNotifications ?? 0;
+                        $salesNotificationCount = $unconfirmedNotifications + $returnNotifications;
+
+                        $isOrdersActive = Request::is('admin/orders*');
+                        $isPosActive = Request::is('admin/pos*');
+                        $isRetursActive = Request::is('admin/returs*');
+                        $isAllSalesActive = Request::is('admin/all-sales*');
+                        $isPenjualanActive = $isOrdersActive || $isPosActive || $isRetursActive || $isAllSalesActive;
+
+                        $isProductsShowcaseActive = Request::is('admin/products') || (Request::is('admin/products*') && !Request::is('admin/custom-products*') && !Request::is('admin/discounts*') && !Request::is('admin/expired-products*'));
+                        $isCustomProductsActive = Request::is('admin/custom-products*');
+                        $isCategoriesActive = Request::is('admin/categories*');
+                        $isDiscountsActive = Request::is('admin/discounts*');
+                        $isExpiredProductsActive = Request::is('admin/expired-products*');
+                        $isProdukActive = $isProductsShowcaseActive || $isCustomProductsActive || $isCategoriesActive || $isDiscountsActive || $isExpiredProductsActive;
+
+                        $isCustomersActive = Request::is('admin/customers*');
+                        $isCassiersActive = Request::is('admin/cassiers*');
+                        $isSettingsActive = Request::is('admin/settings*');
+                        $isAkunActive = $isCustomersActive || $isCassiersActive || $isSettingsActive;
                     @endphp
 
                     <li class="nav-item {{ Request::is('admin/dashboard') ? 'active' : '' }}">
@@ -200,86 +219,108 @@
                         </a>
                     </li>
 
-                    <!-- Kelola Penjualan -->
-                    <li class="nav-category-header">Kelola Penjualan</li>
-
-                    <li class="nav-item {{ Request::is('admin/orders*') ? 'active' : '' }}">
-                        <a class="nav-link" href="{{ url('admin/orders') }}">
-                            <span class="menu-title d-flex align-items-center justify-content-between w-100 pe-2">
-                                <span>Pesanan Online</span>
-                                @if($unconfirmedNotifications > 0)
-                                    <span class="badge bg-warning text-dark rounded-pill px-2 py-1" style="font-size: 10px;">{{ $unconfirmedNotifications }}</span>
+                    <!-- Kelola Penjualan (Dropdown) -->
+                    <li class="nav-item nav-dropdown {{ $isPenjualanActive ? 'parent-active' : '' }}">
+                        <a class="nav-link" data-bs-toggle="collapse" href="#menu-penjualan"
+                            aria-expanded="{{ $isPenjualanActive ? 'true' : 'false' }}" aria-controls="menu-penjualan">
+                            <span class="menu-title d-flex align-items-center justify-content-between w-100 pe-1">
+                                <span>Kelola Penjualan</span>
+                                @if($salesNotificationCount > 0)
+                                    <span class="badge bg-warning text-dark rounded-pill px-2 py-1" style="font-size: 10px;">{{ $salesNotificationCount }}</span>
                                 @endif
                             </span>
-                            <i class="mdi mdi-shopping menu-icon"></i>
+                            <i class="menu-arrow"></i>
+                            <i class="mdi mdi-cash-multiple menu-icon"></i>
                         </a>
+                        <div class="collapse {{ $isPenjualanActive ? 'show' : '' }}" id="menu-penjualan">
+                            <ul class="nav flex-column sub-menu">
+                                <li class="nav-item {{ $isOrdersActive ? 'active' : '' }}">
+                                    <a class="nav-link" href="{{ url('admin/orders') }}">
+                                        <span class="menu-title d-flex align-items-center justify-content-between w-100 pe-2">
+                                            <span>Pesanan Online</span>
+                                            @if($unconfirmedNotifications > 0)
+                                                <span class="badge bg-warning text-dark rounded-pill px-2 py-1" style="font-size: 10px;">{{ $unconfirmedNotifications }}</span>
+                                            @endif
+                                        </span>
+                                        <i class="mdi mdi-shopping menu-icon"></i>
+                                    </a>
+                                </li>
+                                <li class="nav-item {{ $isPosActive ? 'active' : '' }}">
+                                    <a class="nav-link" href="{{ url('admin/pos') }}">
+                                        <span class="menu-title">Kasir Toko</span>
+                                        <i class="mdi mdi-cash-register menu-icon"></i>
+                                    </a>
+                                </li>
+                                <li class="nav-item {{ $isRetursActive ? 'active' : '' }}">
+                                    <a class="nav-link" href="{{ url('admin/returs') }}">
+                                        <span class="menu-title d-flex align-items-center justify-content-between w-100 pe-2">
+                                            <span>Retur Produk</span>
+                                            @if($returnNotifications > 0)
+                                                <span class="badge bg-danger rounded-pill px-2 py-1 text-white" style="font-size: 10px;">{{ $returnNotifications }}</span>
+                                            @endif
+                                        </span>
+                                        <i class="mdi mdi-keyboard-backspace menu-icon"></i>
+                                    </a>
+                                </li>
+                                <li class="nav-item {{ $isAllSalesActive ? 'active' : '' }}">
+                                    <a class="nav-link" href="{{ url('admin/all-sales') }}">
+                                        <span class="menu-title">{{ $isCashierSidebar ? 'Riwayat Transaksi' : 'Data Seluruh Penjualan' }}</span>
+                                        <i class="mdi mdi-chart-line menu-icon"></i>
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
-                    <li class="nav-item {{ Request::is('admin/pos*') ? 'active' : '' }}">
-                        <a class="nav-link" href="{{ url('admin/pos') }}">
-                            <span class="menu-title">Kasir Toko</span>
-                            <i class="mdi mdi-cash-register menu-icon"></i>
+
+                    <!-- Kelola Data Produk / Operasional Etalase (Dropdown) -->
+                    <li class="nav-item nav-dropdown {{ $isProdukActive ? 'parent-active' : '' }}">
+                        <a class="nav-link" data-bs-toggle="collapse" href="#menu-produk"
+                            aria-expanded="{{ $isProdukActive ? 'true' : 'false' }}" aria-controls="menu-produk">
+                            <span class="menu-title">{{ $isCashierSidebar ? 'Operasional Etalase' : 'Kelola Data Produk' }}</span>
+                            <i class="menu-arrow"></i>
+                            <i class="mdi mdi-package-variant-closed menu-icon"></i>
                         </a>
-                    </li>
-                    <li class="nav-item {{ Request::is('admin/returs*') ? 'active' : '' }}">
-                        <a class="nav-link" href="{{ url('admin/returs') }}">
-                            <span class="menu-title d-flex align-items-center justify-content-between w-100 pe-2">
-                                <span>Retur Produk</span>
-                                @if($returnNotifications > 0)
-                                    <span class="badge bg-danger rounded-pill px-2 py-1 text-white" style="font-size: 10px;">{{ $returnNotifications }}</span>
+                        <div class="collapse {{ $isProdukActive ? 'show' : '' }}" id="menu-produk">
+                            <ul class="nav flex-column sub-menu">
+                                <li class="nav-item {{ $isProductsShowcaseActive ? 'active' : '' }}">
+                                    <a class="nav-link" href="{{ url('admin/products') }}">
+                                        <span class="menu-title">Produk Etalase</span>
+                                        <i class="mdi mdi-cube-outline menu-icon"></i>
+                                    </a>
+                                </li>
+
+                                @if (!$isCashierSidebar)
+                                    <li class="nav-item {{ $isCustomProductsActive ? 'active' : '' }}">
+                                        <a class="nav-link" href="{{ route('products.custom') }}">
+                                            <span class="menu-title">Produk Kustom</span>
+                                            <i class="mdi mdi-pencil-box-outline menu-icon"></i>
+                                        </a>
+                                    </li>
+                                    <li class="nav-item {{ $isCategoriesActive ? 'active' : '' }}">
+                                        <a class="nav-link" href="{{ url('admin/categories') }}">
+                                            <span class="menu-title">Kategori</span>
+                                            <i class="mdi mdi-tag-multiple-outline menu-icon"></i>
+                                        </a>
+                                    </li>
+                                    <li class="nav-item {{ $isDiscountsActive ? 'active' : '' }}">
+                                        <a class="nav-link" href="{{ route('discounts.index') }}">
+                                            <span class="menu-title">Diskon</span>
+                                            <i class="mdi mdi-sale menu-icon"></i>
+                                        </a>
+                                    </li>
                                 @endif
-                            </span>
-                            <i class="mdi mdi-keyboard-backspace menu-icon"></i>
-                        </a>
-                    </li>
-                    <li class="nav-item {{ Request::is('admin/all-sales*') ? 'active' : '' }}">
-                        <a class="nav-link" href="{{ url('admin/all-sales') }}">
-                            <span class="menu-title">{{ $isCashierSidebar ? 'Riwayat Transaksi' : 'Data Seluruh Penjualan' }}</span>
-                            <i class="mdi mdi-chart-line menu-icon"></i>
-                        </a>
-                    </li>
 
-                    <!-- Kelola Data Produk / Operasional Etalase -->
-                    <li class="nav-category-header">{{ $isCashierSidebar ? 'Operasional Etalase' : 'Kelola Data Produk' }}</li>
-
-                    <li
-                        class="nav-item {{ Request::is('admin/products') || (Request::is('admin/products*') && !Request::is('admin/custom-products*') && !Request::is('admin/discounts*') && !Request::is('admin/expired-products*')) ? 'active' : '' }}">
-                        <a class="nav-link" href="{{ url('admin/products') }}">
-                            <span class="menu-title">Produk Etalase</span>
-                            <i class="mdi mdi-cube-outline menu-icon"></i>
-                        </a>
+                                <li class="nav-item {{ $isExpiredProductsActive ? 'active' : '' }}">
+                                    <a class="nav-link" href="{{ route('products.expired.index') }}">
+                                        <span class="menu-title">Produk Kadaluarsa</span>
+                                        <i class="mdi mdi-calendar-remove menu-icon"></i>
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
 
-                    @if (!$isCashierSidebar)
-                        <li class="nav-item {{ Request::is('admin/custom-products*') ? 'active' : '' }}">
-                            <a class="nav-link" href="{{ route('products.custom') }}">
-                                <span class="menu-title">Produk Kustom</span>
-                                <i class="mdi mdi-pencil-box-outline menu-icon"></i>
-                            </a>
-                        </li>
-                        <li class="nav-item {{ Request::is('admin/categories*') ? 'active' : '' }}">
-                            <a class="nav-link" href="{{ url('admin/categories') }}">
-                                <span class="menu-title">Kategori</span>
-                                <i class="mdi mdi-tag-multiple-outline menu-icon"></i>
-                            </a>
-                        </li>
-                        <li class="nav-item {{ Request::is('admin/discounts*') ? 'active' : '' }}">
-                            <a class="nav-link" href="{{ route('discounts.index') }}">
-                                <span class="menu-title">Diskon</span>
-                                <i class="mdi mdi-sale menu-icon"></i>
-                            </a>
-                        </li>
-                    @endif
-
-                    <li class="nav-item {{ Request::is('admin/expired-products*') ? 'active' : '' }}">
-                        <a class="nav-link" href="{{ route('products.expired.index') }}">
-                            <span class="menu-title">Produk Kadaluarsa</span>
-                            <i class="mdi mdi-calendar-remove menu-icon"></i>
-                        </a>
-                    </li>
-
-                    <!-- Interaksi Pelanggan -->
-                    <li class="nav-category-header">Interaksi Pelanggan</li>
-
+                    <!-- Interaksi Pelanggan (Menu Langsung) -->
                     <li class="nav-item {{ Request::is('admin/messages*') ? 'active' : '' }}">
                         <a class="nav-link" href="{{ route('messages.index') }}">
                             <span class="menu-title d-flex align-items-center justify-content-between w-100 pe-2">
@@ -292,35 +333,49 @@
                         </a>
                     </li>
 
-                    <!-- Kelola Akun -->
-                    <li class="nav-category-header">Kelola Akun</li>
-
+                    <!-- Kelola Akun (Dropdown untuk Admin, Menu Langsung untuk Kasir) -->
                     @if (!$isCashierSidebar)
-                        <li class="nav-item {{ Request::is('admin/customers*') ? 'active' : '' }}">
-                            <a class="nav-link" href="{{ url('admin/customers') }}">
-                                <span class="menu-title">Akun Pelanggan</span>
-                                <i class="mdi mdi-account-group-outline menu-icon"></i>
+                        <li class="nav-item nav-dropdown {{ $isAkunActive ? 'parent-active' : '' }}">
+                            <a class="nav-link" data-bs-toggle="collapse" href="#menu-akun"
+                                aria-expanded="{{ $isAkunActive ? 'true' : 'false' }}" aria-controls="menu-akun">
+                                <span class="menu-title">Kelola Akun</span>
+                                <i class="menu-arrow"></i>
+                                <i class="mdi mdi-account-cog-outline menu-icon"></i>
                             </a>
+                            <div class="collapse {{ $isAkunActive ? 'show' : '' }}" id="menu-akun">
+                                <ul class="nav flex-column sub-menu">
+                                    <li class="nav-item {{ $isCustomersActive ? 'active' : '' }}">
+                                        <a class="nav-link" href="{{ url('admin/customers') }}">
+                                            <span class="menu-title">Akun Pelanggan</span>
+                                            <i class="mdi mdi-account-group-outline menu-icon"></i>
+                                        </a>
+                                    </li>
+                                    <li class="nav-item {{ $isCassiersActive ? 'active' : '' }}">
+                                        <a class="nav-link" href="{{ url('admin/cassiers') }}">
+                                            <span class="menu-title">Akun Kasir</span>
+                                            <i class="mdi mdi-account-tie-outline menu-icon"></i>
+                                        </a>
+                                    </li>
+                                    <li class="nav-item {{ $isSettingsActive ? 'active' : '' }}">
+                                        <a class="nav-link" href="{{ route('settings.index') }}">
+                                            <span class="menu-title">Pengaturan</span>
+                                            <i class="mdi mdi-cog-outline menu-icon"></i>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
                         </li>
-                        <li class="nav-item {{ Request::is('admin/cassiers*') ? 'active' : '' }}">
-                            <a class="nav-link" href="{{ url('admin/cassiers') }}">
-                                <span class="menu-title">Akun Kasir</span>
-                                <i class="mdi mdi-account-tie-outline menu-icon"></i>
+                    @else
+                        <li class="nav-item {{ $isSettingsActive ? 'active' : '' }}">
+                            <a class="nav-link" href="{{ route('settings.index') }}">
+                                <span class="menu-title">Pengaturan Profil</span>
+                                <i class="mdi mdi-cog-outline menu-icon"></i>
                             </a>
                         </li>
                     @endif
 
-                    <li class="nav-item {{ Request::is('admin/settings*') ? 'active' : '' }}">
-                        <a class="nav-link" href="{{ route('settings.index') }}">
-                            <span class="menu-title">{{ $isCashierSidebar ? 'Pengaturan Profil' : 'Pengaturan' }}</span>
-                            <i class="mdi mdi-cog-outline menu-icon"></i>
-                        </a>
-                    </li>
-
                     @if (!$isCashierSidebar)
-                        <!-- Kelola Carousel -->
-                        <li class="nav-category-header">Kelola Carousel</li>
-
+                        <!-- Kelola Carousel (Menu Langsung) -->
                         <li class="nav-item {{ Request::is('admin/banners*') ? 'active' : '' }}">
                             <a class="nav-link" href="{{ route('banners.index') }}">
                                 <span class="menu-title">Banner</span>
