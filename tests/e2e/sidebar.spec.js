@@ -136,3 +136,42 @@ test('kasir sidebar shows role-appropriate dropdowns and direct Pengaturan Profi
     await expect(page).toHaveURL(/\/admin\/settings$/);
     await expect(sidebar.locator('li.nav-item', { hasText: 'Pengaturan Profil' })).toHaveClass(/active/);
 });
+
+test('collapsed icon-only sidebar hides all labels including d-flex titles, centers icons, and opens hover flyouts', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/messages');
+
+    const sidebar = page.locator('#sidebar');
+    await page.locator('[data-toggle="minimize"]').click();
+    await expect(page.locator('body')).toHaveClass(/sidebar-icon-only/);
+
+    // Ensure no menu-title (including d-flex items like Kelola Penjualan and Pesan Kontak) bleeds out
+    await expect(sidebar.locator('a[href="#menu-penjualan"] > .menu-title')).toBeHidden();
+    await expect(sidebar.locator('a[href$="/admin/messages"] > .menu-title')).toBeHidden();
+    await expect(sidebar.locator('a[href="#menu-akun"] > .menu-title')).toBeHidden();
+
+    // Verify icons are horizontally centered within the 70px sidebar
+    const layoutMetrics = await page.evaluate(() => {
+        const sidebarRect = document.querySelector('#sidebar').getBoundingClientRect();
+        const sidebarCenter = sidebarRect.left + sidebarRect.width / 2;
+        const penjualanIcon = document.querySelector('a[href="#menu-penjualan"] i.menu-icon').getBoundingClientRect();
+        const messagesIcon = document.querySelector('a[href$="/admin/messages"] i.menu-icon').getBoundingClientRect();
+        return {
+            sidebarWidth: sidebarRect.width,
+            penjualanOffset: Math.abs((penjualanIcon.left + penjualanIcon.width / 2) - sidebarCenter),
+            messagesOffset: Math.abs((messagesIcon.left + messagesIcon.width / 2) - sidebarCenter),
+        };
+    });
+    expect(layoutMetrics.sidebarWidth).toBe(70);
+    expect(layoutMetrics.penjualanOffset).toBeLessThanOrEqual(2);
+    expect(layoutMetrics.messagesOffset).toBeLessThanOrEqual(2);
+
+    // Only active item is highlighted; non-active dropdown stays transparent even if clicked
+    await expect(sidebar.locator('a[href$="/admin/messages"]')).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.12)');
+    await expect(sidebar.locator('a[href="#menu-akun"]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+    // Hovering a dropdown icon shows its flyout title and submenu items cleanly next to the rail
+    await sidebar.locator('a[href="#menu-penjualan"]').hover();
+    await expect(sidebar.locator('a[href="#menu-penjualan"] > .menu-title')).toBeVisible();
+    await expect(sidebar.locator('#menu-penjualan a[href$="/admin/pos"]')).toBeVisible();
+});
