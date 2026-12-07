@@ -9460,6 +9460,7 @@ footer.footer a:hover {
     color: #4b5563;
     line-height: 1.6;
     margin: 0 0 12px;
+    text-align: justify;
 }
 
 .privacy-doc-subtitle a,
@@ -9531,6 +9532,7 @@ footer.footer a:hover {
     color: #4b5563;
     line-height: 1.75;
     margin: 0 0 12px;
+    text-align: justify;
 }
 
 .privacy-section p:last-child {
@@ -9543,6 +9545,7 @@ footer.footer a:hover {
     color: #4b5563;
     font-size: 14.5px;
     line-height: 1.75;
+    text-align: justify;
     display: flex;
     flex-direction: column;
     gap: 8px;

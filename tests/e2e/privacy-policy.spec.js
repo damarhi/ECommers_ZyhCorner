@@ -43,8 +43,10 @@ test('TEST-PUBLIC-002 Privacy Policy is publicly reachable from footer and rende
     expect(docBgImage).toBe('none');
     expect(badgeBgImage).toBe('none');
 
-    // Verify all 7 sections render without extra nested cards
+    // Verify all 7 sections render without extra nested cards and body copy is justified
     await expect(page.locator('.privacy-section')).toHaveCount(7);
+    await expect(page.locator('.privacy-section p').first()).toHaveCSS('text-align', 'justify');
+    await expect(page.locator('.privacy-list').first()).toHaveCSS('text-align', 'justify');
 
     // Verify mobile viewport renders cleanly without horizontal overflow
     await page.setViewportSize({ width: 390, height: 844 });
