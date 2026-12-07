@@ -39,6 +39,7 @@
             }
 
             // Tambahkan tombol Clear (×) jika belum ada
+            var submitBtn = wrapper ? wrapper.querySelector('button[type="submit"], .search-submit-btn') : null;
             var clearBtn = wrapper.querySelector('.instant-search-clear-btn');
             if (!clearBtn) {
                 clearBtn = document.createElement('button');
@@ -46,7 +47,11 @@
                 clearBtn.className = 'instant-search-clear-btn';
                 clearBtn.setAttribute('aria-label', 'Bersihkan pencarian');
                 clearBtn.innerHTML = '&times;';
-                clearBtn.style.cssText = 'position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: transparent; border: none; font-size: 18px; line-height: 1; color: #94a3b8; cursor: pointer; padding: 2px 6px; border-radius: 50%; display: none; z-index: 4; transition: color 0.15s ease;';
+                if (submitBtn) {
+                    clearBtn.style.cssText = 'position: static; background: transparent; border: none; font-size: 18px; line-height: 1; color: #94a3b8; cursor: pointer; padding: 0; width: 24px; height: 24px; border-radius: 50%; display: none; align-items: center; justify-content: center; flex-shrink: 0; margin-right: 4px; transition: color 0.15s ease;';
+                } else {
+                    clearBtn.style.cssText = 'position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: transparent; border: none; font-size: 18px; line-height: 1; color: #94a3b8; cursor: pointer; padding: 2px 6px; border-radius: 50%; display: none; z-index: 4; transition: color 0.15s ease;';
+                }
                 
                 clearBtn.addEventListener('mouseenter', function() { clearBtn.style.color = '#ef4444'; });
                 clearBtn.addEventListener('mouseleave', function() { clearBtn.style.color = '#94a3b8'; });
@@ -56,16 +61,26 @@
                     input.value = '';
                     clearBtn.style.display = 'none';
                     if (debounceTimer) clearTimeout(debounceTimer);
+                    var parentForm = input.closest('form');
+                    var suggestions = parentForm ? parentForm.querySelector('.search-suggestions-dropdown') : null;
+                    if (suggestions) {
+                        suggestions.style.display = 'none';
+                        suggestions.innerHTML = '';
+                    }
                     triggerFilter(input, '');
                     input.focus();
                 });
 
-                wrapper.appendChild(clearBtn);
+                if (submitBtn) {
+                    wrapper.insertBefore(clearBtn, submitBtn);
+                } else {
+                    wrapper.appendChild(clearBtn);
+                }
             }
 
             function updateClearBtn() {
                 if (input.value.trim().length > 0) {
-                    clearBtn.style.display = 'block';
+                    clearBtn.style.display = submitBtn ? 'inline-flex' : 'block';
                 } else {
                     clearBtn.style.display = 'none';
                 }

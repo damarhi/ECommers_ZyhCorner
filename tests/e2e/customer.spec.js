@@ -144,3 +144,63 @@ test('TEST-TRACKING-001 packing waits for shipment and shipping uses one combine
         }
     }
 });
+
+test('mobile order history tracking buttons keep consistent 50% right alignment and order detail header stays left-aligned', async ({ page }) => {
+    await login(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/order-history');
+
+    // Compare 1-button card (BROWSER-104) vs 2-button card (BROWSER-102) tracking buttons & top-right status
+    const trackMetrics = await page.evaluate(() => {
+        const card104 = document.querySelector('[data-tracking-order="BROWSER-104"]').closest('.order-card-row');
+        const status104 = card104.querySelector('.order-status-text').getBoundingClientRect();
+        const dateEl = card104.querySelector('.order-date-label');
+        const dateRange = document.createRange();
+        dateRange.selectNodeContents(dateEl);
+        const dateTextRect = dateRange.getBoundingClientRect();
+        const cardRect104 = card104.getBoundingClientRect();
+        const b104 = document.querySelector('[data-tracking-order="BROWSER-104"]').getBoundingClientRect();
+        const b102 = document.querySelector('[data-tracking-order="BROWSER-102"]').getBoundingClientRect();
+        const group104 = document.querySelector('[data-tracking-order="BROWSER-104"]').closest('.order-buttons-group').getBoundingClientRect();
+        return {
+            w104: b104.width,
+            w102: b102.width,
+            r104: b104.right,
+            r102: b102.right,
+            groupWidth: group104.width,
+            radius104: getComputedStyle(document.querySelector('[data-tracking-order="BROWSER-104"]')).borderRadius,
+            statusTopOffset: Math.abs(status104.top - (cardRect104.top + 15)),
+            statusRightOffset: Math.abs(status104.right - (cardRect104.right - 15)),
+            dateTextRight: dateTextRect.right,
+            statusLeft: status104.left,
+        };
+    });
+    expect(Math.abs(trackMetrics.w104 - trackMetrics.w102)).toBeLessThanOrEqual(2);
+    expect(Math.abs(trackMetrics.r104 - trackMetrics.r102)).toBeLessThanOrEqual(2);
+    expect(trackMetrics.w104).toBeLessThan(trackMetrics.groupWidth * 0.6);
+    expect(trackMetrics.radius104).toBe('6px');
+    expect(trackMetrics.statusTopOffset).toBeLessThanOrEqual(3);
+    expect(trackMetrics.statusRightOffset).toBeLessThanOrEqual(3);
+    expect(trackMetrics.statusLeft).toBeGreaterThanOrEqual(trackMetrics.dateTextRight + 8);
+
+    // Verify order detail header alignment above shipping address card
+    await openOrder(page, 'BROWSER-104');
+    const detailMetrics = await page.evaluate(() => {
+        const back = document.querySelector('.order-top-nav-bar .green-link').getBoundingClientRect();
+        const title = document.querySelector('.details-title').getBoundingClientRect();
+        const metaSub = document.querySelector('.details-meta-sub').getBoundingClientRect();
+        const trackBtn = document.querySelector('.btn-track-order-top');
+        const trackRect = trackBtn.getBoundingClientRect();
+        return {
+            backLeft: back.left,
+            titleLeft: title.left,
+            metaSubLeft: metaSub.left,
+            btnHeight: trackRect.height,
+            btnRadius: getComputedStyle(trackBtn).borderRadius,
+        };
+    });
+    expect(Math.abs(detailMetrics.titleLeft - detailMetrics.backLeft)).toBeLessThanOrEqual(2);
+    expect(Math.abs(detailMetrics.metaSubLeft - detailMetrics.titleLeft)).toBeLessThanOrEqual(2);
+    expect(detailMetrics.btnHeight).toBe(38);
+    expect(detailMetrics.btnRadius).toBe('8px');
+});

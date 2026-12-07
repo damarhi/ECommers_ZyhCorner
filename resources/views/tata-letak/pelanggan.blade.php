@@ -18,40 +18,6 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     @yield('styles')
     @vite(['resources/css/halaman-pelanggan.css', 'resources/js/halaman-pelanggan.js'])
-    <style>
-        .search-bar {
-            overflow: visible !important;
-            position: relative !important;
-        }
-        .search-input-wrapper {
-            display: flex;
-            align-items: center;
-            border: 1px solid var(--border-color, #e6e6e6);
-            border-radius: 4px;
-            overflow: hidden;
-            width: 100%;
-            background: #ffffff;
-        }
-        .search-suggestions-dropdown {
-            position: absolute !important;
-            top: calc(100% + 6px) !important;
-            left: 0 !important;
-            right: 0 !important;
-            width: 100% !important;
-            background: #ffffff !important;
-            border: 1px solid #e2e8f0 !important;
-            border-radius: 10px !important;
-            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.15) !important;
-            z-index: 9999 !important;
-            overflow: hidden !important;
-        }
-        .search-suggestion-item:hover {
-            background-color: #f0fdf4 !important;
-        }
-        .search-suggestion-footer:hover {
-            background-color: #e6f7ec !important;
-        }
-    </style>
     <script>
         window.storePhone = @json((string) ($storeSettings['wa_number'] ?? \App\Models\PengaturanToko::getWaNumber()));
         window.storeName = @json($storeSettings['store_name'] ?? 'Zyh Corner');
@@ -72,11 +38,16 @@
                 <div class="logo-text">{{ $storeSettings['store_name'] ?? 'Zyh Corner' }}</div>
             </div>
 
-            <form id="headerSearchForm" action="{{ request()->routeIs('custom-products') ? route('custom-products') : route('shop') }}" method="GET" class="search-bar" style="margin: 0; position: relative; overflow: visible !important;">
+            <form id="headerSearchForm" action="{{ request()->routeIs('custom-products') ? route('custom-products') : route('shop') }}" method="GET" class="search-bar">
                 <div class="search-input-wrapper">
-                    <span style="padding-left: 15px; color: #999;"><i class="fa-solid fa-magnifying-glass"></i></span>
-                    <input type="text" name="search" id="headerSearchInput" autocomplete="off" placeholder="Cari produk..." value="{{ request('search') }}" style="flex: 1; padding: 10px 15px; border: none; outline: none; background: transparent;">
-                    <button type="submit" style="background-color: #00b207; color: white; border: none; padding: 11px 25px; font-weight: 500; cursor: pointer;">Cari</button>
+                    <span class="search-lead-icon" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    </span>
+                    <input type="text" name="search" id="headerSearchInput" autocomplete="off" placeholder="Cari produk..." value="{{ request('search') }}">
+                    <button type="submit" class="search-submit-btn" aria-label="Cari">
+                        <span class="search-btn-text">Cari</span>
+                        <svg class="search-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    </button>
                 </div>
                 <div id="headerSearchSuggestions" class="search-suggestions-dropdown" style="display: none;"></div>
             </form>
@@ -476,7 +447,7 @@
             }
         });
     </script>
-    <script src="{{ asset('js/pencarian-langsung.js') }}"></script>
+    <script src="{{ asset('js/pencarian-langsung.js') }}?v={{ file_exists(public_path('js/pencarian-langsung.js')) ? filemtime(public_path('js/pencarian-langsung.js')) : '1' }}"></script>
     @yield('scripts')
 </body>
 

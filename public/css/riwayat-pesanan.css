@@ -6,14 +6,16 @@
     background-color: #00b207 !important;
     color: white !important;
     border: none !important;
-    border-radius: 4px !important;
+    border-radius: 6px !important;
     padding: 8px 16px !important;
+    min-height: 38px;
     font-size: 13px !important;
     font-weight: 600 !important;
     cursor: pointer !important;
     transition: 0.3s !important;
     display: inline-flex !important;
     align-items: center !important;
+    justify-content: center !important;
     gap: 6px !important;
 }
 
@@ -25,14 +27,16 @@
     background-color: #00b207 !important;
     color: white !important;
     border: none !important;
-    border-radius: 4px !important;
+    border-radius: 6px !important;
     padding: 8px 16px !important;
+    min-height: 38px;
     font-size: 13px !important;
     font-weight: 600 !important;
     cursor: pointer !important;
     transition: 0.3s !important;
     display: inline-flex !important;
     align-items: center !important;
+    justify-content: center !important;
     gap: 6px !important;
 }
 

@@ -92,9 +92,6 @@
         .search-bar {
             display: flex;
             align-items: center;
-            border: 1px solid var(--border-color);
-            border-radius: 4px;
-            overflow: hidden;
             width: 400px;
         }
 
@@ -105,13 +102,36 @@
             outline: none;
         }
 
-        .search-bar button {
+        .search-bar button[type="submit"],
+        .search-bar .search-submit-btn {
             background-color: var(--primary-color);
             color: white;
             border: none;
             padding: 11px 25px;
             font-weight: 500;
             cursor: pointer;
+        }
+
+        .search-bar .search-input-wrapper .instant-search-clear-btn {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            color: #94a3b8 !important;
+            width: 24px !important;
+            min-width: 24px !important;
+            height: 24px !important;
+            padding: 0 !important;
+            margin-right: 4px !important;
+            font-size: 18px !important;
+            line-height: 1 !important;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .search-bar .search-input-wrapper .instant-search-clear-btn:hover {
+            color: #ef4444 !important;
+            background: transparent !important;
         }
 
         .header-actions {
@@ -1898,19 +1918,60 @@
                 background: #ffffff !important;
                 border: 1.5px solid #e2e8f0 !important;
                 box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+                box-sizing: border-box !important;
+                max-width: 100% !important;
             }
             .search-input-wrapper input {
+                flex: 1 1 auto !important;
+                min-width: 0 !important;
+                width: 100% !important;
                 padding: 9px 12px !important;
                 font-size: 14px !important;
             }
-            .search-input-wrapper button {
+            .search-input-wrapper button[type="submit"],
+            .search-input-wrapper .search-submit-btn {
                 padding: 9px 20px !important;
                 font-size: 13.5px !important;
                 font-weight: 500 !important;
+                flex-shrink: 0 !important;
             }
             .footer-top {
                 grid-template-columns: repeat(2, 1fr) !important;
                 gap: 30px 24px !important;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .search-input-wrapper {
+                padding: 3px !important;
+                border-radius: 10px !important;
+            }
+            .search-input-wrapper .search-lead-icon {
+                display: none !important;
+            }
+            .search-input-wrapper input {
+                padding: 8px 10px 8px 12px !important;
+                font-size: 14px !important;
+            }
+            .search-input-wrapper button[type="submit"],
+            .search-input-wrapper .search-submit-btn {
+                width: 36px !important;
+                min-width: 36px !important;
+                height: 36px !important;
+                padding: 0 !important;
+                border-radius: 8px !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                flex-shrink: 0 !important;
+            }
+            .search-input-wrapper .search-btn-text {
+                display: none !important;
+            }
+            .search-input-wrapper .search-btn-icon {
+                display: inline-block !important;
+                font-size: 14px !important;
+                line-height: 1 !important;
             }
         }
 
@@ -1974,10 +2035,6 @@
             }
             .top-header .header-actions {
                 gap: 12px !important;
-            }
-            .search-input-wrapper button {
-                padding: 8px 14px !important;
-                font-size: 13px !important;
             }
         }
 
