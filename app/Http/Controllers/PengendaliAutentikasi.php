@@ -17,7 +17,7 @@ class PengendaliAutentikasi extends Controller
 {
     public function showLoginForm(Request $request)
     {
-        if ($request->has('code')) {
+        if ($request->has('code') || $request->has('error')) {
             return $this->handleGoogleCallback($request);
         }
         return view('autentikasi.masuk');
@@ -131,7 +131,7 @@ class PengendaliAutentikasi extends Controller
         $clientId = config('services.google.client_id');
         if (!$clientId) {
             return redirect()->route('login')->withErrors([
-                'email' => 'Fitur masuk dengan Google belum dikonfigurasi.'
+                'email' => 'Fitur masuk dengan Google belum dikonfigurasi (GOOGLE_CLIENT_ID kosong).'
             ]);
         }
 
@@ -155,53 +155,106 @@ class PengendaliAutentikasi extends Controller
      */
     public function handleGoogleCallback(Request $request)
     {
+        if ($request->filled('error')) {
+            $googleError = (string) $request->input('error');
+            $googleDesc = (string) $request->input('error_description', '');
+            $detail = $googleDesc ? "{$googleError} ({$googleDesc})" : $googleError;
+
+            return redirect()->route('login')->withErrors([
+                'email' => 'Gagal masuk dengan Google [OAuth Callback]: ' . $detail,
+            ]);
+        }
+
         $code = $request->input('code');
         if (!$code) {
-            return redirect()->route('login')->withErrors(['email' => 'Gagal masuk dengan Google: Kode otorisasi tidak ditemukan.']);
+            return redirect()->route('login')->withErrors(['email' => 'Gagal masuk dengan Google: Kode otorisasi tidak ditemukan pada callback.']);
         }
 
         $expectedState = session()->pull('google_oauth_state');
         $incomingState = (string) $request->input('state', '');
         if ($expectedState !== null || $request->has('state') || !app()->runningUnitTests()) {
             if (empty($expectedState) || empty($incomingState) || !hash_equals((string) $expectedState, $incomingState)) {
+                $reason = empty($expectedState)
+                    ? 'expected_state_kosong (sesi hilang/cookie bermasalah)'
+                    : (empty($incomingState) ? 'incoming_state_kosong' : 'state_tidak_cocok');
+
                 return redirect()->route('login')->withErrors([
-                    'email' => 'Gagal masuk dengan Google: Sesi keamanan OAuth tidak valid atau telah kedaluwarsa. Silakan coba lagi.',
+                    'email' => "Gagal masuk dengan Google: Sesi keamanan OAuth tidak valid atau telah kedaluwarsa [{$reason}]. Silakan coba lagi.",
                 ]);
             }
+        }
+
+        $clientId = config('services.google.client_id');
+        $clientSecret = config('services.google.client_secret');
+        $redirectUri = config('services.google.redirect') ?: url('/login');
+
+        if (empty($clientId) || empty($clientSecret)) {
+            return redirect()->route('login')->withErrors([
+                'email' => 'Gagal masuk dengan Google: Konfigurasi GOOGLE_CLIENT_ID atau GOOGLE_CLIENT_SECRET kosong.',
+            ]);
         }
 
         // Exchange Authorization Code for Access Token
         try {
             $response = Http::timeout(10)->asForm()->post('https://oauth2.googleapis.com/token', [
                 'code' => $code,
-                'client_id' => config('services.google.client_id'),
-                'client_secret' => config('services.google.client_secret'),
-                'redirect_uri' => config('services.google.redirect') ?: url('/login'),
+                'client_id' => $clientId,
+                'client_secret' => $clientSecret,
+                'redirect_uri' => $redirectUri,
                 'grant_type' => 'authorization_code',
             ]);
         } catch (ConnectionException $e) {
-            return redirect()->route('login')->withErrors(['email' => 'Gagal menukarkan kode akses Google.']);
+            Log::error('Google token connection failed: ' . $e->getMessage());
+            return redirect()->route('login')->withErrors([
+                'email' => 'Gagal menukarkan kode akses Google [ConnectionException]: ' . $e->getMessage(),
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Google token request failed: ' . $e->getMessage());
+            return redirect()->route('login')->withErrors([
+                'email' => 'Gagal menukarkan kode akses Google [' . class_basename($e) . ']: ' . $e->getMessage(),
+            ]);
         }
 
         if ($response->failed()) {
-            return redirect()->route('login')->withErrors(['email' => 'Gagal menukarkan kode akses Google.']);
+            $errJson = $response->json();
+            $errCode = is_array($errJson) ? ($errJson['error'] ?? null) : null;
+            $errDesc = is_array($errJson) ? ($errJson['error_description'] ?? null) : null;
+            $detail = $errCode ? ($errDesc ? "{$errCode} - {$errDesc}" : $errCode) : Str::limit($response->body(), 300);
+
+            Log::error('Google token HTTP failed', ['status' => $response->status(), 'redirect_uri' => $redirectUri, 'body' => $response->body()]);
+            return redirect()->route('login')->withErrors([
+                'email' => "Gagal menukarkan kode akses Google [HTTP {$response->status()} | redirect_uri={$redirectUri}]: {$detail}",
+            ]);
         }
 
         $tokenData = $response->json();
         $accessToken = $tokenData['access_token'] ?? null;
 
         if (!$accessToken) {
-            return redirect()->route('login')->withErrors(['email' => 'Token akses Google tidak valid.']);
+            return redirect()->route('login')->withErrors([
+                'email' => 'Token akses Google tidak valid: ' . Str::limit((string) json_encode($tokenData), 300),
+            ]);
         }
 
         // Fetch Pengguna Info using the Access Token
         try {
             $userResponse = Http::timeout(10)->withToken($accessToken)->get('https://www.googleapis.com/oauth2/v3/userinfo');
         } catch (ConnectionException $e) {
-            return redirect()->route('login')->withErrors(['email' => 'Gagal mengambil informasi profil Google.']);
+            Log::error('Google userinfo connection failed: ' . $e->getMessage());
+            return redirect()->route('login')->withErrors([
+                'email' => 'Gagal mengambil informasi profil Google [ConnectionException]: ' . $e->getMessage(),
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Google userinfo request failed: ' . $e->getMessage());
+            return redirect()->route('login')->withErrors([
+                'email' => 'Gagal mengambil informasi profil Google [' . class_basename($e) . ']: ' . $e->getMessage(),
+            ]);
         }
         if ($userResponse->failed()) {
-            return redirect()->route('login')->withErrors(['email' => 'Gagal mengambil informasi profil Google.']);
+            Log::error('Google userinfo HTTP failed', ['status' => $userResponse->status(), 'body' => $userResponse->body()]);
+            return redirect()->route('login')->withErrors([
+                'email' => "Gagal mengambil informasi profil Google [HTTP {$userResponse->status()}]: " . Str::limit($userResponse->body(), 300),
+            ]);
         }
 
         $googleUser = $userResponse->json();
@@ -210,74 +263,85 @@ class PengendaliAutentikasi extends Controller
         $name = $googleUser['name'] ?? null;
 
         if (!$email || !$googleId) {
-            return redirect()->route('login')->withErrors(['email' => 'Email tidak ditemukan pada akun Google Anda.']);
+            return redirect()->route('login')->withErrors([
+                'email' => 'Email atau Google ID tidak ditemukan pada akun Google Anda: ' . Str::limit((string) json_encode($googleUser), 300),
+            ]);
         }
 
         if (array_key_exists('email_verified', $googleUser) && !filter_var($googleUser['email_verified'], FILTER_VALIDATE_BOOLEAN)) {
             return redirect()->route('login')->withErrors(['email' => 'Alamat email pada akun Google Anda belum terverifikasi.']);
         }
 
-        // Check if user already exists (prefer exact google_id match before email match)
-        $user = Pengguna::where('google_id', $googleId)->first()
-            ?? Pengguna::where('email', $email)->first();
-
-        if ($user) {
-            if ($user->isBlocked()) {
-                return redirect()->route('login')->withErrors([
-                    'email' => 'Akun Anda telah dinonaktifkan atau diblokir oleh administrator. Silakan hubungi layanan pelanggan.',
-                ]);
-            }
-
-            // Prevent silent OAuth account takeover / auto-linking onto unlinked Admin accounts
-            if ($user->role === 'admin' && empty($user->google_id)) {
-                return redirect()->route('login')->withErrors([
-                    'email' => 'Akun Administrator wajib masuk menggunakan email dan password.',
-                ]);
-            }
-
-            // Update Google ID if not set
-            if (!$user->google_id) {
-                $user->forceFill(['google_id' => $googleId])->save();
-            }
-
-            // Log the user in directly
-            Auth::login($user);
-            $request->session()->regenerate();
-
-            return $this->redirectAfterLogin($request, $user, 'Selamat datang kembali! Anda berhasil masuk menggunakan Google.');
-        }
-
-        // Generate cryptographically secure 6-digit OTP for Google Login (new registration)
-        $otp = (string) random_int(100000, 999999);
-        $expiresAt = now()->addMinutes(5);
-
-        // Save OTP to database table
-        VerifikasiOtp::updateOrCreate(
-            ['email' => $email],
-            [
-                'otp_code' => $otp,
-                'attempts' => 0,
-                'expires_at' => $expiresAt,
-            ]
-        );
-
-        // New user registering via Google OAuth
-        session([
-            'google_register_pending' => [
-                'nama' => $name ?? explode('@', $email)[0],
-                'email' => $email,
-                'google_id' => $googleId,
-            ]
-        ]);
-
         try {
-            LayananEmailBrevo::sendOtp($email, $otp);
-            return redirect()->route('login.google.verify')->with('success', 'Kode verifikasi OTP telah dikirim ke Gmail Anda.');
-        } catch (\Exception $e) {
-            Log::error('Google OTP send failed: ' . $e->getMessage());
-            session()->forget(['google_register_pending']);
-            VerifikasiOtp::where('email', $email)->delete();
-            return redirect()->route('login')->withErrors(['email' => 'Gagal mengirim email verifikasi. Silakan coba beberapa saat lagi.']);
+            // Check if user already exists (prefer exact google_id match before email match)
+            $user = Pengguna::where('google_id', $googleId)->first()
+                ?? Pengguna::where('email', $email)->first();
+
+            if ($user) {
+                if ($user->isBlocked()) {
+                    return redirect()->route('login')->withErrors([
+                        'email' => 'Akun Anda telah dinonaktifkan atau diblokir oleh administrator. Silakan hubungi layanan pelanggan.',
+                    ]);
+                }
+
+                // Prevent silent OAuth account takeover / auto-linking onto unlinked Admin accounts
+                if ($user->role === 'admin' && empty($user->google_id)) {
+                    return redirect()->route('login')->withErrors([
+                        'email' => 'Akun Administrator wajib masuk menggunakan email dan password.',
+                    ]);
+                }
+
+                // Update Google ID if not set
+                if (!$user->google_id) {
+                    $user->forceFill(['google_id' => $googleId])->save();
+                }
+
+                // Log the user in directly
+                Auth::login($user);
+                $request->session()->regenerate();
+
+                return $this->redirectAfterLogin($request, $user, 'Selamat datang kembali! Anda berhasil masuk menggunakan Google.');
+            }
+
+            // Generate cryptographically secure 6-digit OTP for Google Login (new registration)
+            $otp = (string) random_int(100000, 999999);
+            $expiresAt = now()->addMinutes(5);
+
+            // Save OTP to database table
+            VerifikasiOtp::updateOrCreate(
+                ['email' => $email],
+                [
+                    'otp_code' => $otp,
+                    'attempts' => 0,
+                    'expires_at' => $expiresAt,
+                ]
+            );
+
+            // New user registering via Google OAuth
+            session([
+                'google_register_pending' => [
+                    'nama' => $name ?? explode('@', $email)[0],
+                    'email' => $email,
+                    'google_id' => $googleId,
+                ]
+            ]);
+
+            try {
+                LayananEmailBrevo::sendOtp($email, $otp);
+                return redirect()->route('login.google.verify')->with('success', 'Kode verifikasi OTP telah dikirim ke Gmail Anda.');
+            } catch (\Exception $e) {
+                Log::error('Google OTP send failed: ' . $e->getMessage());
+                session()->forget(['google_register_pending']);
+                VerifikasiOtp::where('email', $email)->delete();
+                return redirect()->route('login')->withErrors([
+                    'email' => 'Gagal mengirim email verifikasi [OTP Error]: ' . $e->getMessage(),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::error('Google login unexpected error: ' . $e->getMessage(), ['exception' => $e]);
+            return redirect()->route('login')->withErrors([
+                'email' => 'Gagal masuk dengan Google [' . class_basename($e) . ']: ' . $e->getMessage(),
+            ]);
         }
     }
 
