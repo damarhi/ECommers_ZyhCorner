@@ -36,11 +36,9 @@
                 if (count > 0) {
                     btnBulkDelete.classList.remove('d-none');
                     btnBulkDelete.classList.add('d-inline-flex');
-                    btnBulkDelete.classList.add('d-flex');
                 } else {
                     btnBulkDelete.classList.add('d-none');
-                    btnBulkDelete.classList.remove('d-inline-flex');
-                    btnBulkDelete.classList.remove('d-flex');
+                    btnBulkDelete.classList.remove('d-inline-flex', 'd-flex');
                 }
             }
 

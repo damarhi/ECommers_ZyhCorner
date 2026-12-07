@@ -1925,3 +1925,29 @@ label {
     margin-bottom: 14px;
     max-width: 380px;
 }
+
+/* Responsive width utilities missing from Bootstrap 5/PurpleAdmin base */
+@media (min-width: 576px) {
+    .w-sm-auto {
+        width: auto !important;
+    }
+}
+@media (min-width: 768px) {
+    .w-md-auto {
+        width: auto !important;
+    }
+}
+
+/* Bulk delete action button layout across admin tables */
+#btnBulkDelete,
+[data-bulk-delete-btn] {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    border-radius: 8px !important;
+    font-weight: 600 !important;
+    height: 38px !important;
+    padding: 0 14px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
+}
