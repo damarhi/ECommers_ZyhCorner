@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PengendaliAutentikasi;
+use App\Http\Controllers\PengendaliBerkasPublik;
 
 // Pelanggan Controllers
 use App\Http\Controllers\Pelanggan\PengendaliEtalase;
@@ -40,6 +41,9 @@ Route::post('/contact/send', [PengendaliEtalase::class, 'sendContactMessage'])
     ->name('contact.send');
 Route::get('/faq', [PengendaliEtalase::class, 'faq'])->name('faq');
 Route::get('/privacy-policy', [PengendaliEtalase::class, 'privacyPolicy'])->name('privacy-policy');
+Route::get('/storage/{path}', [PengendaliBerkasPublik::class, 'show'])
+    ->where('path', '.*')
+    ->name('storage.public');
 Route::get('/product/{id}', [PengendaliEtalase::class, 'detail'])->name('product.detail');
 Route::get('/search-suggestions', [PengendaliEtalase::class, 'searchSuggestions'])
     ->middleware('throttle:public-api')
