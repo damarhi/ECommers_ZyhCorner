@@ -540,22 +540,19 @@
                         @endif
                     </div>
 
-                    <!-- Layer 3: Top Content Area (Badge, Title, Tagline, CTA Button) -->
+                    <!-- Layer 3: Top Content Area (Badge, Title, Tagline) -->
                     <div class="promo-figma-header">
                         <span class="promo-figma-badge-pill">
                             <i class="fa-solid fa-sparkles"></i> {{ $promoSub }}
                         </span>
                         <h2 class="promo-figma-title">{{ $promoTitle }}</h2>
                         <p class="promo-figma-tagline">Aneka Pastri dan Kue Pilihan</p>
-                        <a href="{{ isset($popupBanner) && $popupBanner && $popupBanner->link_url ? $popupBanner->link_url : route('shop') }}" class="promo-figma-btn">
-                            Belanja Sekarang <i class="fa-solid fa-arrow-right"></i>
-                        </a>
                     </div>
 
-                    <!-- Layer 3: Floating Tag at Bottom -->
-                    <div class="promo-floating-tag">
-                        <i class="fa-regular fa-clock"></i> Penawaran Terbatas
-                    </div>
+                    <!-- Layer 3: CTA Button Anchored at Bottom -->
+                    <a href="{{ isset($popupBanner) && $popupBanner && $popupBanner->link_url ? $popupBanner->link_url : route('shop') }}" class="promo-figma-btn">
+                        Belanja Sekarang <i class="fa-solid fa-arrow-right"></i>
+                    </a>
                 </div>
             </div>
         </div>
