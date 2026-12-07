@@ -17,6 +17,17 @@ class PublicPagesTest extends CatalogTestCase
         $this->get(route('faq'))->assertOk()->assertSee('FAQ')->assertSee('Bagaimana cara melakukan pemesanan kue di Zyh Corner?');
     }
 
+    public function test_privacy_policy_page_is_public_and_contains_required_google_oauth_disclosures(): void
+    {
+        $this->get('/privacy-policy')->assertOk()
+            ->assertSee('Kebijakan Privasi')
+            ->assertSee('ZyhCorner')
+            ->assertSee('https://zyhcorner.com')
+            ->assertSee('damarn.h46@gmail.com')
+            ->assertSee('Google OAuth')
+            ->assertSee('HTTPS');
+    }
+
     public function test_contact_page_displays_established_default_contact_details(): void
     {
         $this->get(route('contact'))->assertOk()->assertSee('Kontak Kami - Zyh Corner')

@@ -39,6 +39,7 @@ Route::post('/contact/send', [PengendaliEtalase::class, 'sendContactMessage'])
     ->middleware('throttle:contact-form')
     ->name('contact.send');
 Route::get('/faq', [PengendaliEtalase::class, 'faq'])->name('faq');
+Route::get('/privacy-policy', [PengendaliEtalase::class, 'privacyPolicy'])->name('privacy-policy');
 Route::get('/product/{id}', [PengendaliEtalase::class, 'detail'])->name('product.detail');
 Route::get('/search-suggestions', [PengendaliEtalase::class, 'searchSuggestions'])
     ->middleware('throttle:public-api')

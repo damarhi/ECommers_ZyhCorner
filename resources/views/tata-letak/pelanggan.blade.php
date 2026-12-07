@@ -187,6 +187,7 @@
                         <a href="{{ route('contact') }}">Kontak Kami</a>
                         <a href="{{ route('faq') }}">FAQ / Tanya Jawab</a>
                         <a href="{{ route('contact') }}">Lokasi Toko</a>
+                        <a href="{{ route('privacy-policy') }}">Kebijakan Privasi</a>
                     </div>
                 </div>
 

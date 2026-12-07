@@ -259,6 +259,33 @@
     transform: translateY(-2px);
 }
 
+.faq-privacy-note {
+    margin-top: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 13.5px;
+    color: #64748b;
+    text-align: center;
+    flex-wrap: wrap;
+}
+
+.faq-privacy-note i {
+    color: #00b207;
+    font-size: 14px;
+}
+
+.faq-privacy-note a {
+    color: #00b207;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.faq-privacy-note a:hover {
+    text-decoration: underline;
+}
+
 /* Mobile Responsive Optimization */
 @media (max-width: 768px) {
     .faq-page {

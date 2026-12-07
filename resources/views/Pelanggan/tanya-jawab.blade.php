@@ -111,6 +111,11 @@
                 </div>
             </div>
 
+            <div class="faq-privacy-note">
+                <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                <span>Ingin mengetahui bagaimana data Anda dikelola? Baca <a href="{{ route('privacy-policy') }}">Kebijakan Privasi</a>.</span>
+            </div>
+
         </div>
     </div>
 @endsection

@@ -334,6 +334,11 @@ class PengendaliEtalase extends Controller
         return view('Pelanggan.tanya-jawab');
     }
 
+    public function privacyPolicy()
+    {
+        return view('Pelanggan.kebijakan-privasi');
+    }
+
     /**
      * @param  int|string  $id
      * @return \Illuminate\Contracts\View\View
