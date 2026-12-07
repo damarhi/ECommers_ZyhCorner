@@ -24,11 +24,6 @@
                     </span>
                     <h2 class="spb-title">{{ $shopBanner->banner_title }}</h2>
                     <p class="spb-desc">Pilihan produk roti segar, kue ulang tahun premium, dan pastry berkualitas tinggi langsung dari oven.</p>
-                    @if($shopBanner->link_url)
-                        <a href="{{ $shopBanner->link_url }}" class="spb-btn">Belanja Sekarang <i class="fa-solid fa-arrow-right ms-2"></i></a>
-                    @else
-                        <button class="spb-btn" type="button">Belanja Sekarang <i class="fa-solid fa-arrow-right ms-2"></i></button>
-                    @endif
                 </div>
             </div>
         @endif
@@ -403,7 +398,7 @@
                     ease: 'power3.out'
                 });
 
-                gsap.from('.spb-content h4, .spb-content h2, .spb-content .spb-btn', {
+                gsap.from('.spb-content h4, .spb-content h2', {
                     y: 25,
                     opacity: 0,
                     duration: 0.65,

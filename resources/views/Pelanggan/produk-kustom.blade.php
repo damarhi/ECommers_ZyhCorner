@@ -17,11 +17,6 @@
                     </span>
                     <h2 class="spb-title">{{ $customBanner->banner_title }}</h2>
                     <p class="spb-desc">Wujudkan kue impian untuk perayaan spesial Anda. Bebas tentukan tema, desain, rasa, dan ukuran.</p>
-                    @if($customBanner->link_url)
-                        <a href="{{ $customBanner->link_url }}" class="spb-btn">Pesan Sekarang <i class="fa-solid fa-arrow-right"></i></a>
-                    @else
-                        <button class="spb-btn" type="button">Pesan Sekarang <i class="fa-solid fa-arrow-right"></i></button>
-                    @endif
                 </div>
             </div>
         @endif
@@ -376,7 +371,7 @@
                     ease: 'power3.out'
                 });
 
-                gsap.from('.spb-content h4, .spb-content h2, .spb-content .spb-btn', {
+                gsap.from('.spb-content h4, .spb-content h2', {
                     y: 25,
                     opacity: 0,
                     duration: 0.65,

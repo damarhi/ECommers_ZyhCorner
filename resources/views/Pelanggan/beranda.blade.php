@@ -540,11 +540,9 @@
                         @endif
                     </div>
 
-                    <!-- Layer 3: Top Content Area (Badge, Title, Tagline) -->
+                    <!-- Layer 3: Top Content Area (Eyebrow, Title, Tagline) -->
                     <div class="promo-figma-header">
-                        <span class="promo-figma-badge-pill">
-                            <i class="fa-solid fa-sparkles"></i> {{ $promoSub }}
-                        </span>
+                        <span class="promo-figma-badge-pill">{{ $promoSub }}</span>
                         <h2 class="promo-figma-title">{{ $promoTitle }}</h2>
                         <p class="promo-figma-tagline">Aneka Pastri dan Kue Pilihan</p>
                     </div>

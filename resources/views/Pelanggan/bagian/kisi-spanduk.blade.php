@@ -15,12 +15,7 @@
                             <i class="fa-solid fa-tags"></i> {{ $b->subtitle }}
                         </span>
                     @endif
-                    <h2 class="font-weight-bold text-white mb-3" style="font-size: 32px; line-height: 1.25; letter-spacing: -0.5px;">{{ $b->banner_title }}</h2>
-                    @if($b->link_url)
-                        <a href="{{ $b->link_url }}" class="spb-btn d-inline-flex align-items-center">
-                            Lihat Promo <i class="fa-solid fa-arrow-right ms-2"></i>
-                        </a>
-                    @endif
+                    <h2 class="font-weight-bold text-white mb-0" style="font-size: 32px; line-height: 1.25; letter-spacing: -0.5px;">{{ $b->banner_title }}</h2>
                 </div>
             </div>
 
@@ -37,15 +32,8 @@
                                         <i class="fa-solid fa-tag"></i> {{ $b->subtitle }}
                                     </span>
                                 @endif
-                                <h4 class="font-weight-bold text-white mb-2" style="font-size: 22px; line-height: 1.3; letter-spacing: -0.3px;">{{ $b->banner_title }}</h4>
+                                <h4 class="font-weight-bold text-white mb-0" style="font-size: 22px; line-height: 1.3; letter-spacing: -0.3px;">{{ $b->banner_title }}</h4>
                             </div>
-                            @if($b->link_url)
-                                <div class="banner-bottom-content position-relative mt-3" style="z-index: 2;">
-                                    <a href="{{ $b->link_url }}" class="spb-btn d-inline-flex align-items-center" style="padding: 10px 22px; font-size: 13px;">
-                                        Belanja Sekarang <i class="fa-solid fa-arrow-right ms-1"></i>
-                                    </a>
-                                </div>
-                            @endif
                         </div>
                     </div>
                 @endforeach
@@ -62,15 +50,8 @@
                                 <span class="spb-pill-badge badge-shop mb-2" style="font-size: 10px; padding: 3px 10px;">
                                     <i class="fa-solid fa-tag"></i> {{ $b->subtitle ?? 'PROMO #' . ($index + 1) }}
                                 </span>
-                                <h5 class="font-weight-bold text-white mb-2" style="font-size: 18px; line-height: 1.35; letter-spacing: -0.2px;">{{ $b->banner_title }}</h5>
+                                <h5 class="font-weight-bold text-white mb-0" style="font-size: 18px; line-height: 1.35; letter-spacing: -0.2px;">{{ $b->banner_title }}</h5>
                             </div>
-                            @if($b->link_url)
-                                <div class="banner-bottom-content position-relative mt-3" style="z-index: 2;">
-                                    <a href="{{ $b->link_url }}" class="spb-btn d-inline-flex align-items-center" style="padding: 8px 18px; font-size: 12px;">
-                                        Cek Promo <i class="fa-solid fa-arrow-right ms-1"></i>
-                                    </a>
-                                </div>
-                            @endif
                         </div>
                     </div>
                 @endforeach
@@ -89,17 +70,10 @@
                                         {{ Str::limit($b->subtitle, 20) }}
                                     </span>
                                 @endif
-                                <h6 class="font-weight-bold text-white mb-2" style="font-size: 14.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                <h6 class="font-weight-bold text-white mb-0" style="font-size: 14.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
                                     {{ $b->banner_title }}
                                 </h6>
                             </div>
-                            @if($b->link_url)
-                                <div class="banner-bottom-content position-relative mt-2" style="z-index: 2;">
-                                    <a href="{{ $b->link_url }}" class="spb-btn d-inline-flex align-items-center" style="padding: 7px 14px; font-size: 11px;">
-                                        Lihat <i class="fa-solid fa-arrow-right ms-1"></i>
-                                    </a>
-                                </div>
-                            @endif
                         </div>
                     </div>
                 @endforeach
