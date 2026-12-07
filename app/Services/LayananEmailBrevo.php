@@ -122,7 +122,7 @@ class LayananEmailBrevo
      */
     public static function sendOtp(string $email, $otp, string $subject = 'Kode Verifikasi Zyh Corner'): bool
     {
-        $htmlContent = view('emails.otp', ['otp' => $otp])->render();
+        $htmlContent = view('surel.otp', ['otp' => $otp])->render();
 
         return self::send(
             toEmail: $email,
