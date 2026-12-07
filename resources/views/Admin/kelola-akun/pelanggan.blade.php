@@ -120,7 +120,7 @@
                             </thead>
                             <tbody>
                                 @forelse($customers as $customer)
-                                <tr data-search="{{ strtolower($customer->name . ' ' . $customer->location . ' ' . $customer->contact . ' ' . $customer->status) }}">
+                                <tr data-search="{{ strtolower($customer->name . ' ' . $customer->location . ' ' . $customer->contact . ' ' . ($customer->user?->email ?? '') . ' ' . $customer->status) }}">
                                      <td>
                                         <div class="form-check m-0">
                                             <label class="form-check-label">
@@ -139,7 +139,7 @@
                                     <td class="text-muted">{{ $customer->location }}</td>
                                     <td class="font-weight-500 text-dark">{{ $customer->orders_count }}</td>
                                     <td class="font-weight-600 text-dark">Rp. {{ number_format($customer->spent, 0, ',', '.') }}</td>
-                                    <td class="text-muted">{{ $customer->contact }}</td>
+                                    <td class="text-muted">{{ $customer->contact ?: ($customer->user?->email ?? '-') }}</td>
                                     <td>
                                         @if(in_array(strtolower($customer->status ?? ''), ['active', 'aktif']))
                                             <span class="badge badge-soft-success">Active</span>

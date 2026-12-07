@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { test, expect, password } from './fixtures.js';
+import { test, expect, password, login } from './fixtures.js';
 
 function sentMessages(email) {
     return readFileSync(join(process.env.ZYH_BROWSER_RUNTIME, 'mail-messages.jsonl'), 'utf8')
@@ -145,6 +145,12 @@ test('TEST-OAUTH-001 hybrid browser/API new customer verifies delivered OTP befo
     await page.goto('/login');
     await beginGoogle(page);
     await expectAuthenticatedProfile(page, 'google-new@example.test');
+    // Verify the Google customer appears immediately in Admin Data Pelanggan without checking out first.
+    await context.clearCookies();
+    await login(page, 'admin');
+    await page.goto('/admin/customers?search=google-new%40example.test');
+    await expect(page.locator('table')).toContainText('Browser Google Pelanggan');
+    await expect(page.locator('table')).toContainText('google-new@example.test');
 });
 
 test('TEST-OAUTH-001 hybrid browser/API altered external state cannot establish a session', async ({ page, context }) => {

@@ -149,6 +149,11 @@ class GoogleAuthenticationTest extends IdentityTestCase
             ->assertRedirect('/')->assertSessionMissing('google_register_pending');
         $user = Pengguna::where('email', 'google@example.com')->firstOrFail();
         $this->assertSame('google-id', $user->google_id);
+        $this->assertDatabaseHas('pelanggan', [
+            'user_id' => $user->user_id,
+            'name' => $user->name,
+            'status' => 'Active',
+        ]);
         $this->assertAuthenticatedAs($user);
         $this->assertDatabaseCount('verifikasi_otp', 0);
     }

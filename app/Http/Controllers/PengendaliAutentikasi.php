@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Auth;
+use App\Models\Pelanggan;
 use App\Models\Pengguna;
 use App\Models\VerifikasiOtp;
 use Illuminate\Support\Facades\Hash;
@@ -44,6 +45,7 @@ class PengendaliAutentikasi extends Controller
                 ])->onlyInput('email');
             }
 
+            Pelanggan::sinkronkanUntukPengguna($user);
             $request->session()->regenerate();
 
             return $this->redirectAfterLogin($request, $user, 'Selamat datang kembali! Anda berhasil masuk.');
@@ -297,9 +299,12 @@ class PengendaliAutentikasi extends Controller
                     $user->forceFill(['google_id' => $googleId])->save();
                 }
 
+                Pelanggan::sinkronkanUntukPengguna($user);
+
                 // Log the user in directly
                 Auth::login($user);
-                $request->session()->regenerate();
+                Pelanggan::sinkronkanUntukPengguna($user);
+            $request->session()->regenerate();
 
                 return $this->redirectAfterLogin($request, $user, 'Selamat datang kembali! Anda berhasil masuk menggunakan Google.');
             }
@@ -450,6 +455,8 @@ class PengendaliAutentikasi extends Controller
             ]);
         }
 
+        Pelanggan::sinkronkanUntukPengguna($user);
+
         Auth::login($user);
         $request->session()->regenerate();
 
@@ -597,6 +604,8 @@ class PengendaliAutentikasi extends Controller
                 'email' => 'Akun Anda telah dinonaktifkan atau diblokir oleh administrator. Silakan hubungi layanan pelanggan.',
             ]);
         }
+
+        Pelanggan::sinkronkanUntukPengguna($user);
 
         Auth::login($user);
         $request->session()->regenerate();

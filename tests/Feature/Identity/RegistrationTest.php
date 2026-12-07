@@ -37,6 +37,12 @@ class RegistrationTest extends IdentityTestCase
         $user = Pengguna::where('email', 'budi@example.com')->firstOrFail();
         $this->assertSame('pelanggan', $user->role);
         $this->assertNull($user->google_id);
+        $this->assertDatabaseHas('pelanggan', [
+            'user_id' => $user->user_id,
+            'name' => 'Budi Santoso',
+            'contact' => '081234567891',
+            'status' => 'Active',
+        ]);
         $this->assertTrue(Hash::check('secret123', $user->password));
     }
 
