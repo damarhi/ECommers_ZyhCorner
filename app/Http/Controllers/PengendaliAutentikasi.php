@@ -10,7 +10,8 @@ use App\Models\VerifikasiOtp;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use App\Services\LayananEmailBrevo;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\SuratOtp;
 use Illuminate\Support\Str;
 
 class PengendaliAutentikasi extends Controller
@@ -112,10 +113,10 @@ class PengendaliAutentikasi extends Controller
         ]);
 
         try {
-            LayananEmailBrevo::sendOtp($request->email, $otp, 'Kode Verifikasi Pendaftaran Zyh Corner');
-            
+            $this->kirimEmailOtp($request->email, $otp, 'Kode Verifikasi Pendaftaran Zyh Corner');
+
             return redirect()->route('register.verify')->with('success', 'Kode verifikasi telah dikirim ke email Anda.');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Register OTP send failed: ' . $e->getMessage());
             session()->forget('register_pending');
             VerifikasiOtp::where('email', $request->email)->delete();
@@ -327,9 +328,9 @@ class PengendaliAutentikasi extends Controller
             ]);
 
             try {
-                LayananEmailBrevo::sendOtp($email, $otp);
+                $this->kirimEmailOtp($email, $otp);
                 return redirect()->route('login.google.verify')->with('success', 'Kode verifikasi OTP telah dikirim ke Gmail Anda.');
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 Log::error('Google OTP send failed: ' . $e->getMessage());
                 session()->forget(['google_register_pending']);
                 VerifikasiOtp::where('email', $email)->delete();
@@ -502,13 +503,13 @@ class PengendaliAutentikasi extends Controller
         );
 
         try {
-            LayananEmailBrevo::sendOtp($email, $otp);
-            
+            $this->kirimEmailOtp($email, $otp);
+
             return response()->json([
                 'success' => true,
                 'message' => 'Kode verifikasi baru telah dikirim ke ' . $email . '.'
             ]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Resend Google OTP failed: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
@@ -638,13 +639,13 @@ class PengendaliAutentikasi extends Controller
         );
 
         try {
-            LayananEmailBrevo::sendOtp($pending['email'], $otp, 'Kode Verifikasi Pendaftaran Zyh Corner');
-            
+            $this->kirimEmailOtp($pending['email'], $otp, 'Kode Verifikasi Pendaftaran Zyh Corner');
+
             return response()->json([
                 'success' => true,
                 'message' => 'Kode verifikasi baru telah dikirim ke ' . $pending['email'] . '.'
             ]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Resend Register OTP failed: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
@@ -712,5 +713,17 @@ class PengendaliAutentikasi extends Controller
         }
 
         return redirect('/')->with('success', $customerMessage);
+    }
+
+    /**
+     * Send an OTP verification email using the configured Laravel mailer (SMTP).
+     */
+    private function kirimEmailOtp(string $email, string $otp, string $subject = 'Kode Verifikasi Zyh Corner'): void
+    {
+        if (config('mail.default') === 'smtp' && empty(config('mail.mailers.smtp.host'))) {
+            throw new \RuntimeException('Konfigurasi SMTP (MAIL_HOST) belum diisi.');
+        }
+
+        Mail::to($email)->send(new SuratOtp($otp, $subject));
     }
 }

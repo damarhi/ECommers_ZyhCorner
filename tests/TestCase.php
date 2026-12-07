@@ -47,7 +47,6 @@ abstract class TestCase extends BaseTestCase
             'cache.default' => 'array',
             'services.biteship.api_key' => '',
             'services.midtrans.server_key' => '',
-            'services.brevo.api_key' => '',
             'services.google.client_id' => '',
             'services.google.client_secret' => '',
             'services.notifications.kasir_email' => '',

@@ -41,12 +41,6 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URL'),
     ],
 
-    'brevo' => [
-        'api_key' => env('BREVO_API_KEY'),
-        'sender_email' => env('BREVO_SENDER_EMAIL', env('MAIL_FROM_ADDRESS', 'damarn.h46@gmail.com')),
-        'sender_name' => env('BREVO_SENDER_NAME', env('MAIL_FROM_NAME', 'Zyh Corner')),
-    ],
-
     'midtrans' => [
         'server_key' => env('MIDTRANS_SERVER_KEY'),
         'client_key' => env('MIDTRANS_CLIENT_KEY'),
@@ -64,7 +58,7 @@ return [
     ],
 
     'notifications' => [
-        'kasir_email' => env('KASIR_NOTIFICATION_EMAIL', 'qwertyuiopxaw@gmail.com'),
+        'kasir_email' => env('KASIR_NOTIFICATION_EMAIL'),
         'admin_email' => env('ADMIN_NOTIFICATION_EMAIL'),
     ],
 

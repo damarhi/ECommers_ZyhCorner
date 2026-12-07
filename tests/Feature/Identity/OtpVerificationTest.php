@@ -2,10 +2,11 @@
 
 namespace Tests\Feature\Identity;
 
+use App\Mail\SuratOtp;
 use App\Models\VerifikasiOtp;
 use App\Models\Pengguna;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class OtpVerificationTest extends IdentityTestCase
@@ -125,12 +126,11 @@ class OtpVerificationTest extends IdentityTestCase
     #[DataProvider('flows')]
     public function test_resend_cooldown_then_replaces_old_code_resets_attempts_and_delivers_new_code(string $flow): void
     {
-        config(['services.brevo.api_key' => 'test-brevo-key']);
-        Http::fake(['api.brevo.com/v3/smtp/email' => Http::response(['messageId' => 'test-message'])]);
+        Mail::fake();
         $this->pendingOtp($flow, ['otp_code' => '000000', 'attempts' => 3]);
         $this->travel(29)->seconds();
         $this->postJson($this->routeFor($flow, 'resend'))->assertTooManyRequests()->assertJsonPath('success', false);
-        Http::assertNothingSent();
+        Mail::assertNothingSent();
         $this->assertSame(3, VerifikasiOtp::findOrFail('new@example.com')->attempts);
         $this->travel(1)->seconds();
         $this->postJson($this->routeFor($flow, 'resend'))->assertOk()->assertJsonPath('success', true);
@@ -138,7 +138,7 @@ class OtpVerificationTest extends IdentityTestCase
         $this->assertSame(0, $otp->attempts);
         $this->assertNotSame('000000', (string) $otp->otp_code);
         $this->assertTrue($otp->expires_at->equalTo(now()->addMinutes(5)));
-        Http::assertSent(fn ($request) => $request['to'][0]['email'] === 'new@example.com' && str_contains($request['htmlContent'], (string) $otp->otp_code));
+        Mail::assertSent(SuratOtp::class, fn (SuratOtp $mail) => $mail->hasTo('new@example.com') && $mail->otp === (string) $otp->otp_code);
         $this->post($this->routeFor($flow), ['otp' => '000000'])->assertSessionHasErrors('otp');
         $this->assertDatabaseCount('pengguna', 0);
         $this->post($this->routeFor($flow), ['otp' => (string) $otp->otp_code])->assertRedirect('/');
@@ -148,8 +148,7 @@ class OtpVerificationTest extends IdentityTestCase
     #[DataProvider('flows')]
     public function test_resend_provider_failure_reports_failure_without_authenticating_or_creating_account(string $flow): void
     {
-        config(['services.brevo.api_key' => 'test-brevo-key']);
-        Http::fake(['api.brevo.com/v3/smtp/email' => Http::response(['message' => 'Unavailable'], 503)]);
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => '']);
         $this->pendingOtp($flow);
         $this->travel(30)->seconds();
         $this->postJson($this->routeFor($flow, 'resend'))->assertStatus(500)->assertJsonPath('success', false);

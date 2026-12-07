@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Mail\Events\MessageSent;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 
 $root = dirname(__DIR__, 2);
@@ -51,8 +53,7 @@ $environment = [
     'MIDTRANS_SERVER_KEY' => 'SB-browser-fixture-only',
     'MIDTRANS_CLIENT_KEY' => 'SB-browser-fixture-only',
     'MIDTRANS_IS_PRODUCTION' => 'false',
-    'BREVO_API_KEY' => 'browser-brevo-fixture-only',
-    'BREVO_SENDER_EMAIL' => 'store@example.test',
+    'MAIL_FROM_ADDRESS' => 'store@example.test',
     'GOOGLE_CLIENT_ID' => 'browser-google-client-only',
     'GOOGLE_CLIENT_SECRET' => 'browser-google-secret-only',
     'GOOGLE_REDIRECT_URL' => 'http://127.0.0.1:' . (getenv('ZYH_BROWSER_PORT') ?: '8765') . '/auth/google/callback',
@@ -115,14 +116,22 @@ Http::fake([
             ? Http::response($profiles[$token] + ['email_verified' => true])
             : Http::response(['error' => 'invalid_token'], 401);
     },
-    'https://api.brevo.com/v3/smtp/email' => static function ($request) use ($runtime) {
-        // Capture the actual outgoing message, never modify OTP records or sessions.
-        $message = json_encode($request->data(), JSON_THROW_ON_ERROR) . PHP_EOL;
-        if (file_put_contents($runtime . '/brevo-messages.jsonl', $message, FILE_APPEND | LOCK_EX) === false) {
-            throw new RuntimeException('Cannot capture isolated Brevo transport.');
-        }
-        return Http::response(['messageId' => 'browser-simulated-message'], 201);
-    },
 ]);
+
+Event::listen(MessageSent::class, static function (MessageSent $event) use ($runtime): void {
+    // Capture the actual outgoing Laravel Mail message, never modify OTP records or sessions.
+    $to = [];
+    foreach ($event->message->getTo() as $address) {
+        $to[] = ['email' => $address->getAddress(), 'name' => $address->getName()];
+    }
+    $message = json_encode([
+        'to' => $to,
+        'subject' => (string) $event->message->getSubject(),
+        'htmlContent' => (string) $event->message->getHtmlBody(),
+    ], JSON_THROW_ON_ERROR) . PHP_EOL;
+    if (file_put_contents($runtime . '/mail-messages.jsonl', $message, FILE_APPEND | LOCK_EX) === false) {
+        throw new RuntimeException('Cannot capture isolated mail transport.');
+    }
+});
 
 return $app;

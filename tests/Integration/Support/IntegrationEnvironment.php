@@ -113,7 +113,6 @@ final class IntegrationEnvironment
                 'logging.default' => 'null',
                 'services.biteship.api_key' => '',
                 'services.midtrans.server_key' => '',
-                'services.brevo.api_key' => '',
                 'services.google.client_id' => '',
                 'services.google.client_secret' => '',
                 'services.notifications.admin_email' => '',

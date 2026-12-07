@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Identity;
 
+use App\Mail\SuratOtp;
 use App\Models\VerifikasiOtp;
 use App\Models\Pengguna;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class GoogleAuthenticationTest extends IdentityTestCase
@@ -12,15 +14,19 @@ class GoogleAuthenticationTest extends IdentityTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['services.google.client_id' => 'test-client', 'services.google.client_secret' => 'test-secret', 'services.google.redirect' => route('login.google.callback'), 'services.brevo.api_key' => 'test-brevo-key']);
+        config(['services.google.client_id' => 'test-client', 'services.google.client_secret' => 'test-secret', 'services.google.redirect' => route('login.google.callback')]);
     }
 
-    private function provider(array $profile = [], mixed $token = null, int $tokenStatus = 200, int $profileStatus = 200, int $mailStatus = 201): void
+    private function provider(array $profile = [], mixed $token = null, int $tokenStatus = 200, int $profileStatus = 200, bool $mailFails = false): void
     {
+        if ($mailFails) {
+            config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => '']);
+        } else {
+            Mail::fake();
+        }
         Http::fake([
             'oauth2.googleapis.com/token' => Http::response($token ?? ['access_token' => 'test-token'], $tokenStatus),
             'www.googleapis.com/oauth2/v3/userinfo' => Http::response(array_replace(['sub' => 'google-id', 'email' => 'google@example.com', 'name' => 'Google Pelanggan', 'email_verified' => true], $profile), $profileStatus),
-            'api.brevo.com/v3/smtp/email' => Http::response(['messageId' => 'test-message'], $mailStatus),
         ]);
     }
 
@@ -138,7 +144,7 @@ class GoogleAuthenticationTest extends IdentityTestCase
         $this->assertDatabaseCount('pengguna', 0);
         $otp = VerifikasiOtp::findOrFail('google@example.com');
         $this->assertTrue($otp->expires_at->equalTo(now()->addMinutes(5)));
-        Http::assertSent(fn ($request) => $request->url() === 'https://api.brevo.com/v3/smtp/email' && $request['to'][0]['email'] === 'google@example.com' && str_contains($request['htmlContent'], (string) $otp->otp_code));
+        Mail::assertSent(SuratOtp::class, fn (SuratOtp $mail) => $mail->hasTo('google@example.com') && $mail->otp === (string) $otp->otp_code);
         $this->post(route('login.google.verify.post'), ['otp' => (string) $otp->otp_code])
             ->assertRedirect('/')->assertSessionMissing('google_register_pending');
         $user = Pengguna::where('email', 'google@example.com')->firstOrFail();
@@ -173,7 +179,7 @@ class GoogleAuthenticationTest extends IdentityTestCase
 
     public function test_google_registration_delivery_failure_removes_pending_identity_and_otp(): void
     {
-        $this->provider(mailStatus: 503);
+        $this->provider(mailFails: true);
         $this->googleCallback()->assertRedirect(route('login'))->assertSessionHasErrors('email')->assertSessionMissing('google_register_pending');
         $this->assertDatabaseCount('pengguna', 0);
         $this->assertDatabaseCount('verifikasi_otp', 0);

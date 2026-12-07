@@ -36,30 +36,7 @@ class LayananNotifikasi
                 return;
             }
 
-            if (app()->runningUnitTests() || app()->environment('testing')) {
-                Mail::to($recipients)->send($mailable);
-                return;
-            }
-
-            $mailable->build();
-            $subject = (string) $mailable->subject;
-            $view = $mailable->view;
-            $data = $mailable->buildViewData();
-            $htmlContent = view($view, $data)->render();
-
-            dispatch(static function () use ($recipients, $subject, $htmlContent, $mailable): void {
-                try {
-                    LayananEmailBrevo::sendRecipients($recipients, $subject, $htmlContent);
-                    Log::info('Kasir email notification sent via Brevo API to: ' . implode(', ', $recipients));
-                } catch (\Throwable $e) {
-                    Log::error('Failed to send Kasir email notification via Brevo: ' . $e->getMessage());
-                    try {
-                        Mail::to($recipients)->send($mailable);
-                    } catch (\Throwable $fallbackEx) {
-                        Log::error('Fallback Laravel Mail also failed: ' . $fallbackEx->getMessage());
-                    }
-                }
-            })->afterResponse();
+            self::dispatchMail($recipients, $mailable, 'Kasir');
         } catch (\Throwable $e) {
             Log::error('Failed to prepare Kasir email notification: ' . $e->getMessage());
         }
@@ -90,32 +67,29 @@ class LayananNotifikasi
                 $recipients = ['admin@zyhcorner.com'];
             }
 
-            if (app()->runningUnitTests() || app()->environment('testing')) {
-                Mail::to($recipients)->send($mailable);
-                return;
-            }
-
-            $mailable->build();
-            $subject = (string) $mailable->subject;
-            $view = $mailable->view;
-            $data = $mailable->buildViewData();
-            $htmlContent = view($view, $data)->render();
-
-            dispatch(static function () use ($recipients, $subject, $htmlContent, $mailable): void {
-                try {
-                    LayananEmailBrevo::sendRecipients($recipients, $subject, $htmlContent);
-                    Log::info('Admin email notification sent via Brevo API to: ' . implode(', ', $recipients));
-                } catch (\Throwable $e) {
-                    Log::error('Failed to send Admin email notification via Brevo: ' . $e->getMessage());
-                    try {
-                        Mail::to($recipients)->send($mailable);
-                    } catch (\Throwable $fallbackEx) {
-                        Log::error('Fallback Laravel Mail also failed: ' . $fallbackEx->getMessage());
-                    }
-                }
-            })->afterResponse();
+            self::dispatchMail($recipients, $mailable, 'Admin');
         } catch (\Throwable $e) {
             Log::error('Failed to prepare Admin email notification: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Send notification immediately in tests, or dispatch after HTTP response via SMTP in runtime.
+     */
+    private static function dispatchMail(array $recipients, $mailable, string $targetLabel): void
+    {
+        if (app()->runningUnitTests() || app()->environment('testing')) {
+            Mail::to($recipients)->send($mailable);
+            return;
+        }
+
+        dispatch(static function () use ($recipients, $mailable, $targetLabel): void {
+            try {
+                Mail::to($recipients)->send($mailable);
+                Log::info("{$targetLabel} email notification sent via SMTP to: " . implode(', ', $recipients));
+            } catch (\Throwable $e) {
+                Log::error("Failed to send {$targetLabel} email notification via SMTP: " . $e->getMessage());
+            }
+        })->afterResponse();
     }
 }

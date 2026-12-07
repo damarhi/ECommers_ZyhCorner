@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { test, expect, password } from './fixtures.js';
 
 function sentMessages(email) {
-    return readFileSync(join(process.env.ZYH_BROWSER_RUNTIME, 'brevo-messages.jsonl'), 'utf8')
+    return readFileSync(join(process.env.ZYH_BROWSER_RUNTIME, 'mail-messages.jsonl'), 'utf8')
         .trim().split(/\r?\n/).map(line => JSON.parse(line))
         .filter(message => message.to.some(recipient => recipient.email === email));
 }
@@ -12,7 +12,7 @@ function deliveredOtp(email) {
     const message = sentMessages(email).at(-1);
     const text = message.htmlContent.replace(/<[^>]*>/g, ' ');
     const otp = text.match(/\b\d{6}\b/)?.[0];
-    expect(otp, 'OTP captured only from the outgoing Brevo transport').toMatch(/^\d{6}$/);
+    expect(otp, 'OTP captured only from the outgoing mail transport').toMatch(/^\d{6}$/);
     return otp;
 }
 
