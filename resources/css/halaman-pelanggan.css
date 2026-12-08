@@ -6136,17 +6136,27 @@ footer.footer a:hover {
     .product-item {
         flex-direction: column;
         align-items: stretch;
-        gap: 15px;
+        gap: 12px;
         padding: 15px;
     }
 
     .order-card-row {
         position: relative;
+        border-radius: 10px;
     }
 
     .order-left-details {
-        align-items: flex-start;
-        gap: 14px;
+        position: static;
+        align-items: center;
+        gap: 12px;
+        margin-top: 28px;
+        padding-top: 12px;
+        border-top: 1px solid #f1f5f9;
+    }
+
+    .order-left-details .order-img-wrapper {
+        width: 72px;
+        height: 72px;
     }
 
     .order-meta-info {
@@ -6155,7 +6165,20 @@ footer.footer a:hover {
     }
 
     .order-date-label {
-        padding-right: 110px;
+        position: absolute;
+        top: 15px;
+        left: 15px;
+        margin: 0;
+        padding-right: 0;
+        font-size: 12.5px;
+        line-height: 1.4;
+        color: #64748b;
+        white-space: nowrap;
+    }
+
+    .order-total-summary {
+        font-size: 14px;
+        line-height: 1.45;
     }
 
     .order-right-actions,
@@ -6168,32 +6191,33 @@ footer.footer a:hover {
     .order-buttons-group {
         width: 100%;
         justify-content: flex-end;
-        align-items: flex-end;
-        gap: 10px;
+        align-items: stretch;
+        gap: 8px;
         flex-wrap: wrap;
     }
 
     .order-buttons-group > button,
     .order-buttons-group > a,
     .order-buttons-group > span {
-        flex: 0 0 calc(50% - 5px);
-        max-width: calc(50% - 5px);
+        flex: 0 0 calc(50% - 4px);
+        max-width: calc(50% - 4px);
         min-height: 38px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         text-align: center;
-        padding: 8px 10px;
-        font-size: 12px;
+        padding: 8px 10px !important;
+        font-size: 12px !important;
+        line-height: 1.25;
         border-radius: 6px !important;
-        white-space: nowrap;
+        white-space: normal;
         box-sizing: border-box;
     }
 
     .order-buttons-group .tracking-action-wrapper {
-        flex: 0 0 calc(50% - 5px);
-        width: calc(50% - 5px);
-        max-width: calc(50% - 5px);
+        flex: 0 0 calc(50% - 4px);
+        width: calc(50% - 4px);
+        max-width: calc(50% - 4px);
         margin-left: auto;
         align-items: stretch;
     }
@@ -6204,18 +6228,23 @@ footer.footer a:hover {
         right: 15px;
         margin: 0;
         font-size: 12px;
-        line-height: 1.3;
+        line-height: 1.4;
         text-align: right;
-        max-width: 125px;
+        max-width: calc(100% - 135px);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .order-buttons-group .tracking-action-wrapper button {
         width: 100%;
+        height: 100%;
         min-height: 38px;
         justify-content: center;
         text-align: center;
-        padding: 8px 10px;
-        font-size: 12px;
+        padding: 8px 10px !important;
+        font-size: 12px !important;
+        line-height: 1.25;
         border-radius: 6px !important;
         white-space: nowrap;
     }

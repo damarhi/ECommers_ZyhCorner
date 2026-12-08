@@ -183,6 +183,41 @@ test('mobile order history tracking buttons keep consistent 50% right alignment 
     expect(trackMetrics.statusRightOffset).toBeLessThanOrEqual(3);
     expect(trackMetrics.statusLeft).toBeGreaterThanOrEqual(trackMetrics.dateTextRight + 8);
 
+    // Verify long status label ("Menunggu Konfirmasi" on BROWSER-103) never wraps onto or overlaps total summary at 375px & 360px
+    for (const width of [375, 360]) {
+        await page.setViewportSize({ width, height: 812 });
+        const layout103 = await page.evaluate(() => {
+            const card = document.querySelector('[data-tracking-order="BROWSER-103"]').closest('.order-card-row');
+            const dateRect = card.querySelector('.order-date-label').getBoundingClientRect();
+            const statusEl = card.querySelector('.order-status-text');
+            const statusRect = statusEl.getBoundingClientRect();
+            const totalRect = card.querySelector('.order-total-summary').getBoundingClientRect();
+            const cardRect = card.getBoundingClientRect();
+            const buttons = [...card.querySelectorAll('.order-buttons-group button, .order-buttons-group a')].map(el => el.getBoundingClientRect());
+            return {
+                dateRight: dateRect.right,
+                dateBottom: dateRect.bottom,
+                statusLeft: statusRect.left,
+                statusBottom: statusRect.bottom,
+                statusLinesHeight: statusRect.height,
+                statusScrollWidth: statusEl.scrollWidth,
+                statusClientWidth: statusEl.clientWidth,
+                totalTop: totalRect.top,
+                cardRight: cardRect.right,
+                buttonsFitInside: buttons.every(b => b.left >= cardRect.left && b.right <= cardRect.right + 1),
+                docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+            };
+        });
+        expect(layout103.statusLeft).toBeGreaterThanOrEqual(layout103.dateRight + 8);
+        expect(layout103.statusBottom).toBeLessThanOrEqual(layout103.totalTop - 8);
+        expect(layout103.statusLinesHeight).toBeLessThanOrEqual(24);
+        expect(layout103.statusScrollWidth).toBeLessThanOrEqual(layout103.statusClientWidth + 1);
+        expect(layout103.buttonsFitInside).toBe(true);
+        expect(layout103.docOverflow).toBeLessThanOrEqual(1);
+    }
+
+    await page.setViewportSize({ width: 375, height: 812 });
+
     // Verify order detail header alignment above shipping address card
     await openOrder(page, 'BROWSER-104');
     const detailMetrics = await page.evaluate(() => {
