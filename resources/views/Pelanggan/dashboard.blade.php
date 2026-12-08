@@ -145,7 +145,7 @@
 
                             $orderItems = $order->orderDetails;
                             $itemCount = $orderItems->count();
-                            $totalQty = $orderItems->sum('jumlah');
+                            $totalQty = $orderItems->sum(fn ($item) => (int) ($item->quantity ?? $item->jumlah ?? 0));
                             $displayImg = \App\Support\GambarItemPesanan::url($orderItems->first()?->product_image);
 
                             $trackingPayload = [

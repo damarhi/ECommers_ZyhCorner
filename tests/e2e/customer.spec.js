@@ -239,3 +239,79 @@ test('mobile order history tracking buttons keep consistent 50% right alignment 
     expect(detailMetrics.btnHeight).toBe(38);
     expect(detailMetrics.btnRadius).toBe('8px');
 });
+
+test('dashboard recent order history card aligns buttons on desktop and stays clean on mobile', async ({ page }) => {
+    await login(page);
+
+    // Website / Desktop verification (1280x800)
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/dashboard');
+    const desktopMetrics = await page.evaluate(() => {
+        const row103 = document.querySelector('[data-tracking-order="BROWSER-103"]').closest('.order-row-item');
+        const btnCancel = row103.querySelector('.btn-cancel-outline');
+        const btnTrack = row103.querySelector('.btn-tracking-solid');
+        const cancelRect = btnCancel.getBoundingClientRect();
+        const trackRect = btnTrack.getBoundingClientRect();
+        return {
+            bottomDiff: Math.abs(cancelRect.bottom - trackRect.bottom),
+            cancelHeight: Math.round(cancelRect.height),
+            trackHeight: Math.round(trackRect.height),
+            cancelRadius: getComputedStyle(btnCancel).borderRadius,
+            trackRadius: getComputedStyle(btnTrack).borderRadius,
+            statusColor: getComputedStyle(row103.querySelector('.order-status-badge')).color,
+        };
+    });
+    expect(desktopMetrics.bottomDiff).toBeLessThanOrEqual(2);
+    expect(desktopMetrics.cancelHeight).toBe(38);
+    expect(desktopMetrics.trackHeight).toBe(38);
+    expect(desktopMetrics.cancelRadius).toBe('6px');
+    expect(desktopMetrics.trackRadius).toBe('6px');
+    expect(desktopMetrics.statusColor).toBe('rgb(255, 138, 0)');
+
+    // Mobile verification (375x812 & 360x800)
+    for (const width of [375, 360]) {
+        await page.setViewportSize({ width, height: 812 });
+        const mobileMetrics = await page.evaluate(() => {
+            const viewAllRect = document.querySelector('.card-header-flex .green-link').getBoundingClientRect();
+            const row103 = document.querySelector('[data-tracking-order="BROWSER-103"]').closest('.order-row-item');
+            const row104 = document.querySelector('[data-tracking-order="BROWSER-104"]').closest('.order-row-item');
+            const dateRect = row103.querySelector('.order-date').getBoundingClientRect();
+            const statusEl = row103.querySelector('.order-status-badge');
+            const statusRect = statusEl.getBoundingClientRect();
+            const summaryRect = row103.querySelector('.order-summary').getBoundingClientRect();
+            const cardRect = row103.getBoundingClientRect();
+            const b103 = row103.querySelector('.btn-tracking-solid').getBoundingClientRect();
+            const b104 = row104.querySelector('.btn-tracking-solid').getBoundingClientRect();
+            const group104 = row104.querySelector('.order-actions-flex').getBoundingClientRect();
+            return {
+                viewAllHeight: viewAllRect.height,
+                dateRight: dateRect.right,
+                statusLeft: statusRect.left,
+                statusBottom: statusRect.bottom,
+                statusHeight: statusRect.height,
+                statusBg: getComputedStyle(statusEl).backgroundColor,
+                summaryTop: summaryRect.top,
+                w104: b104.width,
+                w103: b103.width,
+                r104: b104.right,
+                r103: b103.right,
+                groupWidth: group104.width,
+                trackRadius: getComputedStyle(row103.querySelector('.btn-tracking-solid')).borderRadius,
+                cancelRadius: getComputedStyle(row103.querySelector('.btn-cancel-outline')).borderRadius,
+                docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+                cardWidth: cardRect.width,
+            };
+        });
+        expect(mobileMetrics.viewAllHeight).toBeLessThanOrEqual(24);
+        expect(mobileMetrics.statusLeft).toBeGreaterThanOrEqual(mobileMetrics.dateRight + 8);
+        expect(mobileMetrics.statusBottom).toBeLessThanOrEqual(mobileMetrics.summaryTop - 8);
+        expect(mobileMetrics.statusHeight).toBeLessThanOrEqual(24);
+        expect(mobileMetrics.statusBg).toBe('rgba(0, 0, 0, 0)');
+        expect(Math.abs(mobileMetrics.w104 - mobileMetrics.w103)).toBeLessThanOrEqual(2);
+        expect(Math.abs(mobileMetrics.r104 - mobileMetrics.r103)).toBeLessThanOrEqual(2);
+        expect(mobileMetrics.w104).toBeLessThan(mobileMetrics.groupWidth * 0.6);
+        expect(mobileMetrics.trackRadius).toBe('6px');
+        expect(mobileMetrics.cancelRadius).toBe('6px');
+        expect(mobileMetrics.docOverflow).toBeLessThanOrEqual(1);
+    }
+});
