@@ -55,6 +55,8 @@ return [
         'origin_latitude' => env('BITESHIP_ORIGIN_LATITUDE', 0.40384),
         'origin_longitude' => env('BITESHIP_ORIGIN_LONGITUDE', 101.85588),
         'is_production' => env('BITESHIP_IS_PRODUCTION', false),
+        'webhook_header' => env('BITESHIP_WEBHOOK_HEADER', 'ZyhCorner-Biteship-Signature'),
+        'webhook_secret' => env('BITESHIP_WEBHOOK_SECRET'),
     ],
 
     'notifications' => [

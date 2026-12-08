@@ -84,6 +84,8 @@ Route::middleware(['auth', 'role:pelanggan', 'preventBackHistory'])->group(funct
 });
 // Midtrans Public Callback Hook
 Route::post('/midtrans-callback', [PengendaliPembayaran::class, 'midtransCallback'])->name('midtrans.callback');
+// Biteship Public Webhook Callback Hook
+Route::post('/biteship-callback', [PengendaliKeranjangPembelian::class, 'biteshipCallback'])->name('biteship.callback');
 
 // Auth Routes
 Route::get('/login', [PengendaliAutentikasi::class, 'showLoginForm'])->name('login');

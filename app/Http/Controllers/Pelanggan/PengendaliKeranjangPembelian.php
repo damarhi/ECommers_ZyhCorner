@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
@@ -506,5 +507,155 @@ class PengendaliKeranjangPembelian extends Controller
             'couriers' => $couriers,
             'rates' => $ratesResult['rates'] ?? []
         ]);
+    }
+
+    /**
+     * Handle Biteship Public Webhook Callback (order.status, order.waybill_id, order.price).
+     */
+    public function biteshipCallback(Request $request)
+    {
+        $configuredSecret = trim((string) config('services.biteship.webhook_secret', ''));
+        if ($configuredSecret !== '') {
+            $headerName = (string) config('services.biteship.webhook_header', 'X-Biteship-Signature');
+            $incomingSecret = (string) $request->header($headerName, '');
+            if ($incomingSecret === '' || !hash_equals($configuredSecret, $incomingSecret)) {
+                Log::warning('Biteship Webhook rejected: invalid signature header.');
+                return response()->json(['success' => false, 'message' => 'Invalid signature'], 403);
+            }
+        }
+
+        $event = trim((string) $request->input('event', ''));
+        $biteshipOrderId = trim((string) ($request->input('order_id') ?? $request->input('id') ?? ''));
+        $referenceId = trim((string) ($request->input('reference_id') ?? $request->input('external_id') ?? $request->input('order_number') ?? ''));
+        $waybillId = trim((string) ($request->input('courier_waybill_id') ?? $request->input('waybill_id') ?? ''));
+        $courierStatus = strtolower(trim((string) $request->input('status', '')));
+
+        // Accept installation/test pings from Biteship Dashboard immediately with HTTP 200.
+        if ($biteshipOrderId === '' && $referenceId === '' && $waybillId === '') {
+            Log::info('Biteship Webhook ping received.', ['event' => $event]);
+            return response()->json(['success' => true, 'message' => 'Biteship webhook active']);
+        }
+
+        return DB::transaction(function () use ($request, $event, $biteshipOrderId, $referenceId, $waybillId, $courierStatus) {
+            $hasBiteshipCol = Schema::hasColumn('pesanan', 'biteship_order_id');
+            $hasResiCol = Schema::hasColumn('pesanan', 'no_resi');
+
+            $order = $this->resolveOrderForBiteshipWebhook($biteshipOrderId, $referenceId, $waybillId, $hasBiteshipCol, $hasResiCol);
+            if (!$order) {
+                Log::info('Biteship Webhook ignored: matching order not found.', [
+                    'event' => $event,
+                    'biteship_order_id' => $biteshipOrderId,
+                    'reference_id' => $referenceId,
+                ]);
+                return response()->json(['success' => true, 'message' => 'Order not found'], 200);
+            }
+
+            $updates = [];
+            if ($hasBiteshipCol && $biteshipOrderId !== '' && empty($order->biteship_order_id)) {
+                $updates['biteship_order_id'] = mb_substr($biteshipOrderId, 0, 100);
+            }
+            if ($hasResiCol && $waybillId !== '' && $order->no_resi !== $waybillId) {
+                $updates['no_resi'] = mb_substr($waybillId, 0, 100);
+            }
+
+            $mappedStatus = $this->mapBiteshipOrderStatus($courierStatus);
+            if ($mappedStatus !== null && $this->shouldAdvanceBiteshipStatus($order, $mappedStatus)) {
+                $updates['order_status'] = $mappedStatus;
+            }
+
+            if ($event === 'order.price' || $request->filled('price')) {
+                Log::info('Biteship Webhook order.price notice received.', [
+                    'order_number' => $order->order_number,
+                    'reported_price' => $request->input('price'),
+                    'stored_shipping_cost' => $order->shipping_cost,
+                ]);
+            }
+
+            if (!empty($updates)) {
+                $wasCanceled = $order->is_canceled;
+                $order->update($updates);
+                $order->refresh();
+
+                if (!$wasCanceled && $order->is_canceled) {
+                    Produk::restoreStockForOrder($order);
+                }
+                if (isset($updates['order_status'])) {
+                    Pelanggan::syncMetricsForOrder($order);
+                }
+            }
+
+            return response()->json(['success' => true, 'message' => 'Biteship callback processed']);
+        });
+    }
+
+    private function resolveOrderForBiteshipWebhook(
+        string $biteshipOrderId,
+        string $referenceId,
+        string $waybillId,
+        bool $hasBiteshipCol,
+        bool $hasResiCol
+    ): ?Pesanan {
+        if ($hasBiteshipCol && $biteshipOrderId !== '') {
+            $matched = Pesanan::where('biteship_order_id', $biteshipOrderId)->lockForUpdate()->first();
+            if ($matched) {
+                return $matched;
+            }
+        }
+
+        $candidates = array_values(array_unique(array_filter([$referenceId, $biteshipOrderId], fn ($v) => $v !== '')));
+        if (!empty($candidates)) {
+            $order = Pesanan::where(function ($query) use ($candidates) {
+                foreach ($candidates as $candidate) {
+                    $normalized = ltrim($candidate, '#');
+                    $query->orWhere('order_number', $candidate)
+                        ->orWhere('order_number', '#' . $normalized);
+                }
+            })->lockForUpdate()->first();
+
+            if ($order) {
+                return $order;
+            }
+        }
+
+        if ($hasResiCol && $waybillId !== '') {
+            return Pesanan::where('no_resi', $waybillId)->lockForUpdate()->first();
+        }
+
+        return null;
+    }
+
+    private function mapBiteshipOrderStatus(string $status): ?string
+    {
+        return match ($status) {
+            'confirmed', 'allocated', 'picking_up', 'picking up' => 'dikemas',
+            'picked', 'dropping_off', 'dropping off', 'on_hold', 'return_in_transit' => 'dikirim',
+            'delivered' => 'selesai',
+            'cancelled', 'rejected', 'disposed' => 'batal',
+            default => null,
+        };
+    }
+
+    private function shouldAdvanceBiteshipStatus(Pesanan $order, string $targetStatus): bool
+    {
+        if ($order->is_canceled || $order->is_completed) {
+            return false;
+        }
+
+        $isPaidOrCod = strtoupper((string) ($order->payment_status ?? '')) === 'PAID'
+            || strtoupper((string) ($order->payment_method ?? '')) === 'COD';
+
+        if (!$isPaidOrCod && $targetStatus !== 'batal') {
+            return false;
+        }
+
+        $rank = ['dikemas' => 1, 'dikirim' => 2, 'selesai' => 3];
+        if ($targetStatus === 'batal') {
+            return !$order->is_shipping;
+        }
+
+        $currentStatus = $order->is_shipping ? 'dikirim' : ($order->is_processing ? 'dikemas' : null);
+        $currentRank = $currentStatus ? ($rank[$currentStatus] ?? 0) : 0;
+
+        return ($rank[$targetStatus] ?? 0) > $currentRank;
     }
 }

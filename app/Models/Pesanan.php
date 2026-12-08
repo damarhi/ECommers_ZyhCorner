@@ -104,6 +104,8 @@ class Pesanan extends Model
         'user_id',
         'order_number',
         'midtrans_order_id',
+        'biteship_order_id',
+        'no_resi',
         'sales_type',
         'payment_method',
         'shipping_method',
