@@ -471,6 +471,11 @@
     align-items: stretch !important;
 }
 
+.four-cols > div {
+    min-width: 0;
+    max-width: 100%;
+}
+
 .promo-banner-column {
     display: flex;
     flex-direction: column;
@@ -481,6 +486,8 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .small-product-card {
@@ -490,9 +497,13 @@
     border: 1px solid #e6e6e6;
     border-radius: 10px;
     padding: 10px 12px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     height: 108px;
     min-height: 108px;
     max-height: 108px;
+    overflow: hidden;
     box-sizing: border-box;
     transition: all 0.3s ease;
     background: #ffffff;

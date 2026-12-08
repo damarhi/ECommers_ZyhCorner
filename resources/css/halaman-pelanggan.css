@@ -330,9 +330,11 @@ footer.footer a:hover {
    HOME PAGE STYLES
    ========================================================================== */
 .home-container {
+    width: 100%;
     max-width: 1200px;
     margin: 0 auto;
     padding: 0 15px;
+    box-sizing: border-box;
 }
 
 .hero-slider-wrapper {
@@ -866,6 +868,11 @@ footer.footer a:hover {
     margin-bottom: 60px;
 }
 
+.four-cols > div {
+    min-width: 0;
+    max-width: 100%;
+}
+
 .col-title {
     font-size: 20px;
     font-weight: 600;
@@ -876,6 +883,8 @@ footer.footer a:hover {
     display: flex;
     flex-direction: column;
     gap: 15px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .small-product-card {
@@ -885,9 +894,13 @@ footer.footer a:hover {
     border: 1px solid #e6e6e6;
     border-radius: 10px;
     padding: 10px 12px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     height: 108px;
     min-height: 108px;
     max-height: 108px;
+    overflow: hidden;
     box-sizing: border-box;
     transition: all 0.3s ease;
     background: white;
@@ -5798,7 +5811,7 @@ footer.footer a:hover {
     }
 
     .four-cols {
-        grid-template-columns: repeat(2, 1fr) !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     }
 
     .category-grid {
@@ -6022,7 +6035,45 @@ footer.footer a:hover {
     }
 
     .four-cols {
-        grid-template-columns: 1fr !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    .four-cols > div,
+    .small-product-list,
+    .small-product-card,
+    .promo-banner-figma {
+        min-width: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    .small-product-card {
+        height: auto !important;
+        min-height: 108px !important;
+        max-height: none !important;
+        overflow: hidden !important;
+    }
+
+    .sp-name {
+        white-space: normal !important;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        word-break: break-word;
+    }
+
+    .promo-banner-figma {
+        padding: 24px 18px 20px 18px;
+    }
+
+    .promo-figma-badge-pill,
+    .promo-figma-tagline {
+        max-width: 100%;
     }
 
     .shop-promo-banner {
