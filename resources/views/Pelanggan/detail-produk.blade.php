@@ -162,8 +162,9 @@
                             <button type="button" class="qty-btn" onclick="changeQty(1)"><i class="fa-solid fa-plus"></i></button>
                         </div>
                         <div class="pi-btn-group">
-                            <button class="btn-buy" onclick="buyCustomNow()" style="background-color: #25d366 !important;">
-                                <i class="fa-brands fa-whatsapp"></i> Pesan via WhatsApp @if($product->stock <= 0) (Dibuat Sesuai Pesanan) @endif
+                            <button class="btn-buy btn-buy-wa" onclick="buyCustomNow()" style="background-color: #25d366 !important;">
+                                <i class="fa-brands fa-whatsapp"></i>
+                                <span>Pesan via WhatsApp</span>
                             </button>
                         </div>
                         <div id="qtyStockWarning" class="qty-stock-warning" style="display: none;">
@@ -180,7 +181,8 @@
                                 <i class="fa-solid fa-cart-shopping"></i>
                             </button>
                             <button class="btn-buy" onclick="buyNow()">
-                                <i class="fa-solid fa-bag-shopping"></i> Beli Sekarang
+                                <i class="fa-solid fa-bag-shopping"></i>
+                                <span>Beli Sekarang</span>
                             </button>
                         </div>
                         <div id="qtyStockWarning" class="qty-stock-warning" style="display: none;">
@@ -273,12 +275,17 @@
                 </div>
                 <div class="product-grid related-grid">
                     @foreach ($relatedProducts as $rp)
-                        <div class="product-card {{ $rp->stock == 0 ? 'is-out-of-stock' : '' }} {{ $rp->is_signature ? 'is-signature' : '' }}" style="cursor: pointer;"
-                            onclick="window.location.href='{{ route('product.detail', $rp->product_id) }}{{ request()->query('custom') == 1 ? '?custom=1' : '' }}'">
+                        @php
+                            $isCustomRelated = $rp->isCustomProduct() || request()->query('custom') == 1;
+                            $isOutOfStockRelated = !$isCustomRelated && $rp->stock <= 0;
+                            $rpHasPriceRange = $isCustomRelated && $rp->max_price && $rp->max_price > $rp->price;
+                        @endphp
+                        <div class="product-card {{ $isOutOfStockRelated ? 'is-out-of-stock' : '' }} {{ $rp->is_signature ? 'is-signature' : '' }}" style="cursor: pointer;"
+                            onclick="window.location.href='{{ route('product.detail', $rp->product_id) }}{{ $isCustomRelated ? '?custom=1' : '' }}'">
                             <div class="product-image">
                                 @if ($rp->has_discount)
                                     <div class="sale-badge">{{ $rp->discount_badge }}</div>
-                                @elseif ($rp->stock == 0)
+                                @elseif ($isOutOfStockRelated)
                                     <div class="sale-badge out-of-stock">Habis</div>
                                 @endif
 
@@ -293,7 +300,7 @@
                                         data-sale="{{ $rp->has_discount ? '1' : '0' }}" data-stock="{{ $rp->stock }}"
                                         data-is-signature="{{ $rp->is_signature ? '1' : '0' }}"
                                         data-expired="{{ $rp->expiry_date ? \Carbon\Carbon::parse($rp->expiry_date)->format('d M Y') : '' }}"
-                                        @if(request()->query('custom') == 1) data-custom="1" @endif
+                                        @if($isCustomRelated) data-custom="1" @endif
                                         data-f1="{{ $rp->photo_1 ? asset('storage/' . $rp->photo_1) : '' }}"
                                         data-f2="{{ $rp->photo_2 ? asset('storage/' . $rp->photo_2) : '' }}"
                                         data-f3="{{ $rp->photo_3 ? asset('storage/' . $rp->photo_3) : '' }}"
@@ -302,27 +309,31 @@
                                     </div>
                                 </div>
 
-                                <a href="{{ route('product.detail', $rp->product_id) }}{{ request()->query('custom') == 1 ? '?custom=1' : '' }}" style="display:block;" onclick="event.stopPropagation();">
+                                <a href="{{ route('product.detail', $rp->product_id) }}{{ $isCustomRelated ? '?custom=1' : '' }}" style="display:block;" onclick="event.stopPropagation();">
                                     @if ($rp->photo_1)
                                         <img src="{{ asset('storage/' . $rp->photo_1) }}" alt="{{ $rp->product_name }}">
                                     @endif
                                 </a>
                             </div>
                             <div class="product-info">
-                                @if ($rp->is_signature || $rp->stock == 0)
+                                @if ($rp->is_signature || $isOutOfStockRelated)
                                     <div class="product-meta-eyebrow mb-1">
                                         @if ($rp->is_signature)
                                             <span class="signature-badge eyebrow-signature"><i class="fa-solid fa-crown"></i> Signature</span>
                                         @endif
-                                        @if ($rp->stock == 0)
+                                        @if ($isOutOfStockRelated)
                                             <span class="stock-status-inline">Habis</span>
                                         @endif
                                     </div>
                                 @endif
-                                <a href="{{ route('product.detail', $rp->product_id) }}{{ request()->query('custom') == 1 ? '?custom=1' : '' }}"
+                                <a href="{{ route('product.detail', $rp->product_id) }}{{ $isCustomRelated ? '?custom=1' : '' }}"
                                     class="product-name" onclick="event.stopPropagation();">{{ $rp->product_name }}</a>
-                                <div class="product-price">
-                                    @if ($rp->has_discount)
+                                <div class="product-price {{ $rpHasPriceRange ? 'is-price-range' : '' }}">
+                                    @if ($rpHasPriceRange)
+                                        <span class="price-now">Rp. {{ number_format($rp->price, 0, ',', '.') }}</span>
+                                        <span class="price-range-sep">-</span>
+                                        <span class="price-now price-max">Rp. {{ number_format($rp->max_price, 0, ',', '.') }}</span>
+                                    @elseif ($rp->has_discount)
                                         <span class="price-now">Rp. {{ number_format($rp->discounted_price, 0, ',', '.') }}</span>
                                         <span class="old">Rp. {{ number_format($rp->price, 0, ',', '.') }}</span>
                                     @else
@@ -330,21 +341,15 @@
                                     @endif
                                 </div>
 
-                                @if (request()->query('custom') == 1)
-                                    @if ($rp->stock > 0)
-                                        @php
-                                            $storeName = $storeSettings['store_name'] ?? 'Zyh Corner';
-                                            $rpMessage = urlencode("Halo " . $storeName . ", saya tertarik untuk memesan Custom Product: " . $rp->product_name . " (Harga: Rp. " . number_format($rp->has_discount ? $rp->discounted_price : $rp->price, 0, ',', '.') . "). Mohon info lebih lanjut.");
-                                            $rpWaUrl = "https://wa.me/" . ($storeSettings['wa_number'] ?? \App\Models\PengaturanToko::getWaNumber()) . "?text=" . $rpMessage;
-                                        @endphp
-                                        <a href="{{ $rpWaUrl }}" target="_blank" class="cart-btn" style="background-color: #25d366; color: white;" title="Pesan via WhatsApp" onclick="event.stopPropagation();">
-                                            <i class="fa-brands fa-whatsapp"></i>
-                                        </a>
-                                    @else
-                                        <div class="cart-btn disabled" title="Stok Habis" onclick="event.stopPropagation();">
-                                            <i class="fa-solid fa-ban"></i>
-                                        </div>
-                                    @endif
+                                @if ($isCustomRelated)
+                                    @php
+                                        $storeName = $storeSettings['store_name'] ?? 'Zyh Corner';
+                                        $rpMessage = urlencode("Halo " . $storeName . ", saya tertarik untuk memesan Custom Product: " . $rp->product_name . " (Harga: Rp. " . number_format($rp->has_discount ? $rp->discounted_price : $rp->price, 0, ',', '.') . "). Mohon info lebih lanjut.");
+                                        $rpWaUrl = "https://wa.me/" . ($storeSettings['wa_number'] ?? \App\Models\PengaturanToko::getWaNumber()) . "?text=" . $rpMessage;
+                                    @endphp
+                                    <a href="{{ $rpWaUrl }}" target="_blank" class="cart-btn" style="background-color: #25d366; color: white;" title="Pesan via WhatsApp" onclick="event.stopPropagation();">
+                                        <i class="fa-brands fa-whatsapp"></i>
+                                    </a>
                                 @else
                                     @if ($rp->stock > 0)
                                         <div class="cart-btn" title="Lihat Pratinjau & Pesan"

@@ -65,6 +65,16 @@ class Produk extends Model
     {
         $this->attributes['expiry_date'] = !empty($value) ? \Carbon\Carbon::parse($value)->format('Y-m-d') : null;
     }
+    public function isCustomProduct(): bool
+    {
+        return $this->product_type === 'kustom';
+    }
+
+    public function getIsOutOfStockAttribute(): bool
+    {
+        return !$this->isCustomProduct() && $this->stock <= 0;
+    }
+
     public function getStockAttribute()
     {
         $val = $this->product_status;

@@ -252,11 +252,17 @@
         <!-- Product Grid -->
         <div class="product-grid">
             @forelse ($products as $index => $product)
-                <div class="product-card shop-product-col {{ $product->stock == 0 ? 'is-out-of-stock' : '' }} {{ $product->is_signature ? 'is-signature' : '' }}" style="cursor: pointer;"
+                @php
+                    $hasPriceRange = $product->max_price && $product->max_price > $product->price;
+                    $storeName = $storeSettings['store_name'] ?? 'Zyh Corner';
+                    $message = urlencode("Halo " . $storeName . ", saya tertarik untuk memesan Custom Product: " . $product->product_name . " (Harga: Rp. " . number_format($product->price, 0, ',', '.') . ($hasPriceRange ? " - Rp. " . number_format($product->max_price, 0, ',', '.') : "") . "). Mohon info lebih lanjut.");
+                    $waUrl = "https://wa.me/" . ($storeSettings['wa_number'] ?? \App\Models\PengaturanToko::getWaNumber()) . "?text=" . $message;
+                @endphp
+                <div class="product-card shop-product-col {{ $product->is_out_of_stock ? 'is-out-of-stock' : '' }} {{ $product->is_signature ? 'is-signature' : '' }}" style="cursor: pointer;"
                     data-search="{{ strtolower($product->product_name . ' ' . ($product->category->category_name ?? '') . ' ' . $product->description) }}"
                     onclick="window.location.href='{{ route('product.detail', $product->product_id) }}?custom=1'">
                     <div class="product-image">
-                        @if ($product->stock == 0)
+                        @if ($product->is_out_of_stock)
                             <div class="badge out-of-stock">Habis</div>
                         @endif
 
@@ -290,28 +296,19 @@
                         @endif
                         <a href="{{ route('product.detail', $product->product_id) }}?custom=1"
                             class="product-name" onclick="event.stopPropagation();">{{ $product->product_name }}</a>
-                        <div class="product-price">
-                            @if ($product->max_price && $product->max_price > $product->price)
-                                <span class="price-now">Rp. {{ number_format($product->price, 0, ',', '.') }} - Rp. {{ number_format($product->max_price, 0, ',', '.') }}</span>
+                        <div class="product-price {{ $hasPriceRange ? 'is-price-range' : '' }}">
+                            @if ($hasPriceRange)
+                                <span class="price-now">Rp. {{ number_format($product->price, 0, ',', '.') }}</span>
+                                <span class="price-range-sep">-</span>
+                                <span class="price-now price-max">Rp. {{ number_format($product->max_price, 0, ',', '.') }}</span>
                             @else
                                 <span class="price-now">Rp. {{ number_format($product->price, 0, ',', '.') }}</span>
                             @endif
                         </div>
 
-                        @if ($product->stock > 0)
-                            @php
-                                $storeName = $storeSettings['store_name'] ?? 'Zyh Corner';
-                                $message = urlencode("Halo " . $storeName . ", saya tertarik untuk memesan Custom Product: " . $product->product_name . " (Harga: Rp. " . number_format($product->price, 0, ',', '.') . "). Mohon info lebih lanjut.");
-                                $waUrl = "https://wa.me/" . ($storeSettings['wa_number'] ?? \App\Models\PengaturanToko::getWaNumber()) . "?text=" . $message;
-                            @endphp
-                            <a href="{{ $waUrl }}" target="_blank" class="cart-btn" style="background-color: #25d366; color: white;" title="Pesan via WhatsApp" onclick="event.stopPropagation();">
-                                <i class="fa-brands fa-whatsapp"></i>
-                            </a>
-                        @else
-                            <div class="cart-btn disabled" title="Stok Habis" onclick="event.stopPropagation();">
-                                <i class="fa-solid fa-ban"></i>
-                            </div>
-                        @endif
+                        <a href="{{ $waUrl }}" target="_blank" class="cart-btn" style="background-color: #25d366; color: white;" title="Pesan via WhatsApp" onclick="event.stopPropagation();">
+                            <i class="fa-brands fa-whatsapp"></i>
+                        </a>
                     </div>
                 </div>
             @empty
