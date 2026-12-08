@@ -127,7 +127,7 @@
                                         <label for="areaSearchInput">
                                             <i class="fa-solid fa-city"></i> Kota / Kecamatan / Kelurahan
                                         </label>
-                                        <input type="text" id="areaSearchInput" name="destination_area_name" class="form-input-custom" value="{{ $defaultAddr->destination_area_name ?? '' }}" placeholder="Ketik nama kelurahan atau kecamatan..." autocomplete="off">
+                                        <input type="text" id="areaSearchInput" name="destination_area_name" class="form-input-custom" value="{{ $defaultAddr->destination_area_name ?? '' }}" placeholder="Ketik nama kelurahan atau kecamatan..." autocomplete="off" required>
                                         <input type="hidden" id="destinationAreaId" name="destination_area_id" value="{{ $defaultAddr->destination_area_id ?? '' }}">
                                         <div id="areaDropdownResults" class="area-dropdown-results"></div>
                                     </div>
@@ -135,7 +135,7 @@
                                         <label for="postalCode">
                                             <i class="fa-solid fa-envelopes-bulk"></i> Kode Pos
                                         </label>
-                                        <input type="text" id="postalCode" name="postal_code" class="form-input-custom" maxlength="5" inputmode="numeric" value="{{ $defaultAddr->postal_code ?? '' }}" placeholder="Contoh: 28282">
+                                        <input type="text" id="postalCode" name="postal_code" class="form-input-custom" maxlength="5" inputmode="numeric" value="{{ $defaultAddr->postal_code ?? '' }}" placeholder="Contoh: 28282" required>
                                     </div>
                                 </div>
 

@@ -2273,10 +2273,11 @@ window.initCheckoutMap = function() {
     const lngEl = document.getElementById('longitude');
     const savedLat = (latEl && latEl.value) ? parseFloat(latEl.value) : null;
     const savedLng = (lngEl && lngEl.value) ? parseFloat(lngEl.value) : null;
+    const hasSavedCoords = savedLat !== null && savedLng !== null && !isNaN(savedLat) && !isNaN(savedLng);
 
     // Saved coordinates or Zyh Corner in Pangkalan Kerinci, Pelalawan as starting fallback point
-    const initialCoords = (savedLat && savedLng && !isNaN(savedLat) && !isNaN(savedLng)) 
-        ? [savedLat, savedLng] 
+    const initialCoords = hasSavedCoords
+        ? [savedLat, savedLng]
         : [0.40384, 101.85588];
     // Check if Leaflet is loaded
     if (typeof L === 'undefined') {
@@ -2298,8 +2299,10 @@ window.initCheckoutMap = function() {
         draggable: true
     }).addTo(checkoutMap);
     window.checkoutMarker = checkoutMarker;
-    // Set initial coordinates values
-    window.updateCoordsInputs(initialCoords[0], initialCoords[1]);
+    // Only prefill inputs and reverse-geocode when saved coordinates already exist
+    if (hasSavedCoords) {
+        window.updateCoordsInputs(initialCoords[0], initialCoords[1]);
+    }
 
     // Dragend event on marker
     checkoutMarker.on('dragend', function (e) {
