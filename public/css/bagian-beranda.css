@@ -474,7 +474,8 @@
             transition: opacity 0.3s ease;
             z-index: 2;
         }
-        .product-card:hover .product-actions {
+        .product-card:hover .product-actions,
+        .product-card:focus-within .product-actions {
             opacity: 1;
         }
         .action-btn {
@@ -497,6 +498,22 @@
             color: #ffffff;
             border-color: #00b207;
             transform: scale(1.08);
+        }
+        @media (hover: none), (pointer: coarse), (max-width: 768px) {
+            .product-actions {
+                opacity: 1 !important;
+                top: 8px;
+                right: 8px;
+                z-index: 3;
+            }
+            .action-btn {
+                width: 32px;
+                height: 32px;
+                background: rgba(255, 255, 255, 0.92);
+                backdrop-filter: blur(4px);
+                -webkit-backdrop-filter: blur(4px);
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            }
         }
         
         .product-info {

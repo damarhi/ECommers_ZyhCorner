@@ -125,3 +125,23 @@ test('mobile search button renders as compact 36x36 icon button without clipping
     await page.locator('#headerSearchForm').getByRole('button', { name: 'Cari', exact: true }).click();
     await expect(page).toHaveURL(/\/shop\?search=Browser(\+|%20)Vanilla/);
 });
+
+test('mobile product cards show eye quick-view icon permanently while desktop shows on hover', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/shop');
+    const desktopActions = page.locator('.product-card .product-actions').first();
+    await expect(desktopActions).toHaveCSS('opacity', '0');
+    await page.locator('.product-card').first().hover();
+    await expect(desktopActions).toHaveCSS('opacity', '1');
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/shop');
+    const mobileCard = page.locator('.product-card').first();
+    const mobileActions = mobileCard.locator('.product-actions');
+    const expectedName = (await mobileCard.locator('.product-name').innerText()).trim();
+    await expect(mobileActions).toHaveCSS('opacity', '1');
+    await mobileCard.locator('.action-btn').click();
+    await expect(page).toHaveURL(/\/shop$/);
+    await expect(page.locator('#pmName')).toBeVisible();
+    await expect(page.locator('#pmName')).toHaveText(expectedName);
+});

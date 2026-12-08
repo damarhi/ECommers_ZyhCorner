@@ -2977,9 +2977,14 @@
     .product-image img { max-width: 100%; max-height: 100%; object-fit: contain; }
     .sale-badge { position: absolute; top: 10px; left: 10px; background-color: #ea4b48; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; z-index: 2; }
     .product-actions { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 8px; opacity: 0; transition: opacity 0.3s; z-index: 2; }
-    .product-card:hover .product-actions { opacity: 1; }
+    .product-card:hover .product-actions,
+    .product-card:focus-within .product-actions { opacity: 1; }
     .action-btn { width: 35px; height: 35px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #1a1a1a; cursor: pointer; border: 1px solid #e6e6e6; transition: all 0.3s; text-decoration: none; }
     .action-btn:hover { background: #00b207; color: white; border-color: #00b207; }
+    @media (hover: none), (pointer: coarse), (max-width: 768px) {
+        .product-actions { opacity: 1 !important; top: 8px; right: 8px; z-index: 3; }
+        .action-btn { width: 32px; height: 32px; background: rgba(255, 255, 255, 0.92); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); }
+    }
     
     .product-info { position: relative; }
     .product-name { font-size: 14px; color: #4d4d4d; margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; text-decoration: none; }
@@ -6975,9 +6980,14 @@
     .badge.out-of-stock { background-color: #1a1a1a; }
     
     .product-actions { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 8px; opacity: 0; transition: opacity 0.3s; z-index: 2; }
-    .product-card:hover .product-actions { opacity: 1; }
+    .product-card:hover .product-actions,
+    .product-card:focus-within .product-actions { opacity: 1; }
     .action-btn { width: 35px; height: 35px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #1a1a1a; cursor: pointer; border: 1px solid #e6e6e6; transition: all 0.3s; text-decoration: none; }
     .action-btn:hover { background: #00b207; color: white; border-color: #00b207; }
+    @media (hover: none), (pointer: coarse), (max-width: 768px) {
+        .product-actions { opacity: 1 !important; top: 8px; right: 8px; z-index: 3; }
+        .action-btn { width: 32px; height: 32px; background: rgba(255, 255, 255, 0.92); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); }
+    }
     
     .product-info { position: relative; }
     .product-name { font-size: 14px; color: #4d4d4d; margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; display: block; }
