@@ -62,10 +62,20 @@
                         <span class="info-value text-italic text-muted">"{{ $order->order_notes }}"</span>
                     </div>
                     @endif
+                    <div class="info-row">
+                        <span class="info-label">{{ $order->estimated_admin_fee > 0 ? 'Estimasi Admin Midtrans (' . $order->estimated_admin_rate_label . '):' : 'Biaya Admin:' }}</span>
+                        <span class="info-value">{{ $order->estimated_admin_fee > 0 ? '~Rp. ' . number_format($order->estimated_admin_fee, 0, ',', '.') : 'Gratis' }}</span>
+                    </div>
                     <div class="info-row total-row">
                         <span class="info-label">Total Pembayaran:</span>
                         <span class="info-value total-price" id="displayTotal">Rp. {{ number_format($order->total, 0, ',', '.') }}</span>
                     </div>
+                    @if($order->estimated_admin_fee > 0)
+                    <div class="info-row">
+                        <span class="info-label">Perkiraan Bayar di Midtrans:</span>
+                        <span class="info-value" style="font-weight: 600; color: #0f172a;">~Rp. {{ number_format($order->estimated_grand_total, 0, ',', '.') }}</span>
+                    </div>
+                    @endif
                 </div>
 
                 <div class="order-items-card">

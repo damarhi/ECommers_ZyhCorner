@@ -310,6 +310,35 @@ class Pesanan extends Model
         $subtotal = $this->items_subtotal;
         return max(0.0, $total - $subtotal);
     }
+
+    public function getEstimatedAdminRateLabelAttribute(): ?string
+    {
+        $method = strtolower((string) ($this->payment_method ?? ''));
+        if (str_contains($method, 'qris') && !str_contains($method, 'dana')) {
+            return 'QRIS ~0,7%';
+        }
+        if (str_contains($method, 'dana') || str_contains($method, 'e-wallet') || str_contains($method, 'ewallet') || str_contains($method, 'dompet')) {
+            return 'DANA ~1,7%';
+        }
+        return null;
+    }
+
+    public function getEstimatedAdminFeeAttribute(): int
+    {
+        $method = strtolower((string) ($this->payment_method ?? ''));
+        if (str_contains($method, 'qris') && !str_contains($method, 'dana')) {
+            return (int) ceil(floatval($this->total ?? 0) * 0.007);
+        }
+        if (str_contains($method, 'dana') || str_contains($method, 'e-wallet') || str_contains($method, 'ewallet') || str_contains($method, 'dompet')) {
+            return (int) ceil(floatval($this->total ?? 0) * 0.017);
+        }
+        return 0;
+    }
+
+    public function getEstimatedGrandTotalAttribute(): int
+    {
+        return (int) round(floatval($this->total ?? 0)) + $this->estimated_admin_fee;
+    }
     public function getHasPaymentProofAttribute(): bool
     {
         return !empty($this->payment_proof);

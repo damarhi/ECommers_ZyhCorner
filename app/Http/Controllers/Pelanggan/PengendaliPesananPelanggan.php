@@ -166,7 +166,7 @@ class PengendaliPesananPelanggan extends Controller
         unset($item);
 
         $itemsSubtotal = array_sum(array_column($items, 'subtotal'));
-        $shippingCost = max(0, floatval($order->total) - $itemsSubtotal);
+        $shippingCost = $order->shipping_cost;
 
         Carbon::setLocale('id');
         $estimatedArrival = $order->created_at->addDays(1)->translatedFormat('l') . ', 14:00 - 16:00 WIB';

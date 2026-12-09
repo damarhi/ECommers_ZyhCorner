@@ -384,6 +384,14 @@
                                             <span style="color: #00b207; font-weight: 600;">Gratis</span>
                                         @endif
                                     </div>
+                                    <div class="summary-calc-row">
+                                        <span>{{ $order->estimated_admin_fee > 0 ? 'Estimasi Admin Midtrans (' . $order->estimated_admin_rate_label . '):' : 'Biaya Admin:' }}</span>
+                                        @if($order->estimated_admin_fee > 0)
+                                            <span style="color: #0f172a; font-weight: 600;">~Rp. {{ number_format($order->estimated_admin_fee, 0, ',', '.') }}</span>
+                                        @else
+                                            <span style="color: #00b207; font-weight: 600;">Gratis</span>
+                                        @endif
+                                    </div>
                                 </div>
                             </div>
                             <div class="summary-card-footer summary-total-footer">
@@ -391,6 +399,12 @@
                                     <span>Total Tagihan:</span>
                                     <span>Rp. {{ number_format($order->total, 0, ',', '.') }}</span>
                                 </div>
+                                @if($order->estimated_admin_fee > 0)
+                                <div class="summary-calc-row" style="margin-top: 6px; font-size: 13px; color: #64748b;">
+                                    <span>Perkiraan Bayar di Midtrans:</span>
+                                    <span style="color: #0f172a; font-weight: 600;">~Rp. {{ number_format($order->estimated_grand_total, 0, ',', '.') }}</span>
+                                </div>
+                                @endif
                             </div>
                         </div>
                     </div>
