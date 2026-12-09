@@ -67,7 +67,7 @@ class PengendaliPembayaran extends Controller
                 'phone' => Auth::check() ? (string) Auth::user()->phone_number : '08123456789',
             ],
             'callbacks' => [
-                'finish' => route('order.success'),
+                'finish' => route('order.history'),
             ],
         ];
         $response = Http::timeout(10)->withHeaders([
@@ -160,7 +160,7 @@ class PengendaliPembayaran extends Controller
                 return response()->json(['message' => 'Order not found'], 404);
             }
 
-            if ($request->filled('gross_amount') && abs((float) $request->gross_amount - (float) $order->total) >= 1.0) {
+            if ($request->filled('gross_amount') && ((float) $request->gross_amount + 1.0) < (float) $order->total) {
                 Log::warning("Midtrans Webhook: Gross amount mismatch for {$order->order_number} ({$request->gross_amount} vs {$order->total})");
                 return response()->json(['message' => 'Gross amount mismatch'], 400);
             }

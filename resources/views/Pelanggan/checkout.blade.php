@@ -404,7 +404,11 @@
                     </div>
                     <div class="summary-total-row">
                         <span class="label">Biaya Pengiriman</span>
-                        <span class="value" id="summaryShipping">Rp. 20.000</span>
+                        <span class="value" id="summaryShipping">Rp. 0</span>
+                    </div>
+                    <div class="summary-total-row" id="summaryAdminFeeRow">
+                        <span class="label">Biaya Admin (QRIS / DANA)</span>
+                        <span class="value free-badge" id="summaryAdminFee">Gratis</span>
                     </div>
                     <div class="summary-total-row grand-total">
                         <span class="label">Total Pembayaran</span>

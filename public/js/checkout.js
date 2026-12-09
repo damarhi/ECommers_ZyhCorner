@@ -31,6 +31,7 @@ window.currentShippingCost = 0;
             const parent = ewalletRadio.closest('.payment-option-item');
             if (parent) parent.classList.add('active');
         }
+        window.updateOrderTotalsWithShipping();
     };
 
     window.updateOrderTotalsWithShipping = function() {
@@ -38,13 +39,14 @@ window.currentShippingCost = 0;
         let subtotalVal = localCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
         const subtotalEl = document.getElementById('summarySubtotal');
         const shippingEl = document.getElementById('summaryShipping');
+        const adminFeeEl = document.getElementById('summaryAdminFee');
         const totalEl = document.getElementById('summaryTotal');
         
         if (subtotalEl) {
             subtotalEl.textContent = 'Rp. ' + new Intl.NumberFormat('id-ID').format(subtotalVal);
         }
         
-        const cost = window.currentShippingCost !== undefined ? window.currentShippingCost : 12000;
+        const cost = window.currentShippingCost !== undefined ? window.currentShippingCost : 0;
         if (shippingEl) {
             if (cost === 0) {
                 shippingEl.className = 'value free-badge';
@@ -54,9 +56,23 @@ window.currentShippingCost = 0;
                 shippingEl.textContent = 'Rp. ' + new Intl.NumberFormat('id-ID').format(cost);
             }
         }
+
+        const ewalletRadio = document.getElementById('payEwallet');
+        const isEwallet = !!(ewalletRadio && ewalletRadio.checked);
+        const adminFee = isEwallet ? Math.ceil((subtotalVal + cost) * 0.017) : 0;
+
+        if (adminFeeEl) {
+            if (adminFee === 0) {
+                adminFeeEl.className = 'value free-badge';
+                adminFeeEl.textContent = 'Gratis';
+            } else {
+                adminFeeEl.className = 'value';
+                adminFeeEl.textContent = 'Rp. ' + new Intl.NumberFormat('id-ID').format(adminFee);
+            }
+        }
         
         if (totalEl) {
-            totalEl.textContent = 'Rp. ' + new Intl.NumberFormat('id-ID').format(subtotalVal + cost);
+            totalEl.textContent = 'Rp. ' + new Intl.NumberFormat('id-ID').format(subtotalVal + cost + adminFee);
         }
     };
 
