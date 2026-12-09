@@ -17,7 +17,8 @@ window.currentShippingCost = 0;
         document.querySelectorAll('.payment-option-item').forEach(el => el.classList.remove('active'));
         const codRadio = document.getElementById('payCod');
         const transferRadio = document.getElementById('payTransfer');
-        const ewalletRadio = document.getElementById('payEwallet');
+        const qrisRadio = document.getElementById('payQris');
+        const danaRadio = document.getElementById('payDana');
         if (method === 'cod' && codRadio) {
             codRadio.checked = true;
             const parent = codRadio.closest('.payment-option-item');
@@ -26,9 +27,13 @@ window.currentShippingCost = 0;
             transferRadio.checked = true;
             const parent = transferRadio.closest('.payment-option-item');
             if (parent) parent.classList.add('active');
-        } else if (method === 'ewallet' && ewalletRadio) {
-            ewalletRadio.checked = true;
-            const parent = ewalletRadio.closest('.payment-option-item');
+        } else if (method === 'qris' && qrisRadio) {
+            qrisRadio.checked = true;
+            const parent = qrisRadio.closest('.payment-option-item');
+            if (parent) parent.classList.add('active');
+        } else if (method === 'dana' && danaRadio) {
+            danaRadio.checked = true;
+            const parent = danaRadio.closest('.payment-option-item');
             if (parent) parent.classList.add('active');
         }
         window.updateOrderTotalsWithShipping();
@@ -39,6 +44,7 @@ window.currentShippingCost = 0;
         let subtotalVal = localCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
         const subtotalEl = document.getElementById('summarySubtotal');
         const shippingEl = document.getElementById('summaryShipping');
+        const adminFeeLabelEl = document.getElementById('summaryAdminFeeLabel');
         const adminFeeEl = document.getElementById('summaryAdminFee');
         const totalEl = document.getElementById('summaryTotal');
         
@@ -57,9 +63,24 @@ window.currentShippingCost = 0;
             }
         }
 
-        const ewalletRadio = document.getElementById('payEwallet');
-        const isEwallet = !!(ewalletRadio && ewalletRadio.checked);
-        const adminFee = isEwallet ? Math.ceil((subtotalVal + cost) * 0.017) : 0;
+        const qrisRadio = document.getElementById('payQris');
+        const danaRadio = document.getElementById('payDana');
+        const isQris = !!(qrisRadio && qrisRadio.checked);
+        const isDana = !!(danaRadio && danaRadio.checked);
+
+        let adminFee = 0;
+        let adminLabel = 'Biaya Admin';
+        if (isQris) {
+            adminFee = Math.ceil((subtotalVal + cost) * 0.007);
+            adminLabel = 'Biaya Admin (QRIS 0,7%)';
+        } else if (isDana) {
+            adminFee = Math.ceil((subtotalVal + cost) * 0.017);
+            adminLabel = 'Biaya Admin (DANA 1,7%)';
+        }
+
+        if (adminFeeLabelEl) {
+            adminFeeLabelEl.textContent = adminLabel;
+        }
 
         if (adminFeeEl) {
             if (adminFee === 0) {
@@ -397,6 +418,9 @@ window.currentShippingCost = 0;
     document.addEventListener('DOMContentLoaded', function() {
         renderCustomTextCard();
         initAreaAutocomplete();
+        document.querySelectorAll('input[name="paymentGroup"]').forEach(radio => {
+            radio.addEventListener('change', () => window.updateOrderTotalsWithShipping());
+        });
         window.updateOrderTotalsWithShipping();
 
         const acc = document.getElementById('checkoutAddressAccordion');

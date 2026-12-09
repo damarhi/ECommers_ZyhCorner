@@ -70,6 +70,13 @@ class PengendaliPembayaran extends Controller
                 'finish' => route('order.history'),
             ],
         ];
+
+        $paymentLower = strtolower((string) ($order->payment_method ?? ''));
+        if (str_contains($paymentLower, 'qris') && !str_contains($paymentLower, 'dana')) {
+            $payload['enabled_payments'] = ['other_qris'];
+        } elseif (str_contains($paymentLower, 'dana')) {
+            $payload['enabled_payments'] = ['dana'];
+        }
         $response = Http::timeout(10)->withHeaders([
             'Accept' => 'application/json',
             'Content-Type' => 'application/json',

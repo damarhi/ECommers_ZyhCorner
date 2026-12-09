@@ -377,16 +377,32 @@
                             </div>
                         </div>
 
-                        <!-- E-Wallet & QRIS Digital -->
-                        <div class="payment-option-item" onclick="selectPaymentMethod('ewallet')">
+                        <!-- QRIS -->
+                        <div class="payment-option-item" onclick="selectPaymentMethod('qris')">
                             <div class="payment-option-header">
-                                <input type="radio" id="payEwallet" name="paymentGroup" value="E-Wallet">
-                                <label for="payEwallet" class="payment-option-label" style="cursor: pointer; display: flex; align-items: center; justify-content: space-between; width: 100%;">
+                                <input type="radio" id="payQris" name="paymentGroup" value="QRIS">
+                                <label for="payQris" class="payment-option-label" style="cursor: pointer; display: flex; align-items: center; justify-content: space-between; width: 100%;">
                                     <div class="payment-option-text">
-                                        <div class="payment-title">Dompet Digital & QRIS</div>
+                                        <div class="payment-title">QRIS</div>
+                                        <div class="payment-subtitle">Scan QRIS (Biaya admin 0,7%)</div>
                                     </div>
                                     <div class="payment-logos-preview">
                                         <span class="bank-pill qris">QRIS</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- DANA -->
+                        <div class="payment-option-item" onclick="selectPaymentMethod('dana')">
+                            <div class="payment-option-header">
+                                <input type="radio" id="payDana" name="paymentGroup" value="DANA">
+                                <label for="payDana" class="payment-option-label" style="cursor: pointer; display: flex; align-items: center; justify-content: space-between; width: 100%;">
+                                    <div class="payment-option-text">
+                                        <div class="payment-title">DANA</div>
+                                        <div class="payment-subtitle">Dompet Digital DANA (Biaya admin 1,7%)</div>
+                                    </div>
+                                    <div class="payment-logos-preview">
                                         <span class="bank-pill">DANA</span>
                                     </div>
                                 </label>
@@ -407,7 +423,7 @@
                         <span class="value" id="summaryShipping">Rp. 0</span>
                     </div>
                     <div class="summary-total-row" id="summaryAdminFeeRow">
-                        <span class="label">Biaya Admin (QRIS / DANA)</span>
+                        <span class="label" id="summaryAdminFeeLabel">Biaya Admin</span>
                         <span class="value free-badge" id="summaryAdminFee">Gratis</span>
                     </div>
                     <div class="summary-total-row grand-total">
