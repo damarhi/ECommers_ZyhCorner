@@ -203,7 +203,24 @@
                             <div class="modal-data-row">
                                 <span class="modal-data-label">Bukti Transfer</span>
                                 <div>
-                                    <button type="button" class="btn btn-xs d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#verifyProofModal{{ $order->id }}" style="font-size: 11.5px; padding: 3px 9px; border-radius: 5px; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; font-weight: 600;">
+                                    <style>
+                                        .btn-verify-proof-pill {
+                                            font-size: 11.5px;
+                                            padding: 3px 9px;
+                                            border-radius: 5px;
+                                            background: #fef3c7;
+                                            color: #92400e;
+                                            border: 1px solid #f59e0b;
+                                            font-weight: 600;
+                                            transition: all 0.15s ease;
+                                        }
+                                        .btn-verify-proof-pill:hover {
+                                            background: #f59e0b;
+                                            color: #ffffff;
+                                            border-color: #d97706;
+                                        }
+                                    </style>
+                                    <button type="button" class="btn btn-xs d-inline-flex align-items-center gap-1 btn-verify-proof-pill" data-bs-toggle="modal" data-bs-target="#verifyProofModal{{ $order->id }}">
                                         <i class="mdi mdi-file-document-check-outline"></i> Verifikasi Bukti
                                     </button>
                                 </div>

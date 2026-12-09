@@ -98,11 +98,28 @@
                                     </div>
                                     
                                     <!-- Preset Alasan Cepat (Pill Chips) -->
+                                    <style>
+                                        .btn-reject-preset-chip {
+                                            font-size: 11px;
+                                            padding: 4px 9px;
+                                            border-radius: 6px;
+                                            background: #f1f5f9;
+                                            color: #1e293b;
+                                            border: 1px solid #94a3b8;
+                                            font-weight: 600;
+                                            transition: all 0.15s ease;
+                                        }
+                                        .btn-reject-preset-chip:hover {
+                                            background: #fee2e2;
+                                            color: #991b1b;
+                                            border-color: #ef4444;
+                                        }
+                                    </style>
                                     <div class="d-flex flex-wrap gap-1 mb-2">
-                                        <button type="button" class="btn btn-xs" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Nominal transfer tidak sesuai dengan total tagihan.'" style="font-size: 11px; padding: 4px 9px; border-radius: 6px; background: #f1f5f9; color: #1e293b; border: 1px solid #94a3b8; font-weight: 600;">Nominal Kurang</button>
-                                        <button type="button" class="btn btn-xs" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Gambar bukti transfer buram atau tidak terbaca.'" style="font-size: 11px; padding: 4px 9px; border-radius: 6px; background: #f1f5f9; color: #1e293b; border: 1px solid #94a3b8; font-weight: 600;">Foto Buram</button>
-                                        <button type="button" class="btn btn-xs" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Mutasi transfer belum ditemukan pada rekening bank toko.'" style="font-size: 11px; padding: 4px 9px; border-radius: 6px; background: #f1f5f9; color: #1e293b; border: 1px solid #94a3b8; font-weight: 600;">Mutasi Belum Masuk</button>
-                                        <button type="button" class="btn btn-xs" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Nama rekening pengirim tidak sesuai / bukti tidak valid.'" style="font-size: 11px; padding: 4px 9px; border-radius: 6px; background: #f1f5f9; color: #1e293b; border: 1px solid #94a3b8; font-weight: 600;">Bukti Tidak Valid</button>
+                                        <button type="button" class="btn btn-xs btn-reject-preset-chip" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Nominal transfer tidak sesuai dengan total tagihan.'">Nominal Kurang</button>
+                                        <button type="button" class="btn btn-xs btn-reject-preset-chip" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Gambar bukti transfer buram atau tidak terbaca.'">Foto Buram</button>
+                                        <button type="button" class="btn btn-xs btn-reject-preset-chip" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Mutasi transfer belum ditemukan pada rekening bank toko.'">Mutasi Belum Masuk</button>
+                                        <button type="button" class="btn btn-xs btn-reject-preset-chip" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Nama rekening pengirim tidak sesuai / bukti tidak valid.'">Bukti Tidak Valid</button>
                                     </div>
 
                                     <textarea id="reasonTextarea{{ $order->id }}" name="alasan_penolakan" class="form-control" rows="2" placeholder="Wajib diisi jika menolak bukti transfer..." style="font-size: 12px; border-radius: 6px; border: 1px solid #94a3b8; color: #0f172a; background: #ffffff; resize: none;"></textarea>
