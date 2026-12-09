@@ -915,7 +915,7 @@
                     <i class="fa-solid fa-receipt text-primary me-2"></i>Unggah Bukti Pembayaran
                 </h3>
                 <div class="biteship-modal-subtitle" style="font-size: 12px; color: #64748b;">
-                    Pesanan <strong>{{ $order->order_number }}</strong> • Total Tagihan: <strong style="color: #00b207;">Rp. {{ number_format($order->total, 0, ',', '.') }}</strong>
+                    Pesanan <strong>{{ $order->order_number }}</strong> • Total Tagihan: <strong style="color: #00b207; white-space: nowrap;">Rp. {{ number_format($order->total, 0, ',', '.') }}</strong>
                 </div>
             </div>
             <button type="button" class="biteship-modal-close" onclick="closeUploadProofModal()" aria-label="Tutup modal">
@@ -926,13 +926,13 @@
         <div class="biteship-modal-body" style="padding: 20px;">
             <!-- Bank Info Mini Box -->
             <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                    <span style="font-size: 11px; font-weight: 700; background: #1E2753; color: #fff; padding: 2px 6px; border-radius: 4px;">{{ $storeBank['name'] ?? 'BCA' }}</span>
+                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; margin-bottom: 8px;">
+                    <span style="font-size: 11px; font-weight: 700; background: #1E2753; color: #fff; padding: 3px 8px; border-radius: 4px; white-space: nowrap;">{{ $storeBank['name'] ?? 'BCA' }}</span>
                     <span style="font-size: 11.5px; color: #475569; font-weight: 600;">a/n {{ $storeBank['account_holder'] ?? 'ZYH CORNER PASTRY' }}</span>
                 </div>
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-family: monospace; font-size: 16px; font-weight: 700; color: #0f172a;">{{ $storeBank['account_number'] ?? '8295-0192-38' }}</span>
-                    <button type="button" onclick="copyDetailModalAcc('{{ $storeBank['account_number'] ?? '8295-0192-38' }}')" class="btn btn-sm btn-outline-secondary" style="font-size: 11px; padding: 2px 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                    <span style="font-family: monospace; font-size: 16px; font-weight: 700; color: #0f172a; letter-spacing: 0.4px;">{{ $storeBank['account_number'] ?? '8295-0192-38' }}</span>
+                    <button type="button" onclick="copyDetailModalAcc('{{ $storeBank['account_number'] ?? '8295-0192-38' }}')" class="btn btn-sm btn-outline-secondary" style="font-size: 11.5px; padding: 4px 10px; white-space: nowrap; flex-shrink: 0;">
                         <i class="fa-regular fa-copy me-1"></i> Salin
                     </button>
                 </div>
@@ -949,17 +949,17 @@
             @endif
 
             @if($order->has_payment_proof)
-                <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between;">
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                        <a href="{{ $order->payment_proof_url }}" target="_blank">
-                            <img src="{{ $order->payment_proof_url }}" alt="Bukti Transfer" style="width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #86efac;">
+                <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
+                        <a href="{{ $order->payment_proof_url }}" target="_blank" style="flex-shrink: 0;">
+                            <img src="{{ $order->payment_proof_url }}" alt="Bukti Transfer" style="width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #86efac; display: block;">
                         </a>
-                        <div>
-                            <div style="font-size: 12px; font-weight: 700; color: #166534;"><i class="fa-solid fa-circle-check me-1"></i> Bukti Telah Diunggah</div>
-                            <div style="font-size: 11px; color: #15803d;">{{ $order->payment_proof_uploaded_at ? $order->payment_proof_uploaded_at->isoFormat('D MMMM YYYY, HH:mm') : '' }} WIB</div>
+                        <div style="min-width: 0; flex: 1;">
+                            <div style="font-size: 12px; font-weight: 700; color: #166534; line-height: 1.3;"><i class="fa-solid fa-circle-check me-1"></i>Bukti Telah Diunggah</div>
+                            <div style="font-size: 11px; color: #15803d; margin-top: 2px;">{{ $order->payment_proof_uploaded_at ? $order->payment_proof_uploaded_at->isoFormat('D MMMM YYYY, HH:mm') : '' }} WIB</div>
                         </div>
                     </div>
-                    <a href="{{ $order->payment_proof_url }}" target="_blank" class="btn btn-sm" style="font-size: 11.5px; color: #15803d; text-decoration: underline; font-weight: 600;">Lihat Foto</a>
+                    <a href="{{ $order->payment_proof_url }}" target="_blank" class="btn btn-sm" style="font-size: 11.5px; color: #166534; background: #dcfce7; padding: 5px 10px; border-radius: 6px; text-decoration: none; font-weight: 600; white-space: nowrap; flex-shrink: 0;">Lihat Foto</a>
                 </div>
             @endif
 
