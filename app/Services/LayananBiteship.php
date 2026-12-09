@@ -9,31 +9,7 @@ use Illuminate\Support\Facades\Log;
 class LayananBiteship
 {
     /**
-     * Default list of operational areas in Pelalawan & Riau used as fast local fallback
-     * when the Biteship API key is not configured or during network disruptions.
-     */
-    public static array $defaultAreas = [
-        ['id' => 'ID_PLW_01', 'name' => 'Pangkalan Kerinci Kota', 'city' => 'Pangkalan Kerinci, Pelalawan, Riau', 'postal' => '28654'],
-        ['id' => 'ID_PLW_02', 'name' => 'Pangkalan Kerinci Barat', 'city' => 'Pangkalan Kerinci, Pelalawan, Riau', 'postal' => '28381'],
-        ['id' => 'ID_PLW_03', 'name' => 'Pangkalan Kerinci Timur', 'city' => 'Pangkalan Kerinci, Pelalawan, Riau', 'postal' => '28654'],
-        ['id' => 'ID_PLW_04', 'name' => 'Kuala Terusan', 'city' => 'Pangkalan Kerinci, Pelalawan, Riau', 'postal' => '28654'],
-        ['id' => 'ID_PLW_05', 'name' => 'Makmur', 'city' => 'Pangkalan Kerinci, Pelalawan, Riau', 'postal' => '28654'],
-        ['id' => 'ID_PLW_06', 'name' => 'Bandar Seikijang', 'city' => 'Pelalawan, Riau', 'postal' => '28383'],
-        ['id' => 'ID_PLW_07', 'name' => 'Pangkalan Kuras / Sorek', 'city' => 'Pelalawan, Riau', 'postal' => '28382'],
-        ['id' => 'ID_PKU_01', 'name' => 'Sukajadi', 'city' => 'Pekanbaru, Riau', 'postal' => '28121'],
-        ['id' => 'ID_PKU_02', 'name' => 'Tampan / Tuah Madani', 'city' => 'Pekanbaru, Riau', 'postal' => '28292'],
-        ['id' => 'ID_PKU_03', 'name' => 'Marpoyan Damai', 'city' => 'Pekanbaru, Riau', 'postal' => '28282'],
-        ['id' => 'ID_PKU_04', 'name' => 'Bukit Raya', 'city' => 'Pekanbaru, Riau', 'postal' => '28288'],
-        ['id' => 'ID_PKU_05', 'name' => 'Payung Sekaki', 'city' => 'Pekanbaru, Riau', 'postal' => '28291'],
-        ['id' => 'ID_PKU_06', 'name' => 'Rumbai / Rumbai Pesisir', 'city' => 'Pekanbaru, Riau', 'postal' => '28261'],
-        ['id' => 'ID_PKU_07', 'name' => 'Tenayan Raya / Kulim', 'city' => 'Pekanbaru, Riau', 'postal' => '28285'],
-        ['id' => 'ID_PKU_08', 'name' => 'Senapelan', 'city' => 'Pekanbaru, Riau', 'postal' => '28153'],
-        ['id' => 'ID_PKU_09', 'name' => 'Limapuluh', 'city' => 'Pekanbaru, Riau', 'postal' => '28144'],
-        ['id' => 'ID_PKU_10', 'name' => 'Bina Widya', 'city' => 'Pekanbaru, Riau', 'postal' => '28293'],
-    ];
-
-    /**
-     * Search areas across Indonesia via Biteship API, with automated local fallback.
+     * Search areas across Indonesia via Biteship API.
      *
      * @param string $query
      * @return array
@@ -46,49 +22,45 @@ class LayananBiteship
         }
 
         $apiKey = (string) config('services.biteship.api_key', '');
-        $cacheKey = 'biteship_areas_' . md5(strtolower($query) . '|' . ($apiKey !== '' ? 'api' : 'local'));
+        if ($apiKey === '') {
+            return [];
+        }
+
+        $cacheKey = 'biteship_areas_' . md5(strtolower($query));
 
         return Cache::remember($cacheKey, 3600, function () use ($query, $apiKey) {
-            if ($apiKey !== '') {
-                try {
-                    $response = Http::withHeaders([
-                        'Authorization' => 'Bearer ' . $apiKey,
-                        'Accept' => 'application/json',
-                    ])->timeout(5)->get('https://api.biteship.com/v1/locations/areas', [
-                        'countries' => 'ID',
-                        'input' => $query,
-                        'type' => 'single',
-                    ]);
+            try {
+                $response = Http::withHeaders([
+                    'Authorization' => 'Bearer ' . $apiKey,
+                    'Accept' => 'application/json',
+                ])->timeout(5)->get('https://api.biteship.com/v1/locations/areas', [
+                    'countries' => 'ID',
+                    'input' => $query,
+                    'type' => 'single',
+                ]);
 
-                    if ($response->successful()) {
-                        $areas = $response->json('areas') ?? [];
-                        if (!empty($areas)) {
-                            return array_map(function ($item) {
-                                $division2 = $item['administrative_division_level_2_name'] ?? '';
-                                $division1 = $item['administrative_division_level_1_name'] ?? '';
-                                $city = trim($division2 . ($division1 ? ', ' . $division1 : ''));
+                if ($response->successful()) {
+                    $areas = $response->json('areas') ?? [];
+                    if (!empty($areas)) {
+                        return array_map(function ($item) {
+                            $division2 = $item['administrative_division_level_2_name'] ?? '';
+                            $division1 = $item['administrative_division_level_1_name'] ?? '';
+                            $city = trim($division2 . ($division1 ? ', ' . $division1 : ''));
 
-                                return [
-                                    'id' => $item['id'] ?? '',
-                                    'name' => $item['name'] ?? '',
-                                    'city' => $city,
-                                    'postal' => (string) ($item['postal_code'] ?? ''),
-                                ];
-                            }, $areas);
-                        }
+                            return [
+                                'id' => $item['id'] ?? '',
+                                'name' => $item['name'] ?? '',
+                                'city' => $city,
+                                'postal' => (string) ($item['postal_code'] ?? ''),
+                            ];
+                        }, $areas);
                     }
-                } catch (\Throwable $e) {
-                    Log::warning('Biteship API area search failed: ' . $e->getMessage());
                 }
+            } catch (\Throwable $e) {
+                Log::warning('Biteship API area search failed: ' . $e->getMessage());
             }
 
-            // Fast local fallback for Pelalawan & Riau
-            $qLower = strtolower($query);
-            return array_values(array_filter(self::$defaultAreas, function ($a) use ($qLower) {
-                return str_contains(strtolower($a['name']), $qLower) ||
-                       str_contains(strtolower($a['city']), $qLower) ||
-                       str_contains((string) $a['postal'], $qLower);
-            }));
+            return [];
         });
     }
 
@@ -160,11 +132,11 @@ class LayananBiteship
             }
         }
 
-        // Fallback to standard tiered rates
+        // Biteship API failed or unavailable (no local fallback)
         return [
-            'success' => true,
-            'source' => 'standard_tiers',
-            'rates' => self::getStandardRates(),
+            'success' => false,
+            'source' => 'biteship_api',
+            'rates' => [],
         ];
     }
 
@@ -212,50 +184,7 @@ class LayananBiteship
     }
 
     /**
-     * Get default standard rates for Zyh Corner shipping options.
-     *
-     * @return array
-     */
-    public static function getStandardRates(): array
-    {
-        return [
-            [
-                'service_type' => 'Instant Courier',
-                'service_group' => 'Maxim',
-                'description' => 'GoSend / Grab / Maxim Instant',
-                'duration' => '1-2 Jam',
-                'cost' => 20000,
-                'icon' => 'fa-motorcycle',
-            ],
-            [
-                'service_type' => 'Same Day Service',
-                'service_group' => 'SameDay',
-                'description' => 'Kuantar / Paxel / Grab Same Day',
-                'duration' => '4-6 Jam',
-                'cost' => 15000,
-                'icon' => 'fa-truck-fast',
-            ],
-            [
-                'service_type' => 'Ekspedisi Reguler',
-                'service_group' => 'JNE',
-                'description' => 'JNE / SiCepat / J&T Express',
-                'duration' => '1-2 Hari',
-                'cost' => 12000,
-                'icon' => 'fa-box',
-            ],
-            [
-                'service_type' => 'Ambil di Toko',
-                'service_group' => 'PickUp',
-                'description' => 'Pick Up langsung di Toko Zyh Corner',
-                'duration' => 'Sesuai Jam Operasional',
-                'cost' => 0,
-                'icon' => 'fa-store',
-            ],
-        ];
-    }
-
-    /**
-     * Map rates from Biteship API or standard fallback into Zyh Corner checkout courier options.
+     * Map live rates from Biteship API into Zyh Corner checkout courier options.
      *
      * @param array $ratesResult
      * @param string|null $destinationAreaId
@@ -264,49 +193,10 @@ class LayananBiteship
      */
     public static function formatCheckoutRates(array $ratesResult, ?string $destinationAreaId = null, ?string $destinationAreaName = null): array
     {
-        $destId = strtoupper((string) ($destinationAreaId ?? $ratesResult['destination_area_id'] ?? ''));
-        $destName = strtolower((string) ($destinationAreaName ?? $ratesResult['destination_area_name'] ?? ''));
-
-        // Default local base tier (Pangkalan Kerinci Kota - store origin area)
         $courierCosts = [
-            'J&T' => 12000,
-            'JNE' => 12000,
-            'SiCepat' => 12000,
-            'Maxim' => 12000,
             'Pick Up' => 0,
         ];
 
-        // If destination is in outer Pelalawan subdistricts
-        if (in_array($destId, ['ID_PLW_04', 'ID_PLW_05', 'ID_PLW_06', 'ID_PLW_07', 'ID_PLW_08', 'ID_PLW_09', 'ID_PLW_10']) ||
-            (str_contains($destName, 'pelalawan') && !str_contains($destName, 'kerinci kota') && !str_contains($destName, 'kerinci barat') && !str_contains($destName, 'kerinci timur'))) {
-            $courierCosts = [
-                'J&T' => 18000,
-                'JNE' => 18000,
-                'SiCepat' => 18000,
-                'Maxim' => 22000,
-                'Pick Up' => 0,
-            ];
-        } elseif (str_starts_with($destId, 'ID_PKU') || str_contains($destName, 'pekanbaru')) {
-            // Pekanbaru city zone
-            $courierCosts = [
-                'J&T' => 22000,
-                'JNE' => 22000,
-                'SiCepat' => 22000,
-                'Maxim' => 35000,
-                'Pick Up' => 0,
-            ];
-        } elseif (!empty($destId) && !str_starts_with($destId, 'ID_PLW')) {
-            // Other regencies in Riau or national
-            $courierCosts = [
-                'J&T' => 25000,
-                'JNE' => 25000,
-                'SiCepat' => 25000,
-                'Maxim' => 40000,
-                'Pick Up' => 0,
-            ];
-        }
-
-        // If live API returned valid pricing with positive amounts, override with lowest regular/instant API rate per courier
         if (!empty($ratesResult['rates']) && ($ratesResult['source'] ?? '') === 'biteship_api') {
             $liveBest = [];
             foreach ($ratesResult['rates'] as $rate) {

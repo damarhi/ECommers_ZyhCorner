@@ -56,7 +56,7 @@ export async function addCake(page, id = 1, quantity = 1) {
 export async function openCheckout(page) {
     await login(page);
     await addCake(page);
-    await page.getByRole('link', { name: 'Proceed to Checkout' }).click();
+    await page.getByRole('link', { name: 'Lanjut ke Checkout' }).click();
     await expect(page).toHaveURL(/\/checkout$/);
     await expect(page.locator('#orderItemsSummary')).toContainText('Browser Chocolate Cake');
     await expect(page.locator('#btnRefreshShipping')).toBeEnabled();

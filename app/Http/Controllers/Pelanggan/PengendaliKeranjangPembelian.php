@@ -241,7 +241,10 @@ class PengendaliKeranjangPembelian extends Controller
             }
 
             if ($destinationAreaId === '') {
-                $destinationAreaId = (string) config('services.biteship.origin_area_id', 'ID_PLW_01');
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Area tujuan pengiriman belum valid atau tidak ditemukan.',
+                ], 422);
             }
 
             $ratesPayloadItems = array_map(fn (array $si) => [
@@ -258,9 +261,13 @@ class PengendaliKeranjangPembelian extends Controller
 
             $ratesResult = LayananBiteship::getRates($destinationAreaId, $ratesPayloadItems, null, $destLat, $destLng);
             $authoritativeCouriers = LayananBiteship::formatCheckoutRates($ratesResult, $destinationAreaId, $destinationAreaName);
-            if (isset($authoritativeCouriers[$shippingMethod])) {
-                $shippingCost = (int) $authoritativeCouriers[$shippingMethod];
+            if (!isset($authoritativeCouriers[$shippingMethod])) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Tarif kurir tidak tersedia untuk alamat tujuan ini.',
+                ], 422);
             }
+            $shippingCost = (int) $authoritativeCouriers[$shippingMethod];
         }
 
         $authenticatedUserId = null;
@@ -498,7 +505,12 @@ class PengendaliKeranjangPembelian extends Controller
         }
 
         if (empty($destinationAreaId)) {
-            $destinationAreaId = config('services.biteship.origin_area_id', 'ID_PLW_01');
+            return response()->json([
+                'success' => false,
+                'message' => 'Area tujuan pengiriman diperlukan untuk cek ongkir.',
+                'couriers' => ['Pick Up' => 0],
+                'rates' => [],
+            ], 422);
         }
 
         $rawLat = $request->input('latitude', $request->input('destination_latitude'));
@@ -510,8 +522,8 @@ class PengendaliKeranjangPembelian extends Controller
         $couriers = \App\Services\LayananBiteship::formatCheckoutRates($ratesResult, $destinationAreaId, $destinationAreaName);
 
         return response()->json([
-            'success' => true,
-            'source' => $ratesResult['source'] ?? 'standard_tiers',
+            'success' => (bool) ($ratesResult['success'] ?? false),
+            'source' => $ratesResult['source'] ?? 'biteship_api',
             'destination_area_id' => $destinationAreaId,
             'destination_area_name' => $destinationAreaName,
             'couriers' => $couriers,

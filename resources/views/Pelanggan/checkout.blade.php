@@ -231,50 +231,50 @@
                 <div id="shippingRatesContainer">
                     <div class="shipping-grid">
                         <!-- J&T -->
-                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="12000" data-service="J&T">
+                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="" data-service="J&T">
                             <input type="radio" name="shippingGroup" value="J&T">
                             <div class="shipping-card-content-simple">
                                 <span class="shipping-courier-logo" style="background: #fef2f2; color: #dc2626; display: inline-flex; align-items: center; justify-content: center;">
                                     <i class="fa-solid fa-box"></i>
                                 </span>
                                 <span class="shipping-name">J&amp;T Express</span>
-                                <span class="shipping-cost-tag" id="costJnt">Rp. 12.000</span>
+                                <span class="shipping-cost-tag" id="costJnt">Cek ongkir...</span>
                             </div>
                         </label>
 
                         <!-- JNE -->
-                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="12000" data-service="JNE">
+                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="" data-service="JNE">
                             <input type="radio" name="shippingGroup" value="JNE">
                             <div class="shipping-card-content-simple">
                                 <span class="shipping-courier-logo" style="background: #eff6ff; color: #1d4ed8; display: inline-flex; align-items: center; justify-content: center;">
                                     <i class="fa-solid fa-truck-fast"></i>
                                 </span>
                                 <span class="shipping-name">JNE</span>
-                                <span class="shipping-cost-tag" id="costJne">Rp. 12.000</span>
+                                <span class="shipping-cost-tag" id="costJne">Cek ongkir...</span>
                             </div>
                         </label>
 
                         <!-- SiCepat -->
-                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="12000" data-service="SiCepat">
+                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="" data-service="SiCepat">
                             <input type="radio" name="shippingGroup" value="SiCepat">
                             <div class="shipping-card-content-simple">
                                 <span class="shipping-courier-logo" style="background: #fef2f2; color: #b91c1c; display: inline-flex; align-items: center; justify-content: center;">
                                     <i class="fa-solid fa-bolt"></i>
                                 </span>
                                 <span class="shipping-name">SiCepat</span>
-                                <span class="shipping-cost-tag" id="costSicepat">Rp. 12.000</span>
+                                <span class="shipping-cost-tag" id="costSicepat">Cek ongkir...</span>
                             </div>
                         </label>
 
-                        <!-- Maxim (Default Checked) -->
-                        <label class="shipping-card-option active" onclick="selectShippingOption(this)" data-cost="12000" data-service="Maxim">
-                            <input type="radio" name="shippingGroup" value="Maxim" checked>
+                        <!-- Maxim -->
+                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="" data-service="Maxim">
+                            <input type="radio" name="shippingGroup" value="Maxim">
                             <div class="shipping-card-content-simple">
                                 <span class="shipping-courier-logo">
                                     <img src="{{ asset('image/couriers/maxim.svg') }}" alt="Maxim" />
                                 </span>
                                 <span class="shipping-name">Maxim</span>
-                                <span class="shipping-cost-tag" id="costMaxim">Rp. 12.000</span>
+                                <span class="shipping-cost-tag" id="costMaxim">Cek ongkir...</span>
                             </div>
                         </label>
 

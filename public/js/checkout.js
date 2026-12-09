@@ -1,7 +1,7 @@
-window.currentShippingCost = 12000;
+window.currentShippingCost = 0;
 
     window.selectShippingOption = function(cardEl) {
-        if (!cardEl) return;
+        if (!cardEl || cardEl.classList.contains('disabled')) return;
         document.querySelectorAll('.shipping-card-option').forEach(el => el.classList.remove('active'));
         cardEl.classList.add('active');
         const radio = cardEl.querySelector('input[type="radio"]');
@@ -124,37 +124,49 @@ window.currentShippingCost = 12000;
                 const couriers = data.couriers;
                 const formatRupiah = (num) => 'Rp. ' + new Intl.NumberFormat('id-ID').format(num);
 
-                const jntCard = document.querySelector('.shipping-card-option[data-service="J&T"]');
-                const jneCard = document.querySelector('.shipping-card-option[data-service="JNE"]');
-                const sicepatCard = document.querySelector('.shipping-card-option[data-service="SiCepat"]');
-                const maximCard = document.querySelector('.shipping-card-option[data-service="Maxim"]');
-                const costJnt = document.getElementById('costJnt');
-                const costJne = document.getElementById('costJne');
-                const costSicepat = document.getElementById('costSicepat');
-                const costMaxim = document.getElementById('costMaxim');
+                const courierCards = [
+                    { service: 'J&T', card: document.querySelector('.shipping-card-option[data-service="J&T"]'), costEl: document.getElementById('costJnt') },
+                    { service: 'JNE', card: document.querySelector('.shipping-card-option[data-service="JNE"]'), costEl: document.getElementById('costJne') },
+                    { service: 'SiCepat', card: document.querySelector('.shipping-card-option[data-service="SiCepat"]'), costEl: document.getElementById('costSicepat') },
+                    { service: 'Maxim', card: document.querySelector('.shipping-card-option[data-service="Maxim"]'), costEl: document.getElementById('costMaxim') }
+                ];
 
-                if (jntCard && couriers['J&T'] !== undefined) {
-                    jntCard.setAttribute('data-cost', couriers['J&T']);
-                    if (costJnt) costJnt.textContent = formatRupiah(couriers['J&T']);
-                }
-                if (jneCard && couriers['JNE'] !== undefined) {
-                    jneCard.setAttribute('data-cost', couriers['JNE']);
-                    if (costJne) costJne.textContent = formatRupiah(couriers['JNE']);
-                }
-                if (sicepatCard && couriers['SiCepat'] !== undefined) {
-                    sicepatCard.setAttribute('data-cost', couriers['SiCepat']);
-                    if (costSicepat) costSicepat.textContent = formatRupiah(couriers['SiCepat']);
-                }
-                if (maximCard && couriers['Maxim'] !== undefined) {
-                    maximCard.setAttribute('data-cost', couriers['Maxim']);
-                    if (costMaxim) costMaxim.textContent = formatRupiah(couriers['Maxim']);
-                }
+                courierCards.forEach(({ service, card, costEl }) => {
+                    if (!card) return;
+                    const radio = card.querySelector('input[type="radio"]');
+                    if (couriers[service] !== undefined) {
+                        card.classList.remove('disabled');
+                        card.style.opacity = '';
+                        card.style.pointerEvents = '';
+                        card.setAttribute('data-cost', couriers[service]);
+                        if (radio) radio.disabled = false;
+                        if (costEl) costEl.textContent = formatRupiah(couriers[service]);
+                    } else {
+                        card.classList.add('disabled');
+                        card.classList.remove('active');
+                        card.style.opacity = '0.5';
+                        card.style.pointerEvents = 'none';
+                        card.setAttribute('data-cost', '');
+                        if (radio) {
+                            radio.disabled = true;
+                            radio.checked = false;
+                        }
+                        if (costEl) costEl.textContent = 'Tidak tersedia';
+                    }
+                });
 
-                // Recalculate currently active shipping option
-                const activeCard = document.querySelector('.shipping-card-option.active');
+                // Recalculate currently active shipping option, or fallback to first available
+                let activeCard = document.querySelector('.shipping-card-option.active:not(.disabled)');
+                if (!activeCard) {
+                    activeCard = document.querySelector('.shipping-card-option:not(.disabled)');
+                    if (activeCard) {
+                        window.selectShippingOption(activeCard);
+                        return;
+                    }
+                }
                 if (activeCard) {
                     const costAttr = activeCard.getAttribute('data-cost');
-                    const cost = costAttr !== null ? parseInt(costAttr, 10) : 0;
+                    const cost = costAttr !== null && costAttr !== '' ? parseInt(costAttr, 10) : 0;
                     window.currentShippingCost = isNaN(cost) ? 0 : cost;
                     window.updateOrderTotalsWithShipping();
                 }
@@ -389,26 +401,6 @@ window.currentShippingCost = 12000;
         const resultsContainer = document.getElementById('areaDropdownResults');
         if (!areaInput || !resultsContainer) return;
 
-        const sampleAreas = [
-            { id: 'ID_PLW_01', name: 'Pangkalan Kerinci Kota', city: 'Pangkalan Kerinci, Pelalawan, Riau', postal: '28654' },
-            { id: 'ID_PLW_02', name: 'Pangkalan Kerinci Barat', city: 'Pangkalan Kerinci, Pelalawan, Riau', postal: '28381' },
-            { id: 'ID_PLW_03', name: 'Pangkalan Kerinci Timur', city: 'Pangkalan Kerinci, Pelalawan, Riau', postal: '28654' },
-            { id: 'ID_PLW_04', name: 'Kuala Terusan', city: 'Pangkalan Kerinci, Pelalawan, Riau', postal: '28654' },
-            { id: 'ID_PLW_05', name: 'Makmur', city: 'Pangkalan Kerinci, Pelalawan, Riau', postal: '28654' },
-            { id: 'ID_PLW_06', name: 'Bandar Seikijang', city: 'Pelalawan, Riau', postal: '28383' },
-            { id: 'ID_PLW_07', name: 'Pangkalan Kuras / Sorek', city: 'Pelalawan, Riau', postal: '28382' },
-            { id: 'ID_PKU_01', name: 'Sukajadi', city: 'Pekanbaru, Riau', postal: '28121' },
-            { id: 'ID_PKU_02', name: 'Tampan / Tuah Madani', city: 'Pekanbaru, Riau', postal: '28292' },
-            { id: 'ID_PKU_03', name: 'Marpoyan Damai', city: 'Pekanbaru, Riau', postal: '28282' },
-            { id: 'ID_PKU_04', name: 'Bukit Raya', city: 'Pekanbaru, Riau', postal: '28288' },
-            { id: 'ID_PKU_05', name: 'Payung Sekaki', city: 'Pekanbaru, Riau', postal: '28291' },
-            { id: 'ID_PKU_06', name: 'Rumbai / Rumbai Pesisir', city: 'Pekanbaru, Riau', postal: '28261' },
-            { id: 'ID_PKU_07', name: 'Tenayan Raya / Kulim', city: 'Pekanbaru, Riau', postal: '28285' },
-            { id: 'ID_PKU_08', name: 'Senapelan', city: 'Pekanbaru, Riau', postal: '28153' },
-            { id: 'ID_PKU_09', name: 'Limapuluh', city: 'Pekanbaru, Riau', postal: '28144' },
-            { id: 'ID_PKU_10', name: 'Bina Widya', city: 'Pekanbaru, Riau', postal: '28293' }
-        ];
-
         let areaDebounceTimer = null;
 
         function escapeCheckoutHtml(str) {
@@ -465,23 +457,11 @@ window.currentShippingCost = 12000;
                         if (Array.isArray(data) && data.length > 0) {
                             renderAreaResults(data, query);
                         } else {
-                            const qLower = query.toLowerCase();
-                            const matches = sampleAreas.filter(a => 
-                                a.name.toLowerCase().includes(qLower) || 
-                                a.city.toLowerCase().includes(qLower) || 
-                                a.postal.includes(qLower)
-                            );
-                            renderAreaResults(matches, query);
+                            renderAreaResults([], query);
                         }
                     })
                     .catch(() => {
-                        const qLower = query.toLowerCase();
-                        const matches = sampleAreas.filter(a => 
-                            a.name.toLowerCase().includes(qLower) || 
-                            a.city.toLowerCase().includes(qLower) || 
-                            a.postal.includes(qLower)
-                        );
-                        renderAreaResults(matches, query);
+                        renderAreaResults([], query);
                     });
             }, 250);
         });

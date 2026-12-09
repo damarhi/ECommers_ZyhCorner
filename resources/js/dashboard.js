@@ -724,25 +724,6 @@ window.deleteAddress = function(id) {
 
 // Init area autocompletes on dashboard modals
 document.addEventListener('DOMContentLoaded', function() {
-    const sampleAreas = [
-        { id: 'ID_PLW_01', name: 'Pangkalan Kerinci Kota', city: 'Pangkalan Kerinci, Pelalawan, Riau', postal: '28654' },
-        { id: 'ID_PLW_02', name: 'Pangkalan Kerinci Barat', city: 'Pangkalan Kerinci, Pelalawan, Riau', postal: '28381' },
-        { id: 'ID_PLW_03', name: 'Pangkalan Kerinci Timur', city: 'Pangkalan Kerinci, Pelalawan, Riau', postal: '28654' },
-        { id: 'ID_PLW_04', name: 'Kuala Terusan', city: 'Pangkalan Kerinci, Pelalawan, Riau', postal: '28654' },
-        { id: 'ID_PLW_05', name: 'Makmur', city: 'Pangkalan Kerinci, Pelalawan, Riau', postal: '28654' },
-        { id: 'ID_PLW_06', name: 'Bandar Seikijang', city: 'Pelalawan, Riau', postal: '28383' },
-        { id: 'ID_PLW_07', name: 'Pangkalan Kuras / Sorek', city: 'Pelalawan, Riau', postal: '28382' },
-        { id: 'ID_PKU_01', name: 'Sukajadi', city: 'Pekanbaru, Riau', postal: '28121' },
-        { id: 'ID_PKU_02', name: 'Tampan / Tuah Madani', city: 'Pekanbaru, Riau', postal: '28292' },
-        { id: 'ID_PKU_03', name: 'Marpoyan Damai', city: 'Pekanbaru, Riau', postal: '28282' },
-        { id: 'ID_PKU_04', name: 'Bukit Raya', city: 'Pekanbaru, Riau', postal: '28288' },
-        { id: 'ID_PKU_05', name: 'Payung Sekaki', city: 'Pekanbaru, Riau', postal: '28291' },
-        { id: 'ID_PKU_06', name: 'Rumbai / Rumbai Pesisir', city: 'Pekanbaru, Riau', postal: '28261' },
-        { id: 'ID_PKU_07', name: 'Tenayan Raya / Kulim', city: 'Pekanbaru, Riau', postal: '28285' },
-        { id: 'ID_PKU_08', name: 'Senapelan', city: 'Pekanbaru, Riau', postal: '28153' },
-        { id: 'ID_PKU_09', name: 'Limapuluh', city: 'Pekanbaru, Riau', postal: '28144' },
-        { id: 'ID_PKU_10', name: 'Bina Widya', city: 'Pekanbaru, Riau', postal: '28293' }
-    ];
 
     function bindAreaAutocomplete(inputEl, idEl, postalEl, dropdownEl) {
         if (!inputEl || !dropdownEl) return;
@@ -787,23 +768,11 @@ document.addEventListener('DOMContentLoaded', function() {
                         if (Array.isArray(data) && data.length > 0) {
                             renderItems(data);
                         } else {
-                            const qLower = query.toLowerCase();
-                            const localMatches = sampleAreas.filter(a =>
-                                a.name.toLowerCase().includes(qLower) ||
-                                a.city.toLowerCase().includes(qLower) ||
-                                a.postal.includes(qLower)
-                            );
-                            renderItems(localMatches);
+                            renderItems([]);
                         }
                     })
                     .catch(() => {
-                        const qLower = query.toLowerCase();
-                        const localMatches = sampleAreas.filter(a =>
-                            a.name.toLowerCase().includes(qLower) ||
-                            a.city.toLowerCase().includes(qLower) ||
-                            a.postal.includes(qLower)
-                        );
-                        renderItems(localMatches);
+                        renderItems([]);
                     });
             }, 250);
         });

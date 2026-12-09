@@ -87,27 +87,27 @@ test('TEST-MIDTRANS-001 simulated provider pending, error and close controls nev
     expect(response.request().postDataJSON()).toMatchObject({ payment_method: 'E-Wallet', shipping_method: 'Pick Up' });
     await expect(page).toHaveURL(/\/order-success\?order_id=\d+$/);
     const order = { id: new URL(page.url()).searchParams.get('order_id') };
-    await expect(page.locator('#paymentStatusTitle')).toHaveText('Awaiting Payment');
+    await expect(page.locator('#paymentStatusTitle')).toHaveText('Menunggu Pembayaran');
     const provider = page.frameLocator('iframe[title="Simulated Midtrans provider"]');
-    await page.getByRole('button', { name: 'Pay Now' }).click();
+    await page.getByRole('button', { name: 'Bayar Sekarang' }).click();
     await expect(provider.getByRole('heading')).toHaveText('Simulated Midtrans transport — no real charge');
     let checked = page.waitForResponse(response => response.url().endsWith(`/order-history/${order.id}/check-payment`));
     await provider.getByRole('button', { name: 'Keep payment pending' }).click();
     expect(await (await checked).json()).toMatchObject({ status: 'Pending' });
     await expect(page.locator('.swal2-title')).toHaveText('Pembayaran Tertunda');
     await page.getByRole('button', { name: 'OK', exact: true }).click();
-    await expect(page.locator('#paymentStatusTitle')).toHaveText('Awaiting Payment');
-    await page.getByRole('button', { name: 'Pay Now' }).click();
+    await expect(page.locator('#paymentStatusTitle')).toHaveText('Menunggu Pembayaran');
+    await page.getByRole('button', { name: 'Bayar Sekarang' }).click();
     await provider.getByRole('button', { name: 'Report provider error' }).click();
     await expect(page.locator('.swal2-title')).toHaveText('Pembayaran Gagal');
     await page.getByRole('button', { name: 'OK', exact: true }).click();
-    await page.getByRole('button', { name: 'Pay Now' }).click();
+    await page.getByRole('button', { name: 'Bayar Sekarang' }).click();
     checked = page.waitForResponse(response => response.url().endsWith(`/order-history/${order.id}/check-payment`));
     await provider.getByRole('button', { name: 'Close provider' }).click();
     expect(await (await checked).json()).toMatchObject({ status: 'Pending' });
     await page.reload();
-    await expect(page.locator('#paymentStatusTitle')).toHaveText('Awaiting Payment');
-    await expect(page.getByRole('button', { name: 'Pay Now' })).toBeVisible();
+    await expect(page.locator('#paymentStatusTitle')).toHaveText('Menunggu Pembayaran');
+    await expect(page.getByRole('button', { name: 'Bayar Sekarang' })).toBeVisible();
 });
 
 test('TEST-ADMIN-ORDER-001 real invoice popup renders printable receipt and Chromium PDF output', async ({ page }, testInfo) => {
@@ -115,7 +115,7 @@ test('TEST-ADMIN-ORDER-001 real invoice popup renders printable receipt and Chro
     await page.goto('/admin/all-sales');
     const row = page.locator('tr').filter({ hasText: 'BROWSER-102' });
     const opened = page.waitForEvent('popup');
-    await row.getByRole('link', { name: 'Cetak Invoice' }).click();
+    await row.getByRole('link', { name: 'Cetak Struk' }).click();
     const invoice = await opened;
     await invoice.waitForLoadState();
     await expect(invoice).toHaveTitle('Struk Invoice - BROWSER-102');

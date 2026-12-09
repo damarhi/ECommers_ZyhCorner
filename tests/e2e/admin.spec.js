@@ -84,7 +84,7 @@ test('TEST-ADMIN-ORDER-001 notification opens waiting-confirmation order filter 
     await expect(waiting).toBeChecked();
     await expect(page.locator('input[name="payment_status[]"][value="Pending"]')).toBeChecked();
     await expect(page.locator('tbody').first()).toContainText(order.order_number);
-    await page.getByRole('link', { name: /Reset/ }).click();
+    await page.getByRole('link', { name: /Hapus Filter/ }).click();
     await expect(page.locator('input[name="order_status[]"]:checked')).toHaveCount(0);
     await expect(page.locator('input[name="payment_status[]"]:checked')).toHaveCount(0);
     await expect(page.locator('tbody').first()).toContainText('BROWSER-102');

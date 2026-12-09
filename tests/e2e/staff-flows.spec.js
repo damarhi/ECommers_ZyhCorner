@@ -53,7 +53,7 @@ test('TEST-PRODUCT-001 staff creates an uploaded product and persists edited fie
     await page.locator('[name="jenis_produk"]').selectOption('showcase');
     await expect(page.locator('#tanggal_expired_error')).toBeVisible();
     await expiry.fill('');
-    await expect(page.locator('#tanggal_expired_error')).toHaveText('Tanggal kedaluwarsa wajib diisi untuk produk showcase.');
+    await expect(page.locator('#tanggal_expired_error')).toHaveText('Tanggal kedaluwarsa wajib diisi untuk produk etalase.');
     await expiry.press('Enter');
     await expect(page).toHaveURL(/products\/create/);
     await expiry.fill(day(1));

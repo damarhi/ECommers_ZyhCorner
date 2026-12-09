@@ -28,7 +28,7 @@ for (const action of ['approve', 'reject']) {
         const row = page.locator('tr').filter({ hasText: 'BROWSER-103' });
         if (action === 'approve') {
             await expect(row).toContainText('Dikemas');
-            await expect(row).toContainText('Dibayar');
+            await expect(row).toContainText('Lunas');
             expect((await page.request.get(proofUrl)).status()).toBe(200);
             await expect(page.locator('#editOrderModal103 select[name="payment_status"] option[value="Pending"]')).toBeDisabled();
             await expect(page.locator('#editOrderModal103 select[name="order_status"] option[value="dikirim"]')).toBeEnabled();
@@ -90,7 +90,7 @@ test('TEST-RETURN-ADMIN-001 staff searches empty and valid return filters then c
         await page.reload();
         await expect(row).toBeVisible();
     }
-    await page.getByTitle('Reset Filter', { exact: true }).click();
+    await page.getByTitle('Hapus Filter Filter', { exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/returs$/);
     await expect(otherRow).toBeVisible();
     await page.getByPlaceholder('Cari retur produk...').fill('Browser Return Customer');
@@ -105,7 +105,7 @@ test('TEST-RETURN-ADMIN-001 staff searches empty and valid return filters then c
     await expect(row).toBeVisible();
     await page.reload();
     await expect(row).toBeVisible();
-    await page.getByTitle('Reset Filter', { exact: true }).click();
+    await page.getByTitle('Hapus Filter', { exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/returs$/);
     await expect(page.getByPlaceholder('Cari retur produk...')).toHaveValue('');
     await expect(otherRow).toBeVisible();

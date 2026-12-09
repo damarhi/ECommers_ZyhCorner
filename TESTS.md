@@ -58,7 +58,7 @@ Seluruh baris berikut mewarisi dimensi pada bagian 3. ID merupakan kelompok atur
 | TEST-ID | Fitur | Skenario khusus dan hasil yang harus dibuktikan | Lapisan |
 |---|---|---|---|
 | TEST-AUTH-001 | Login/logout dan sesi | Kredensial valid/salah; redirect sesuai role dan intended URL internal; external redirect ditolak; sesi berganti saat login dan tidak berlaku setelah logout; blokir/nonaktif setelah login; throttling dan pemulihannya. | HTTP, browser |
-| TEST-OTP-001 | Registrasi dan OTP email | Nama/email/HP/password/konfirmasi validasi; akun belum tercipta sebelum verifikasi; password pending bukan plaintext; kode benar/salah/kedaluwarsa/dipakai ulang; batas 5 kegagalan; expiry 5 menit; cooldown resend 30 detik; kode lama tidak berlaku setelah resend; sesi hilang; Brevo gagal; duplikasi submit. | HTTP, browser |
+| TEST-OTP-001 | Registrasi dan OTP email | Nama/email/HP/password/konfirmasi validasi; akun belum tercipta sebelum verifikasi; password pending bukan plaintext; kode benar/salah/kedaluwarsa/dipakai ulang; batas 5 kegagalan; expiry 5 menit; cooldown resend 30 detik; kode lama tidak berlaku setelah resend; sesi hilang; SMTP gagal; duplikasi submit. | HTTP, browser |
 | TEST-OAUTH-001 | Google login dan OTP | Redirect konfigurasi tersedia/tidak; state valid/hilang/salah/replay; token dan userinfo gagal/malformed; email tak terverifikasi; existing/new user; akun diblok; larangan auto-link admin; OTP pengguna baru dan pembersihan sesi. Selalu sertakan state valid pada happy path agar bypass testing tidak menutupi proteksi produksi. | HTTP, browser |
 | TEST-ACCESS-001 | Otorisasi lintas fitur | Setiap route/method menurut aktor; akses URL langsung dan forged request, bukan menu saja; HTML redirect dan JSON error tepat; ownership order/alamat/retur/proof; eskalasi role ditolak; CSRF runtime aktif kecuali webhook yang memang dikecualikan. | HTTP, browser |
 | TEST-PUBLIC-001 | Beranda, about, FAQ, kontak | Data kosong/terisi; featured/hot deals/signature/best seller/fallback tanpa duplikasi; banner sesuai posisi/status/urutan; tautan kontak dari pengaturan; FAQ buka/tutup/cari dan empty state; bukan assertion class/CSS. | HTTP, browser |
@@ -85,14 +85,14 @@ Seluruh baris berikut mewarisi dimensi pada bagian 3. ID merupakan kelompok atur
 | TEST-BANNER-001 | Banner/promosi | CRUD, posisi/urutan/status/toggle/filter/bulk; gambar; URL internal/http(s) sah vs javascript/data/protocol-relative; konten legacy berbahaya tidak executable; public page mengikuti perubahan. | HTTP, browser |
 | TEST-CONTACT-001 | Kontak dan inbox admin/kasir | Validasi/sanitasi/throttle form HTML/AJAX; notifikasi admin; read/status Dibaca/Dibalas tidak mundur; filter/count; kasir tidak delete; bulk invalid; tampilan pesan tidak menjalankan XSS. Status Dibalas tidak dianggap otomatis mengirim email balasan. | HTTP, browser |
 | TEST-SETTINGS-001 | Profil staf dan toko | Profil sendiri/unique/password/avatar; sinkron identitas kasir; admin-only store/bank; sanitasi rekening; kontak/WA/Instagram; null/kosong/omitted; cache request/sesi lain; nilai konsisten pada kontak, checkout dan invoice. | Unit bila murni, HTTP, browser |
-| TEST-INTEGRATION-001 | Notifikasi, cache dan keamanan lintas batas | Penerima admin/kasir aktif, deduplikasi dan tanpa penerima; OTP melalui Brevo HTTP, notifikasi testing melalui mail, produksi melalui jalur yang berbeda; kegagalan transport; cache miss/hit/invalidation termasuk database cache dan serializable_classes=false; IDOR/XSS/upload/formula regression lama tetap terlindungi. | HTTP, integration, browser |
+| TEST-INTEGRATION-001 | Notifikasi, cache dan keamanan lintas batas | Penerima admin/kasir aktif, deduplikasi dan tanpa penerima; OTP & notifikasi melalui Laravel Mail/SMTP (testing sinkron, produksi `afterResponse`); kegagalan transport; cache miss/hit/invalidation termasuk database cache dan serializable_classes=false; IDOR/XSS/upload/formula regression lama tetap terlindungi. | HTTP, integration, browser |
 
 ## 5. Isolasi dan infrastruktur sebelum rewrite
 
 1. Tambahkan factory/state yang benar-benar dipakai: role user, kasir aktif/nonaktif, customer blocked, produk showcase/kustom/habis/expired, diskon, order lifecycle, alamat, retur, banner dan expiry record.
 2. Pertahankan `RefreshDatabase` untuk test persistence; unit murni tidak memakai DB. Fixture kecil, deterministik, tidak bergantung seeder demo atau data lokal.
 3. Pastikan database test tidak mungkin menunjuk database aplikasi: konfigurasi eksplisit, DB_URL terisolasi, fail-fast saat target tidak aman. Lane DB/browser memakai database testing khusus, bukan database aplikasi atau production.
-4. Larang outbound HTTP tak terduga dengan `Http::preventStrayRequests()` dan fake terbatas pada provider yang diuji. Set key testing eksplisit, jangan mewarisi key lokal. Brevo perlu `Http::fake()`, bukan hanya `Mail::fake()`.
+4. Larang outbound HTTP tak terduga dengan `Http::preventStrayRequests()` dan fake terbatas pada provider yang diuji. Set key testing eksplisit, jangan mewarisi key lokal. Pengujian email menggunakan `Mail::fake()` / driver `array`.
 5. Gunakan storage/mail/queue fake pada batas yang relevan; jangan mock controller, model inti, harga, atau stok yang sedang dibuktikan. Tidak menulis avatar/upload ke direktori publik nyata.
 6. Jangan menonaktifkan auth/role/ownership secara global. Feature test standar boleh mengikuti perilaku CSRF testing Laravel, tetapi proteksi CSRF harus dibuktikan oleh server/browser runtime terisolasi yang benar-benar menegakkan middleware. Menghapus `withoutMiddleware` saja belum menjadi bukti CSRF bekerja.
 7. Waktu dibekukan untuk OTP/expiry/promo/report; pulihkan clock, konfigurasi, global library state, session dan localStorage di akhir kasus.
@@ -238,7 +238,7 @@ Penguatan assertion pascareview telah diverifikasi: `ProtectedRouteBoundaryTest.
 
 Sesudah perubahan terakhir harness, `identity-flow.spec.js` **6**, `provider-flow.spec.js` **4**, `auth.spec.js` **9**, `checkout.spec.js` **3** lulus, masing-masing dijalankan melalui `npx playwright test tests/e2e/<file>.spec.js`. `staff-flows.spec.js` + `lifecycle.spec.js` **7** lulus; regresi `customer.spec.js` + `admin.spec.js` + `pos.spec.js` **8** lulus. Base catalog **5** dan FAQ **1** sebelumnya lulus; total skenario browser unik **43**, bukan satu klaim full-suite run.
 
-- OTP dibaca dari capture transport Brevo pada temporary runtime, bukan mengubah session/DB aplikasi. Form dan state Laravel tetap nyata.
+- OTP dibaca dari capture transport Mail/SMTP pada temporary runtime (`mail-messages.jsonl`), bukan mengubah session/DB aplikasi. Form dan state Laravel tetap nyata.
 - OAuth memakai hybrid API/browser: state asli dibuat controller dengan cookie browser bersama, provider consent diintersep lalu kembali ke callback asli. Bukan bukti full click-navigation Google live.
 - Gateway menggunakan SDK/halaman provider simulasi eksplisit untuk pending/error/close; tidak membuat aplikasi tampak sukses atau memalsukan settlement. Keamanan nominal/signature/settlement diuji pada HTTP, bukan pembayaran live.
 - GPS memakai permission/geolocation browser dan geocoder transport simulasi. Map tiles/provider live tidak diuji.
@@ -257,7 +257,7 @@ Keputusan tahap 5 disetujui pengguna: POS menolak kustom/expired/quantity nonint
 - Filter retur: `AdminReturnsTest.php` (5 test / 119 assertions); `TEST-RETURN-ADMIN-001` membuktikan omitted/kosong/All, status valid, reload dan reset lewat UI.
 - Snapshot gambar: `CustomerOrdersTest.php` (15 / 92) mencakup dashboard, riwayat dan detail, URL lokal lama, URL eksternal serta file hilang; browser `legacy local order snapshot loads on desktop and mobile` membuktikan gambar benar-benar dimuat.
 - FAQ: `PublicPagesTest.php` (4 / 19); `TEST-PUBLIC-001` diperluas untuk Tab/Enter/Space, state panel dan filter/search.
-- Expiry: `ProductManagementTest.php` (47 / 397) menguji kemarin/hari ini/besok pada create dan restock, feedback serta tidak adanya mutasi invalid. Bukti browser terbaru dicatat di `HASIL-UJI-BROWSER-LOKAL.md`.
+- Expiry: `ProductManagementTest.php` (47 / 397) menguji kemarin/hari ini/besok pada create dan restock, feedback serta tidak adanya mutasi invalid.
 - Runner `npx playwright test tests/e2e/faq.spec.js tests/e2e/customer.spec.js tests/e2e/lifecycle.spec.js`: **10 lulus** pada runtime SQLite terisolasi port 8765; bukan pengujian ulang seluruh suite atau bukti DB aplikasi port 8000.
 - Browser expiry `npx playwright test tests/e2e/staff-flows.spec.js --grep TEST-PRODUCT-001`: **1 lulus**, mencakup feedback tanggal kemarin/hari ini dan koreksi besok; total browser terarah **11 lulus**.
 
