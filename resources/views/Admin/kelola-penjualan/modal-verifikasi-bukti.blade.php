@@ -94,18 +94,18 @@
                                         <label class="form-label text-dark font-weight-bold mb-0" style="font-size: 12px;">
                                             <i class="mdi mdi-alert-circle-outline text-danger me-1"></i> Alasan Penolakan Pembayaran
                                         </label>
-                                        <span class="text-muted" style="font-size: 11px;">(Pilih cepat / ketik sendiri)</span>
+                                        <span style="font-size: 11px; color: #475569; font-weight: 500;">(Pilih cepat / ketik sendiri)</span>
                                     </div>
                                     
                                     <!-- Preset Alasan Cepat (Pill Chips) -->
                                     <div class="d-flex flex-wrap gap-1 mb-2">
-                                        <button type="button" class="btn btn-xs btn-light border text-secondary" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Nominal transfer tidak sesuai dengan total tagihan.'" style="font-size: 11px; padding: 3px 8px; border-radius: 6px;">Nominal Kurang</button>
-                                        <button type="button" class="btn btn-xs btn-light border text-secondary" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Gambar bukti transfer buram atau tidak terbaca.'" style="font-size: 11px; padding: 3px 8px; border-radius: 6px;">Foto Buram</button>
-                                        <button type="button" class="btn btn-xs btn-light border text-secondary" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Mutasi transfer belum ditemukan pada rekening bank toko.'" style="font-size: 11px; padding: 3px 8px; border-radius: 6px;">Mutasi Belum Masuk</button>
-                                        <button type="button" class="btn btn-xs btn-light border text-secondary" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Nama rekening pengirim tidak sesuai / bukti tidak valid.'" style="font-size: 11px; padding: 3px 8px; border-radius: 6px;">Bukti Tidak Valid</button>
+                                        <button type="button" class="btn btn-xs" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Nominal transfer tidak sesuai dengan total tagihan.'" style="font-size: 11px; padding: 4px 9px; border-radius: 6px; background: #f1f5f9; color: #1e293b; border: 1px solid #94a3b8; font-weight: 600;">Nominal Kurang</button>
+                                        <button type="button" class="btn btn-xs" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Gambar bukti transfer buram atau tidak terbaca.'" style="font-size: 11px; padding: 4px 9px; border-radius: 6px; background: #f1f5f9; color: #1e293b; border: 1px solid #94a3b8; font-weight: 600;">Foto Buram</button>
+                                        <button type="button" class="btn btn-xs" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Mutasi transfer belum ditemukan pada rekening bank toko.'" style="font-size: 11px; padding: 4px 9px; border-radius: 6px; background: #f1f5f9; color: #1e293b; border: 1px solid #94a3b8; font-weight: 600;">Mutasi Belum Masuk</button>
+                                        <button type="button" class="btn btn-xs" onclick="document.getElementById('reasonTextarea{{ $order->id }}').value = 'Nama rekening pengirim tidak sesuai / bukti tidak valid.'" style="font-size: 11px; padding: 4px 9px; border-radius: 6px; background: #f1f5f9; color: #1e293b; border: 1px solid #94a3b8; font-weight: 600;">Bukti Tidak Valid</button>
                                     </div>
 
-                                    <textarea id="reasonTextarea{{ $order->id }}" name="alasan_penolakan" class="form-control" rows="2" placeholder="Wajib diisi jika menolak bukti transfer..." style="font-size: 12px; border-radius: 6px; border: 1px solid #cbd5e1; resize: none;"></textarea>
+                                    <textarea id="reasonTextarea{{ $order->id }}" name="alasan_penolakan" class="form-control" rows="2" placeholder="Wajib diisi jika menolak bukti transfer..." style="font-size: 12px; border-radius: 6px; border: 1px solid #94a3b8; color: #0f172a; background: #ffffff; resize: none;"></textarea>
                                 </form>
                             </div>
                         @else
