@@ -366,15 +366,6 @@ class PengendaliKeranjangPembelian extends Controller
                 $serverItems,
                 $aggregatedQty
             ) {
-                $paymentLower = strtolower((string) $paymentMethod);
-                $adminFee = 0;
-                if (str_contains($paymentLower, 'dompet') || str_contains($paymentLower, 'ewallet') || str_contains($paymentLower, 'qris') || str_contains($paymentLower, 'dana')) {
-                    $feeRate = (str_contains($paymentLower, 'qris') && !str_contains($paymentLower, 'dana') && !str_contains($paymentLower, 'dompet'))
-                        ? 0.007
-                        : 0.017;
-                    $adminFee = (int) ceil(($total + $shippingCost) * $feeRate);
-                }
-
                 $created = Pesanan::create([
                     'user_id' => $authenticatedUserId,
                     'order_number' => $orderNumber,
@@ -387,7 +378,7 @@ class PengendaliKeranjangPembelian extends Controller
                     'order_notes' => $finalNotes,
                     'payment_status' => 'Pending',
                     'order_status' => $orderStatus,
-                    'total' => $total + $shippingCost + $adminFee,
+                    'total' => $total + $shippingCost,
                     'shipping_cost' => $shippingCost,
                 ]);
 

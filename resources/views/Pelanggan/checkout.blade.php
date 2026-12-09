@@ -430,6 +430,10 @@
                         <span class="label">Total Pembayaran</span>
                         <span class="value price" id="summaryTotal">Rp. 0</span>
                     </div>
+                    <div class="summary-total-row" id="summaryEstimatedTotalRow" style="display: none; font-size: 13px; color: #64748b; padding-top: 4px;">
+                        <span class="label">Perkiraan Bayar di Midtrans</span>
+                        <span class="value" id="summaryEstimatedTotal" style="font-weight: 600; color: #0f172a;">~Rp. 0</span>
+                    </div>
                 </div>
 
                 <!-- Primary Checkout CTA Button: Placed at the very bottom of summary card -->

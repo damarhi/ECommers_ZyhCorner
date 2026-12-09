@@ -47,6 +47,8 @@ window.currentShippingCost = 0;
         const adminFeeLabelEl = document.getElementById('summaryAdminFeeLabel');
         const adminFeeEl = document.getElementById('summaryAdminFee');
         const totalEl = document.getElementById('summaryTotal');
+        const estimatedRowEl = document.getElementById('summaryEstimatedTotalRow');
+        const estimatedTotalEl = document.getElementById('summaryEstimatedTotal');
         
         if (subtotalEl) {
             subtotalEl.textContent = 'Rp. ' + new Intl.NumberFormat('id-ID').format(subtotalVal);
@@ -67,15 +69,16 @@ window.currentShippingCost = 0;
         const danaRadio = document.getElementById('payDana');
         const isQris = !!(qrisRadio && qrisRadio.checked);
         const isDana = !!(danaRadio && danaRadio.checked);
+        const baseTotal = subtotalVal + cost;
 
         let adminFee = 0;
         let adminLabel = 'Biaya Admin';
         if (isQris) {
-            adminFee = Math.ceil((subtotalVal + cost) * 0.007);
-            adminLabel = 'Biaya Admin (QRIS 0,7%)';
+            adminFee = Math.ceil(baseTotal * 0.007);
+            adminLabel = 'Estimasi Admin Midtrans (QRIS ~0,7%)';
         } else if (isDana) {
-            adminFee = Math.ceil((subtotalVal + cost) * 0.017);
-            adminLabel = 'Biaya Admin (DANA 1,7%)';
+            adminFee = Math.ceil(baseTotal * 0.017);
+            adminLabel = 'Estimasi Admin Midtrans (DANA ~1,7%)';
         }
 
         if (adminFeeLabelEl) {
@@ -88,12 +91,21 @@ window.currentShippingCost = 0;
                 adminFeeEl.textContent = 'Gratis';
             } else {
                 adminFeeEl.className = 'value';
-                adminFeeEl.textContent = 'Rp. ' + new Intl.NumberFormat('id-ID').format(adminFee);
+                adminFeeEl.textContent = '~Rp. ' + new Intl.NumberFormat('id-ID').format(adminFee);
             }
         }
         
         if (totalEl) {
-            totalEl.textContent = 'Rp. ' + new Intl.NumberFormat('id-ID').format(subtotalVal + cost + adminFee);
+            totalEl.textContent = 'Rp. ' + new Intl.NumberFormat('id-ID').format(baseTotal);
+        }
+
+        if (estimatedRowEl && estimatedTotalEl) {
+            if (adminFee > 0) {
+                estimatedRowEl.style.display = 'flex';
+                estimatedTotalEl.textContent = '~Rp. ' + new Intl.NumberFormat('id-ID').format(baseTotal + adminFee);
+            } else {
+                estimatedRowEl.style.display = 'none';
+            }
         }
     };
 
