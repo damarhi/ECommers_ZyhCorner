@@ -268,10 +268,10 @@ class LayananBiteship
         $destName = strtolower((string) ($destinationAreaName ?? $ratesResult['destination_area_name'] ?? ''));
 
         // Default local base tier (Pangkalan Kerinci Kota - store origin area)
-        // Differentiated realistic rates: Maxim (ekonomis), Gojek (standar), Grab (ekspres), Pick Up (gratis)
         $courierCosts = [
-            'Gojek' => 18000,
-            'Grab' => 20000,
+            'J&T' => 12000,
+            'JNE' => 12000,
+            'SiCepat' => 12000,
             'Maxim' => 12000,
             'Pick Up' => 0,
         ];
@@ -280,45 +280,62 @@ class LayananBiteship
         if (in_array($destId, ['ID_PLW_04', 'ID_PLW_05', 'ID_PLW_06', 'ID_PLW_07', 'ID_PLW_08', 'ID_PLW_09', 'ID_PLW_10']) ||
             (str_contains($destName, 'pelalawan') && !str_contains($destName, 'kerinci kota') && !str_contains($destName, 'kerinci barat') && !str_contains($destName, 'kerinci timur'))) {
             $courierCosts = [
-                'Gojek' => 28000,
-                'Grab' => 30000,
+                'J&T' => 18000,
+                'JNE' => 18000,
+                'SiCepat' => 18000,
                 'Maxim' => 22000,
                 'Pick Up' => 0,
             ];
         } elseif (str_starts_with($destId, 'ID_PKU') || str_contains($destName, 'pekanbaru')) {
             // Pekanbaru city zone
             $courierCosts = [
-                'Gojek' => 42000,
-                'Grab' => 45000,
+                'J&T' => 22000,
+                'JNE' => 22000,
+                'SiCepat' => 22000,
                 'Maxim' => 35000,
                 'Pick Up' => 0,
             ];
         } elseif (!empty($destId) && !str_starts_with($destId, 'ID_PLW')) {
             // Other regencies in Riau or national
             $courierCosts = [
-                'Gojek' => 48000,
-                'Grab' => 50000,
+                'J&T' => 25000,
+                'JNE' => 25000,
+                'SiCepat' => 25000,
                 'Maxim' => 40000,
                 'Pick Up' => 0,
             ];
         }
 
-        // If live API returned valid pricing with positive amounts, override with real-time API values
+        // If live API returned valid pricing with positive amounts, override with lowest regular/instant API rate per courier
         if (!empty($ratesResult['rates']) && ($ratesResult['source'] ?? '') === 'biteship_api') {
+            $liveBest = [];
             foreach ($ratesResult['rates'] as $rate) {
                 $comp = strtolower($rate['company'] ?? '');
                 $courier = strtolower($rate['courier_name'] ?? '');
                 $price = (int) ($rate['price'] ?? 0);
 
-                if ($price > 0) {
-                    if (str_contains($comp, 'gojek') || str_contains($courier, 'gojek') || str_contains($comp, 'gosend')) {
-                        $courierCosts['Gojek'] = $price;
-                    } elseif (str_contains($comp, 'grab') || str_contains($courier, 'grab')) {
-                        $courierCosts['Grab'] = $price;
-                    } elseif (str_contains($comp, 'maxim') || str_contains($courier, 'maxim')) {
-                        $courierCosts['Maxim'] = $price;
-                    }
+                if ($price <= 0) {
+                    continue;
                 }
+
+                $key = null;
+                if (str_contains($comp, 'jnt') || str_contains($courier, 'j&t') || str_contains($courier, 'jnt')) {
+                    $key = 'J&T';
+                } elseif (str_contains($comp, 'jne') || str_contains($courier, 'jne')) {
+                    $key = 'JNE';
+                } elseif (str_contains($comp, 'sicepat') || str_contains($courier, 'sicepat')) {
+                    $key = 'SiCepat';
+                } elseif (str_contains($comp, 'maxim') || str_contains($courier, 'maxim')) {
+                    $key = 'Maxim';
+                }
+
+                if ($key !== null && (!isset($liveBest[$key]) || $price < $liveBest[$key])) {
+                    $liveBest[$key] = $price;
+                }
+            }
+
+            foreach ($liveBest as $key => $price) {
+                $courierCosts[$key] = $price;
             }
         }
 

@@ -229,7 +229,7 @@ class PengendaliKeranjangPembelian extends Controller
         $shippingLower = strtolower($shippingMethod);
         if (str_contains($shippingLower, 'pick up') || str_contains($shippingLower, 'pickup') || str_contains($shippingLower, 'ambil')) {
             $shippingCost = 0;
-        } elseif (in_array($shippingMethod, ['Gojek', 'Grab', 'Maxim'], true)) {
+        } elseif (in_array($shippingMethod, ['J&T', 'JNE', 'SiCepat', 'Maxim'], true)) {
             $destinationAreaId = trim((string) $request->input('destination_area_id', ''));
             $destinationAreaName = trim((string) $request->input('destination_area_name', ''));
 

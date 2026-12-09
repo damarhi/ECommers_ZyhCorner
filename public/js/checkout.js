@@ -124,24 +124,30 @@ window.currentShippingCost = 12000;
                 const couriers = data.couriers;
                 const formatRupiah = (num) => 'Rp. ' + new Intl.NumberFormat('id-ID').format(num);
 
-                const gojekCard = document.querySelector('.shipping-card-option[data-service="Gojek"]');
-                const grabCard = document.querySelector('.shipping-card-option[data-service="Grab"]');
+                const jntCard = document.querySelector('.shipping-card-option[data-service="J&T"]');
+                const jneCard = document.querySelector('.shipping-card-option[data-service="JNE"]');
+                const sicepatCard = document.querySelector('.shipping-card-option[data-service="SiCepat"]');
                 const maximCard = document.querySelector('.shipping-card-option[data-service="Maxim"]');
-                const costGojek = document.getElementById('costGojek');
-                const costGrab = document.getElementById('costGrab');
+                const costJnt = document.getElementById('costJnt');
+                const costJne = document.getElementById('costJne');
+                const costSicepat = document.getElementById('costSicepat');
                 const costMaxim = document.getElementById('costMaxim');
 
-                if (gojekCard && couriers.Gojek !== undefined) {
-                    gojekCard.setAttribute('data-cost', couriers.Gojek);
-                    if (costGojek) costGojek.textContent = formatRupiah(couriers.Gojek);
+                if (jntCard && couriers['J&T'] !== undefined) {
+                    jntCard.setAttribute('data-cost', couriers['J&T']);
+                    if (costJnt) costJnt.textContent = formatRupiah(couriers['J&T']);
                 }
-                if (grabCard && couriers.Grab !== undefined) {
-                    grabCard.setAttribute('data-cost', couriers.Grab);
-                    if (costGrab) costGrab.textContent = formatRupiah(couriers.Grab);
+                if (jneCard && couriers['JNE'] !== undefined) {
+                    jneCard.setAttribute('data-cost', couriers['JNE']);
+                    if (costJne) costJne.textContent = formatRupiah(couriers['JNE']);
                 }
-                if (maximCard && couriers.Maxim !== undefined) {
-                    maximCard.setAttribute('data-cost', couriers.Maxim);
-                    if (costMaxim) costMaxim.textContent = formatRupiah(couriers.Maxim);
+                if (sicepatCard && couriers['SiCepat'] !== undefined) {
+                    sicepatCard.setAttribute('data-cost', couriers['SiCepat']);
+                    if (costSicepat) costSicepat.textContent = formatRupiah(couriers['SiCepat']);
+                }
+                if (maximCard && couriers['Maxim'] !== undefined) {
+                    maximCard.setAttribute('data-cost', couriers['Maxim']);
+                    if (costMaxim) costMaxim.textContent = formatRupiah(couriers['Maxim']);
                 }
 
                 // Recalculate currently active shipping option

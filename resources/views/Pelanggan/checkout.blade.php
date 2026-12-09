@@ -230,27 +230,39 @@
 
                 <div id="shippingRatesContainer">
                     <div class="shipping-grid">
-                        <!-- Gojek -->
-                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="18000" data-service="Gojek">
-                            <input type="radio" name="shippingGroup" value="Gojek">
+                        <!-- J&T -->
+                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="12000" data-service="J&T">
+                            <input type="radio" name="shippingGroup" value="J&T">
                             <div class="shipping-card-content-simple">
-                                <span class="shipping-courier-logo">
-                                    <img src="{{ asset('image/couriers/gojek.svg') }}" alt="Gojek" />
+                                <span class="shipping-courier-logo" style="background: #fef2f2; color: #dc2626; display: inline-flex; align-items: center; justify-content: center;">
+                                    <i class="fa-solid fa-box"></i>
                                 </span>
-                                <span class="shipping-name">Gojek</span>
-                                <span class="shipping-cost-tag" id="costGojek">Rp. 18.000</span>
+                                <span class="shipping-name">J&amp;T Express</span>
+                                <span class="shipping-cost-tag" id="costJnt">Rp. 12.000</span>
                             </div>
                         </label>
 
-                        <!-- Grab -->
-                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="20000" data-service="Grab">
-                            <input type="radio" name="shippingGroup" value="Grab">
+                        <!-- JNE -->
+                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="12000" data-service="JNE">
+                            <input type="radio" name="shippingGroup" value="JNE">
                             <div class="shipping-card-content-simple">
-                                <span class="shipping-courier-logo">
-                                    <img src="{{ asset('image/couriers/grab.svg') }}" alt="Grab" />
+                                <span class="shipping-courier-logo" style="background: #eff6ff; color: #1d4ed8; display: inline-flex; align-items: center; justify-content: center;">
+                                    <i class="fa-solid fa-truck-fast"></i>
                                 </span>
-                                <span class="shipping-name">Grab</span>
-                                <span class="shipping-cost-tag" id="costGrab">Rp. 20.000</span>
+                                <span class="shipping-name">JNE</span>
+                                <span class="shipping-cost-tag" id="costJne">Rp. 12.000</span>
+                            </div>
+                        </label>
+
+                        <!-- SiCepat -->
+                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="12000" data-service="SiCepat">
+                            <input type="radio" name="shippingGroup" value="SiCepat">
+                            <div class="shipping-card-content-simple">
+                                <span class="shipping-courier-logo" style="background: #fef2f2; color: #b91c1c; display: inline-flex; align-items: center; justify-content: center;">
+                                    <i class="fa-solid fa-bolt"></i>
+                                </span>
+                                <span class="shipping-name">SiCepat</span>
+                                <span class="shipping-cost-tag" id="costSicepat">Rp. 12.000</span>
                             </div>
                         </label>
 
