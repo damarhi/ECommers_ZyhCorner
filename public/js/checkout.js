@@ -94,6 +94,11 @@ window.currentShippingCost = 12000;
             quantity: item.qty || 1
         }));
 
+        const latEl = document.getElementById('latitude');
+        const lngEl = document.getElementById('longitude');
+        const destLat = latEl && latEl.value ? parseFloat(latEl.value) : null;
+        const destLng = lngEl && lngEl.value ? parseFloat(lngEl.value) : null;
+
         fetch(window.checkoutConfig.biteshipRatesRoute || '/biteship/rates', {
             method: 'POST',
             headers: {
@@ -104,6 +109,8 @@ window.currentShippingCost = 12000;
             body: JSON.stringify({
                 destination_area_id: destinationAreaId,
                 destination_area_name: destinationAreaName,
+                latitude: (destLat !== null && !isNaN(destLat)) ? destLat : null,
+                longitude: (destLng !== null && !isNaN(destLng)) ? destLng : null,
                 items: itemsPayload
             })
         })

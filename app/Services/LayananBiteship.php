@@ -100,19 +100,23 @@ class LayananBiteship
      * @param array|null $couriers
      * @return array
      */
-    public static function getRates(string $destinationAreaId, array $items = [], ?array $couriers = null): array
+    public static function getRates(
+        string $destinationAreaId,
+        array $items = [],
+        ?array $couriers = null,
+        ?float $destinationLat = null,
+        ?float $destinationLng = null
+    ): array
     {
         $apiKey = config('services.biteship.api_key');
         $originAreaId = config('services.biteship.origin_area_id', 'ID_PLW_01');
+        $originLat = config('services.biteship.origin_latitude');
+        $originLng = config('services.biteship.origin_longitude');
 
         if ($apiKey && $destinationAreaId) {
             try {
                 $courierList = $couriers ?? ['gosend', 'grab', 'maxim', 'jne', 'sicepat', 'jnt'];
-                $response = Http::withHeaders([
-                    'Authorization' => 'Bearer ' . $apiKey,
-                    'Content-Type' => 'application/json',
-                    'Accept' => 'application/json',
-                ])->timeout(5)->post('https://api.biteship.com/v1/rates/couriers', [
+                $payload = [
                     'origin_area_id' => $originAreaId,
                     'destination_area_id' => $destinationAreaId,
                     'couriers' => implode(',', $courierList),
@@ -124,7 +128,22 @@ class LayananBiteship
                             'quantity' => 1,
                         ]
                     ],
-                ]);
+                ];
+
+                if (is_numeric($originLat) && is_numeric($originLng)) {
+                    $payload['origin_latitude'] = (float) $originLat;
+                    $payload['origin_longitude'] = (float) $originLng;
+                }
+                if ($destinationLat !== null && $destinationLng !== null) {
+                    $payload['destination_latitude'] = $destinationLat;
+                    $payload['destination_longitude'] = $destinationLng;
+                }
+
+                $response = Http::withHeaders([
+                    'Authorization' => 'Bearer ' . $apiKey,
+                    'Content-Type' => 'application/json',
+                    'Accept' => 'application/json',
+                ])->timeout(5)->post('https://api.biteship.com/v1/rates/couriers', $payload);
 
                 if ($response->successful()) {
                     $pricing = $response->json('pricing') ?? [];

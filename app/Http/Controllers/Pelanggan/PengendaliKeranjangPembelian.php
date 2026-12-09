@@ -251,7 +251,12 @@ class PengendaliKeranjangPembelian extends Controller
                 'quantity' => (int) $si['qty'],
             ], $serverItems);
 
-            $ratesResult = LayananBiteship::getRates($destinationAreaId, $ratesPayloadItems);
+            $rawLat = $request->input('latitude');
+            $rawLng = $request->input('longitude');
+            $destLat = is_numeric($rawLat) ? (float) $rawLat : null;
+            $destLng = is_numeric($rawLng) ? (float) $rawLng : null;
+
+            $ratesResult = LayananBiteship::getRates($destinationAreaId, $ratesPayloadItems, null, $destLat, $destLng);
             $authoritativeCouriers = LayananBiteship::formatCheckoutRates($ratesResult, $destinationAreaId, $destinationAreaName);
             if (isset($authoritativeCouriers[$shippingMethod])) {
                 $shippingCost = (int) $authoritativeCouriers[$shippingMethod];
@@ -496,7 +501,12 @@ class PengendaliKeranjangPembelian extends Controller
             $destinationAreaId = config('services.biteship.origin_area_id', 'ID_PLW_01');
         }
 
-        $ratesResult = \App\Services\LayananBiteship::getRates($destinationAreaId, $items);
+        $rawLat = $request->input('latitude', $request->input('destination_latitude'));
+        $rawLng = $request->input('longitude', $request->input('destination_longitude'));
+        $destLat = is_numeric($rawLat) ? (float) $rawLat : null;
+        $destLng = is_numeric($rawLng) ? (float) $rawLng : null;
+
+        $ratesResult = \App\Services\LayananBiteship::getRates($destinationAreaId, $items, null, $destLat, $destLng);
         $couriers = \App\Services\LayananBiteship::formatCheckoutRates($ratesResult, $destinationAreaId, $destinationAreaName);
 
         return response()->json([
