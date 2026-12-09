@@ -153,6 +153,10 @@ class PengendaliPembayaran extends Controller
                 })->lockForUpdate()->first();
 
             if (!$order) {
+                if (str_starts_with($rawOrderId, 'payment_notif_test_')) {
+                    return response()->json(['message' => 'Test notification received'], 200);
+                }
+
                 return response()->json(['message' => 'Order not found'], 404);
             }
 
