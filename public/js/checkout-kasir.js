@@ -281,7 +281,7 @@ let cart = {};
                     text: res.data.message || 'Transaksi telah berhasil disimpan.',
                     showCancelButton: orderId ? true : false,
                     confirmButtonText: 'Transaksi Baru',
-                    cancelButtonText: 'Cetak Struk',
+                    cancelButtonText: 'Cetak Invoice',
                     confirmButtonColor: '#00b207',
                     cancelButtonColor: '#7c3aed'
                 }).then((result) => {

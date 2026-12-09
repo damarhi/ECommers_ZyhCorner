@@ -89,7 +89,7 @@
                         <button type="button" class="btn btn-sm btn-inverse-success d-inline-flex align-items-center justify-content-center me-1" data-bs-toggle="modal" data-bs-target="#orderDetailModal{{ $order->id }}" style="width: 32px; height: 32px; padding: 0;" title="Detail Pesanan">
                             <i class="mdi mdi-eye" style="font-size: 16px; margin: 0;"></i>
                         </button>
-                        <a href="{{ route('orders.invoice', $order->id) }}" target="_blank" class="btn btn-sm btn-inverse-primary d-inline-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0; border-radius: 6px;" title="Cetak Struk" aria-label="Cetak Struk">
+                        <a href="{{ route('orders.invoice', $order->id) }}" target="_blank" class="btn btn-sm btn-inverse-primary d-inline-flex align-items-center justify-content-center" style="width: 32px; height: 32px; padding: 0; border-radius: 6px;" title="Cetak Invoice" aria-label="Cetak Invoice">
                             <i class="mdi mdi-printer" style="font-size: 16px; margin: 0;"></i>
                         </a>
                     </div>

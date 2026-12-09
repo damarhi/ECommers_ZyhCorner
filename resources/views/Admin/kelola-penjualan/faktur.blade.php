@@ -20,7 +20,7 @@
                 Kembali
             </button>
             <button type="button" onclick="window.print();" class="btn btn-primary">
-                Cetak Struk
+                Cetak Invoice
             </button>
         </div>
     </div>

@@ -323,7 +323,7 @@
                     <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal" style="padding: 6px 18px; border-radius: 6px; font-weight: 500; font-size: 12.5px;">Tutup</button>
                     <a href="{{ route('orders.invoice', $order->id) }}" target="_blank" class="btn btn-gradient-primary btn-sm d-inline-flex align-items-center gap-1.5 shadow-sm" style="padding: 6px 18px; border-radius: 6px; font-weight: 500; font-size: 12.5px;">
                         <i class="mdi mdi-printer" style="font-size: 15px; line-height: 1;"></i>
-                        <span>Cetak Struk</span>
+                        <span>Cetak Invoice</span>
                     </a>
                 </div>
             </div>

@@ -180,7 +180,7 @@
                                         </td>
                                         <td class="font-weight-600 text-dark">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
                                         <td class="text-center">
-                                            <a href="{{ route('orders.invoice', $order->id) }}" target="_blank" class="btn btn-inverse-primary btn-sm px-2 py-1" title="Cetak Struk">
+                                            <a href="{{ route('orders.invoice', $order->id) }}" target="_blank" class="btn btn-inverse-primary btn-sm px-2 py-1" title="Cetak Invoice">
                                                 <i class="mdi mdi-printer" style="font-size: 14px;"></i>
                                             </a>
                                         </td>
