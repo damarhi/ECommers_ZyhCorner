@@ -22,6 +22,7 @@ class Produk extends Model
             Cache::forget('produk_expired_sync_lock');
             foreach ([3, 4, 6, 8, 12] as $lim) {
                 Cache::forget("produk_best_sellers_{$lim}");
+                Cache::forget("produk_best_sellers_v2_{$lim}");
             }
         };
 
@@ -266,24 +267,23 @@ class Produk extends Model
     public static function getBestSellers(int $limit = 3)
     {
         $availableOrderSql = "CASE
-            WHEN LOWER(produks.product_status) = 'tersedia' THEN 1
-            WHEN produks.product_status IS NOT NULL AND produks.product_status != '' AND produks.product_status != '0' AND LOWER(produks.product_status) != 'habis' THEN 1
+            WHEN LOWER(produk.product_status) = 'tersedia' THEN 1
+            WHEN produk.product_status IS NOT NULL AND produk.product_status != '' AND produk.product_status != '0' AND LOWER(produk.product_status) != 'habis' THEN 1
             ELSE 0
         END DESC";
 
         $computeBestSellerIds = static function () use ($limit, $availableOrderSql): array {
             $orderedIds = DetailPesanan::query()
                 ->join('pesanan', 'pesanan.id', '=', 'detail_pesanan.order_id')
-                ->join('produks', 'produks.product_id', '=', 'detail_pesanan.product_id')
+                ->join('produk', 'produk.product_id', '=', 'detail_pesanan.product_id')
                 ->where('pesanan.payment_status', 'Paid')
                 ->where('pesanan.order_status', '!=', 'batal')
-                ->whereNull('produks.deleted_at')
                 ->where(function ($q) {
-                    $q->where('produks.product_type', 'showcase')
-                      ->orWhereNull('produks.product_type');
+                    $q->where('produk.product_type', 'showcase')
+                      ->orWhereNull('produk.product_type');
                 })
                 ->whereNotNull('detail_pesanan.product_id')
-                ->groupBy('detail_pesanan.product_id', 'produks.product_status')
+                ->groupBy('detail_pesanan.product_id', 'produk.product_status')
                 ->orderByRaw($availableOrderSql)
                 ->orderByRaw('SUM(detail_pesanan.quantity) DESC, MIN(detail_pesanan.id) ASC')
                 ->limit($limit)
