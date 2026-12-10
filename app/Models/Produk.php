@@ -265,12 +265,26 @@ class Produk extends Model
 
     public static function getBestSellers(int $limit = 3)
     {
-        $computeBestSellerIds = static function () use ($limit): array {
+        $availableOrderSql = "CASE
+            WHEN LOWER(produks.product_status) = 'tersedia' THEN 1
+            WHEN produks.product_status IS NOT NULL AND produks.product_status != '' AND produks.product_status != '0' AND LOWER(produks.product_status) != 'habis' THEN 1
+            ELSE 0
+        END DESC";
+
+        $computeBestSellerIds = static function () use ($limit, $availableOrderSql): array {
             $orderedIds = DetailPesanan::query()
                 ->join('pesanan', 'pesanan.id', '=', 'detail_pesanan.order_id')
+                ->join('produks', 'produks.product_id', '=', 'detail_pesanan.product_id')
                 ->where('pesanan.payment_status', 'Paid')
+                ->where('pesanan.order_status', '!=', 'batal')
+                ->whereNull('produks.deleted_at')
+                ->where(function ($q) {
+                    $q->where('produks.product_type', 'showcase')
+                      ->orWhereNull('produks.product_type');
+                })
                 ->whereNotNull('detail_pesanan.product_id')
-                ->groupBy('detail_pesanan.product_id')
+                ->groupBy('detail_pesanan.product_id', 'produks.product_status')
+                ->orderByRaw($availableOrderSql)
                 ->orderByRaw('SUM(detail_pesanan.quantity) DESC, MIN(detail_pesanan.id) ASC')
                 ->limit($limit)
                 ->pluck('detail_pesanan.product_id')
@@ -286,7 +300,8 @@ class Produk extends Model
                     $q->where('product_type', 'showcase')
                       ->orWhereNull('product_type');
                 })
-                ->orderBy('product_id', 'asc')
+                ->orderByRaw($availableOrderSql)
+                ->orderBy('product_id', 'desc')
                 ->limit($limit - count($orderedIds))
                 ->pluck('product_id')
                 ->map(fn ($id) => (int) $id)
@@ -295,7 +310,7 @@ class Produk extends Model
             return array_values(array_merge($orderedIds, $fallbackIds));
         };
 
-        $cacheKey = "produk_best_sellers_{$limit}";
+        $cacheKey = "produk_best_sellers_v2_{$limit}";
         $orderedIds = Cache::remember($cacheKey, 300, $computeBestSellerIds);
 
         if (!is_array($orderedIds)) {

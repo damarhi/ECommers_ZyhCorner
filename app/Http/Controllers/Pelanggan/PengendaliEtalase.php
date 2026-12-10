@@ -20,19 +20,33 @@ class PengendaliEtalase extends Controller
     {
         Produk::checkAndEmptyExpiredProducts();
 
+        $availableOrderSql = "CASE
+            WHEN LOWER(product_status) = 'tersedia' THEN 1
+            WHEN product_status IS NOT NULL AND product_status != '' AND product_status != '0' AND LOWER(product_status) != 'habis' THEN 1
+            ELSE 0
+        END DESC";
+
         $featuredProducts = Produk::with(['category', 'activeDiscount'])
             ->where(function($q) {
                 $q->where('product_type', 'showcase')
                   ->orWhereNull('product_type');
             })
             ->where('product_status', '!=', '0')
-            ->orderBy('product_id', 'asc')
+            ->orderByRaw($availableOrderSql)
+            ->orderBy('created_at', 'desc')
+            ->orderBy('product_id', 'desc')
             ->limit(4)
             ->get();
 
-        // Hot Deals: Real active discounted products from database
+        // Hot Deals: Real active discounted products from database (prioritize available stock)
         $hotDeals = Produk::with(['category', 'activeDiscount'])
+            ->where(function($q) {
+                $q->where('product_type', 'showcase')
+                  ->orWhereNull('product_type');
+            })
             ->whereHas('activeDiscount')
+            ->orderByRaw($availableOrderSql)
+            ->orderBy('product_id', 'desc')
             ->limit(3)
             ->get();
 
@@ -44,6 +58,8 @@ class PengendaliEtalase extends Controller
                     $q->where('product_type', 'showcase')
                       ->orWhereNull('product_type');
                 })
+                ->orderByRaw($availableOrderSql)
+                ->orderBy('product_id', 'desc')
                 ->limit(3 - $hotDeals->count())
                 ->get();
             $hotDeals = $hotDeals->concat($extra);
@@ -59,11 +75,7 @@ class PengendaliEtalase extends Controller
                 $q->where('product_type', 'showcase')
                   ->orWhereNull('product_type');
             })
-            ->orderByRaw("CASE
-                WHEN LOWER(product_status) = 'tersedia' THEN 1
-                WHEN product_status IS NOT NULL AND product_status != '' AND product_status != '0' AND LOWER(product_status) != 'habis' THEN 1
-                ELSE 0
-            END DESC")
+            ->orderByRaw($availableOrderSql)
             ->orderBy('product_id', 'desc')
             ->limit(3)
             ->get();
@@ -76,11 +88,7 @@ class PengendaliEtalase extends Controller
                     $q->where('product_type', 'showcase')
                       ->orWhereNull('product_type');
                 })
-                ->orderByRaw("CASE
-                    WHEN LOWER(product_status) = 'tersedia' THEN 1
-                    WHEN product_status IS NOT NULL AND product_status != '' AND product_status != '0' AND LOWER(product_status) != 'habis' THEN 1
-                    ELSE 0
-                END DESC")
+                ->orderByRaw($availableOrderSql)
                 ->orderBy('price', 'desc')
                 ->orderBy('product_id', 'desc')
                 ->limit(3 - $signatureProducts->count())
@@ -94,12 +102,16 @@ class PengendaliEtalase extends Controller
             ->orderBy('category_id', 'asc')
             ->limit(5)
             ->get();
+        $featuredIds = $featuredProducts->pluck('product_id')->toArray();
         $newestProducts = Produk::with(['category', 'activeDiscount'])
             ->where(function($q) {
                 $q->where('product_type', 'showcase')
                   ->orWhereNull('product_type');
             })
+            ->when(!empty($featuredIds), fn($q) => $q->whereNotIn('product_id', $featuredIds))
+            ->orderByRaw($availableOrderSql)
             ->orderBy('created_at', 'desc')
+            ->orderBy('product_id', 'desc')
             ->limit(4)
             ->get();
 

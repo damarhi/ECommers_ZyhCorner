@@ -149,9 +149,9 @@
             </div>
         </div>
 
-        <!-- Featured Products -->
+        <!-- Newest Products -->
         <div class="section-title">
-            Produk Unggulan
+            Produk Terbaru
             <div class="title-line">
                 <span></span><span></span><span></span>
             </div>
@@ -237,7 +237,7 @@
                 </div>
             @empty
                 <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: #666;">
-                    Belum ada produk unggulan yang tersedia saat ini.
+                    Belum ada produk terbaru yang tersedia saat ini.
                 </div>
             @endforelse
         </div>
@@ -583,10 +583,10 @@
             @endforelse
         </div>
 
-        <!-- Newest Products -->
+        <!-- Other Variants -->
         <div class="section-header">
             <div class="section-title-left" style="margin-bottom: 0;">
-                Produk Terbaru
+                Varian Lainnya
                 <div class="title-line" style="justify-content: flex-start;">
                     <span></span><span></span><span></span>
                 </div>
