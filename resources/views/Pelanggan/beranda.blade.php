@@ -116,8 +116,8 @@
                     <i class="fa-solid fa-truck-fast"></i>
                 </div>
                 <div class="feature-content">
-                    <h4>Gratis Ongkir</h4>
-                    <p>Gratis ongkir untuk semua pesanan Anda</p>
+                    <h4>Ambil di Toko Gratis</h4>
+                    <p>Bebas ongkir ambil langsung di outlet, atau kirim via kurir</p>
                 </div>
             </div>
             <div class="feature-item">
@@ -125,8 +125,8 @@
                     <i class="fa-solid fa-headset"></i>
                 </div>
                 <div class="feature-content">
-                    <h4>Layanan Pelanggan 24 Jam</h4>
-                    <p>Hubungi kami kapan saja</p>
+                    <h4>Layanan Pelanggan Cepat</h4>
+                    <p>Siap bantu pesanan &amp; kue kustom via WhatsApp</p>
                 </div>
             </div>
             <div class="feature-item">
