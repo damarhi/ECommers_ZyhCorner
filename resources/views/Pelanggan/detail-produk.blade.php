@@ -4,10 +4,8 @@
 
 @section('meta')
     @php
-        $ogPhoto = $product->product_image ? asset('storage/' . ltrim($product->product_image, '/')) : asset('image/logo.jpg');
-        if (isset($photos) && is_array($photos) && count($photos) > 0) {
-            $ogPhoto = reset($photos);
-        }
+        $ogRawPhoto = $product->photo_1 ?: ($product->photo_2 ?: ($product->photo_3 ?: $product->photo_4));
+        $ogPhoto = $ogRawPhoto ? asset('storage/' . ltrim($ogRawPhoto, '/')) : asset('image/logo.jpg');
         $ogUrl = route('product.detail', $product->product_id) . (request()->query('custom') == 1 ? '?custom=1' : '');
         $ogDesc = Str::limit(strip_tags((string) ($product->description ?? 'Pesan kue & pastry Zyh Corner')), 150);
     @endphp
@@ -15,6 +13,7 @@
     <meta property="og:title" content="{{ $product->product_name }} - {{ $storeSettings['store_name'] ?? 'Zyh Corner' }}">
     <meta property="og:description" content="{{ $ogDesc }}">
     <meta property="og:image" content="{{ $ogPhoto }}">
+    <meta property="og:image:secure_url" content="{{ $ogPhoto }}">
     <meta property="og:url" content="{{ $ogUrl }}">
 @endsection
 
