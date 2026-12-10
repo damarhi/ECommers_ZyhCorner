@@ -147,7 +147,8 @@ window.openProductModal = function(btn) {
                         const formattedPrice = new Intl.NumberFormat('id-ID').format(price);
                         const sName = window.storeName || "Zyh Corner";
                         const sPhone = window.storePhone || "628123456789";
-                        const message = encodeURIComponent("Halo " + sName + ", saya tertarik untuk memesan Custom Product: " + data.name + " (Harga: Rp. " + formattedPrice + ") sebanyak " + qty + " pcs. Mohon info lebih lanjut.");
+                        const detailUrl = data.id ? `${window.location.origin}/product/${data.id}?custom=1` : window.location.href;
+                        const message = encodeURIComponent("Halo " + sName + ", saya tertarik untuk memesan Custom Product: " + data.name + " (Harga: Rp. " + formattedPrice + ") sebanyak " + qty + " pcs.\nLink produk: " + detailUrl + "\nMohon info lebih lanjut.");
                         window.open("https://wa.me/" + sPhone + "?text=" + message, "_blank");
                     };
                 } else {
@@ -1958,7 +1959,8 @@ window.buyCustomNow = function() {
         const formattedPrice = new Intl.NumberFormat('id-ID').format(conf.productPrice);
         const sName = window.storeName || "Zyh Corner";
         const sPhone = window.storePhone || "628123456789";
-        const message = encodeURIComponent("Halo " + sName + ", saya tertarik untuk memesan Custom Product: " + conf.productName + " (Harga: Rp. " + formattedPrice + ") sebanyak " + qty + " pcs. Mohon info lebih lanjut.");
+        const detailUrl = conf.productUrl || window.location.href;
+        const message = encodeURIComponent("Halo " + sName + ", saya tertarik untuk memesan Custom Product: " + conf.productName + " (Harga: Rp. " + formattedPrice + ") sebanyak " + qty + " pcs.\nLink produk: " + detailUrl + "\nMohon info lebih lanjut.");
         window.open("https://wa.me/" + sPhone + "?text=" + message, "_blank", "noopener,noreferrer");
     }
 };

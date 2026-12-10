@@ -255,7 +255,8 @@
                 @php
                     $hasPriceRange = $product->max_price && $product->max_price > $product->price;
                     $storeName = $storeSettings['store_name'] ?? 'Zyh Corner';
-                    $message = urlencode("Halo " . $storeName . ", saya tertarik untuk memesan Custom Product: " . $product->product_name . " (Harga: Rp. " . number_format($product->price, 0, ',', '.') . ($hasPriceRange ? " - Rp. " . number_format($product->max_price, 0, ',', '.') : "") . "). Mohon info lebih lanjut.");
+                    $customDetailUrl = route('product.detail', $product->product_id) . '?custom=1';
+                    $message = urlencode("Halo " . $storeName . ", saya tertarik untuk memesan Custom Product: " . $product->product_name . " (Harga: Rp. " . number_format($product->price, 0, ',', '.') . ($hasPriceRange ? " - Rp. " . number_format($product->max_price, 0, ',', '.') : "") . ").\nLink produk: " . $customDetailUrl . "\nMohon info lebih lanjut.");
                     $waUrl = "https://wa.me/" . ($storeSettings['wa_number'] ?? \App\Models\PengaturanToko::getWaNumber()) . "?text=" . $message;
                 @endphp
                 <div class="product-card shop-product-col {{ $product->is_out_of_stock ? 'is-out-of-stock' : '' }} {{ $product->is_signature ? 'is-signature' : '' }}" style="cursor: pointer;"

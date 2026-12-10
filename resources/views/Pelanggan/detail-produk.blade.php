@@ -2,6 +2,22 @@
 
 @section('title', $product->product_name . ' - Zyh Corner')
 
+@section('meta')
+    @php
+        $ogPhoto = $product->product_image ? asset('storage/' . ltrim($product->product_image, '/')) : asset('image/logo.jpg');
+        if (isset($photos) && is_array($photos) && count($photos) > 0) {
+            $ogPhoto = reset($photos);
+        }
+        $ogUrl = route('product.detail', $product->product_id) . (request()->query('custom') == 1 ? '?custom=1' : '');
+        $ogDesc = Str::limit(strip_tags((string) ($product->description ?? 'Pesan kue & pastry Zyh Corner')), 150);
+    @endphp
+    <meta property="og:type" content="product">
+    <meta property="og:title" content="{{ $product->product_name }} - {{ $storeSettings['store_name'] ?? 'Zyh Corner' }}">
+    <meta property="og:description" content="{{ $ogDesc }}">
+    <meta property="og:image" content="{{ $ogPhoto }}">
+    <meta property="og:url" content="{{ $ogUrl }}">
+@endsection
+
 @section('breadcrumb')
     @if (request()->query('custom') == 1)
         <a href="{{ route('custom-products') }}">Produk Kustom</a>
@@ -344,7 +360,8 @@
                                 @if ($isCustomRelated)
                                     @php
                                         $storeName = $storeSettings['store_name'] ?? 'Zyh Corner';
-                                        $rpMessage = urlencode("Halo " . $storeName . ", saya tertarik untuk memesan Custom Product: " . $rp->product_name . " (Harga: Rp. " . number_format($rp->has_discount ? $rp->discounted_price : $rp->price, 0, ',', '.') . "). Mohon info lebih lanjut.");
+                                        $rpDetailUrl = route('product.detail', $rp->product_id) . '?custom=1';
+                                        $rpMessage = urlencode("Halo " . $storeName . ", saya tertarik untuk memesan Custom Product: " . $rp->product_name . " (Harga: Rp. " . number_format($rp->has_discount ? $rp->discounted_price : $rp->price, 0, ',', '.') . ").\nLink produk: " . $rpDetailUrl . "\nMohon info lebih lanjut.");
                                         $rpWaUrl = "https://wa.me/" . ($storeSettings['wa_number'] ?? \App\Models\PengaturanToko::getWaNumber()) . "?text=" . $rpMessage;
                                     @endphp
                                     <a href="{{ $rpWaUrl }}" target="_blank" class="cart-btn" style="background-color: #25d366; color: white;" title="Pesan via WhatsApp" onclick="event.stopPropagation();">
@@ -392,6 +409,7 @@
             productStock: {{ (int) $product->stock }},
             bisaCustomTeks: {{ $product->allows_custom_text ? 'true' : 'false' }},
             productImg: @json(reset($photos) ?: asset('image/logo_circle.png')),
+            productUrl: @json(route('product.detail', $product->product_id) . '?custom=1'),
             checkoutRoute: @json(route('checkout')),
             cartRoute: @json(route('userChart')),
             loginRoute: @json(route('login'))
