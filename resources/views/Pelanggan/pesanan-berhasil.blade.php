@@ -56,10 +56,10 @@
                         <span class="info-label">Alamat:</span>
                         <span class="info-value text-muted">{{ $order->shipping_address ?: 'Alamat belum diatur' }}</span>
                     </div>
-                    @if($order->order_notes)
+                    @if($order->clean_notes !== '')
                     <div class="info-row info-row-block-mobile">
                         <span class="info-label">Catatan:</span>
-                        <span class="info-value text-italic text-muted">"{{ $order->order_notes }}"</span>
+                        <span class="info-value text-italic text-muted">"{{ $order->clean_notes }}"</span>
                     </div>
                     @endif
                     <div class="info-row">

@@ -1,4 +1,22 @@
 window.currentShippingCost = 0;
+window.deliveryEstimateInfo = null;
+
+    function calculateHaversineKm(lat1, lng1, lat2, lng2) {
+        const toRad = (deg) => (deg * Math.PI) / 180;
+        const R = 6371;
+        const dLat = toRad(lat2 - lat1);
+        const dLng = toRad(lng2 - lng1);
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                  Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function estimateDeliveryFeeByDistance(km) {
+        if (km <= 2) return 8000;
+        const raw = 8000 + ((km - 2) * 2500);
+        return Math.ceil(raw / 1000) * 1000;
+    }
 
     window.selectShippingOption = function(cardEl) {
         if (!cardEl || cardEl.classList.contains('disabled')) return;
@@ -6,10 +24,17 @@ window.currentShippingCost = 0;
         cardEl.classList.add('active');
         const radio = cardEl.querySelector('input[type="radio"]');
         if (radio) radio.checked = true;
-        
-        const costAttr = cardEl.getAttribute('data-cost');
-        const cost = costAttr !== null ? parseInt(costAttr, 10) : 0;
-        window.currentShippingCost = isNaN(cost) ? 0 : cost;
+
+        const isDelivery = (cardEl.getAttribute('data-service') || '').toLowerCase() === 'delivery';
+        const noticeEl = document.getElementById('deliveryNoticeBanner');
+        if (noticeEl) {
+            noticeEl.style.display = isDelivery ? 'block' : 'none';
+        }
+
+        window.currentShippingCost = 0;
+        if (isDelivery && typeof window.refreshShippingRates === 'function') {
+            window.refreshShippingRates(true);
+        }
         window.updateOrderTotalsWithShipping();
     };
 
@@ -54,14 +79,43 @@ window.currentShippingCost = 0;
             subtotalEl.textContent = 'Rp. ' + new Intl.NumberFormat('id-ID').format(subtotalVal);
         }
         
-        const cost = window.currentShippingCost !== undefined ? window.currentShippingCost : 0;
+        const selectedShipping = document.querySelector('input[name="shippingGroup"]:checked')?.value || 'Pick Up';
+        const isDeliverySelected = selectedShipping.toLowerCase() === 'delivery';
+        const noticeEl = document.getElementById('deliveryNoticeBanner');
+        if (noticeEl) {
+            noticeEl.style.setProperty('display', isDeliverySelected ? 'block' : 'none', 'important');
+        }
+        const cost = 0;
         if (shippingEl) {
-            if (cost === 0) {
-                shippingEl.className = 'value free-badge';
-                shippingEl.textContent = 'Gratis';
-            } else {
+            if (isDeliverySelected) {
                 shippingEl.className = 'value';
-                shippingEl.textContent = 'Rp. ' + new Intl.NumberFormat('id-ID').format(cost);
+                shippingEl.style.color = '#b45309';
+                shippingEl.style.fontWeight = '600';
+                shippingEl.textContent = 'Bayar ke kurir';
+            } else {
+                shippingEl.className = 'value free-badge';
+                shippingEl.style.color = '';
+                shippingEl.style.fontWeight = '';
+                shippingEl.textContent = 'Gratis';
+            }
+        }
+
+        const deliveryEstRowEl = document.getElementById('summaryDeliveryEstRow');
+        const deliveryEstLabelEl = document.getElementById('summaryDeliveryEstLabel');
+        const deliveryEstEl = document.getElementById('summaryDeliveryEst');
+        if (deliveryEstRowEl && deliveryEstLabelEl && deliveryEstEl) {
+            if (isDeliverySelected) {
+                deliveryEstRowEl.style.display = 'flex';
+                if (window.deliveryEstimateInfo) {
+                    const kmText = window.deliveryEstimateInfo.km.toFixed(1).replace('.', ',');
+                    deliveryEstLabelEl.textContent = `Perkiraan Ongkir Kurir (~${kmText} km)`;
+                    deliveryEstEl.textContent = '~Rp. ' + new Intl.NumberFormat('id-ID').format(window.deliveryEstimateInfo.fee);
+                } else {
+                    deliveryEstLabelEl.textContent = 'Perkiraan Ongkir Kurir';
+                    deliveryEstEl.textContent = 'Pilih titik peta';
+                }
+            } else {
+                deliveryEstRowEl.style.display = 'none';
             }
         }
 
@@ -110,20 +164,22 @@ window.currentShippingCost = 0;
     };
 
     window.refreshShippingRates = function(silent) {
-        const btn = document.getElementById('btnRefreshShipping');
-        const icon = document.getElementById('refreshShippingIcon');
-        const text = document.getElementById('refreshShippingText');
-        const areaIdEl = document.getElementById('destinationAreaId');
-        const areaInput = document.getElementById('areaSearchInput');
+        const latEl = document.getElementById('latitude');
+        const lngEl = document.getElementById('longitude');
+        const destLat = latEl && latEl.value ? parseFloat(latEl.value) : null;
+        const destLng = lngEl && lngEl.value ? parseFloat(lngEl.value) : null;
+        const costDeliveryEl = document.getElementById('costDelivery');
 
-        const destinationAreaId = areaIdEl ? areaIdEl.value.trim() : '';
-        const destinationAreaName = areaInput ? areaInput.value.trim() : '';
-
-        if (!silent && !destinationAreaId && !destinationAreaName) {
-            if (typeof Swal !== 'undefined') {
+        if (destLat === null || isNaN(destLat) || destLng === null || isNaN(destLng)) {
+            window.deliveryEstimateInfo = null;
+            if (costDeliveryEl) {
+                costDeliveryEl.textContent = 'Pilih titik peta';
+            }
+            window.updateOrderTotalsWithShipping();
+            if (!silent && typeof Swal !== 'undefined') {
                 Swal.fire({
-                    title: 'Pilih Wilayah Terlebih Dahulu',
-                    text: 'Silakan isi kelurahan atau kecamatan tujuan pada Langkah 1 terlebih dahulu untuk mengecek tarif ongkir.',
+                    title: 'Pilih Titik Lokasi di Peta',
+                    text: 'Silakan tentukan titik lokasi pengiriman pada peta di Langkah 1 untuk menghitung perkiraan jarak dan ongkos kirim Delivery.',
                     icon: 'info',
                     confirmButtonColor: '#00b207'
                 });
@@ -131,116 +187,59 @@ window.currentShippingCost = 0;
             return;
         }
 
-        if (btn) btn.disabled = true;
-        if (icon) icon.className = 'fa-solid fa-spinner fa-spin';
-        if (text) text.textContent = 'Memuat...';
+        const storeLat = Number(window.checkoutConfig?.storeLat ?? 0.40384);
+        const storeLng = Number(window.checkoutConfig?.storeLng ?? 101.85588);
 
-        let localCart = JSON.parse(localStorage.getItem('zyh_cart')) || [];
-        const itemsPayload = localCart.map(item => ({
-            name: item.name,
-            value: item.price,
-            weight: 1000,
-            quantity: item.qty || 1
-        }));
+        if (costDeliveryEl) {
+            costDeliveryEl.textContent = 'Menghitung...';
+        }
 
-        const latEl = document.getElementById('latitude');
-        const lngEl = document.getElementById('longitude');
-        const destLat = latEl && latEl.value ? parseFloat(latEl.value) : null;
-        const destLng = lngEl && lngEl.value ? parseFloat(lngEl.value) : null;
+        const applyDistanceResult = (km) => {
+            const fee = estimateDeliveryFeeByDistance(km);
+            window.deliveryEstimateInfo = { km, fee };
+            window.currentShippingCost = 0;
 
-        fetch(window.checkoutConfig.biteshipRatesRoute || '/biteship/rates', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': window.checkoutConfig.csrfToken
-            },
-            body: JSON.stringify({
-                destination_area_id: destinationAreaId,
-                destination_area_name: destinationAreaName,
-                latitude: (destLat !== null && !isNaN(destLat)) ? destLat : null,
-                longitude: (destLng !== null && !isNaN(destLng)) ? destLng : null,
-                items: itemsPayload
-            })
-        })
-        .then(res => res.json())
-        .then(data => {
-            if (btn) btn.disabled = false;
-            if (icon) icon.className = 'fa-solid fa-arrows-rotate';
-            if (text) text.textContent = 'Cek Ongkir';
-
-            if (data && data.success && data.couriers) {
-                const couriers = data.couriers;
-                const formatRupiah = (num) => 'Rp. ' + new Intl.NumberFormat('id-ID').format(num);
-
-                const courierCards = [
-                    { service: 'J&T', card: document.querySelector('.shipping-card-option[data-service="J&T"]'), costEl: document.getElementById('costJnt') },
-                    { service: 'JNE', card: document.querySelector('.shipping-card-option[data-service="JNE"]'), costEl: document.getElementById('costJne') },
-                    { service: 'SiCepat', card: document.querySelector('.shipping-card-option[data-service="SiCepat"]'), costEl: document.getElementById('costSicepat') },
-                    { service: 'Maxim', card: document.querySelector('.shipping-card-option[data-service="Maxim"]'), costEl: document.getElementById('costMaxim') }
-                ];
-
-                courierCards.forEach(({ service, card, costEl }) => {
-                    if (!card) return;
-                    const radio = card.querySelector('input[type="radio"]');
-                    if (couriers[service] !== undefined) {
-                        card.classList.remove('disabled');
-                        card.style.opacity = '';
-                        card.style.pointerEvents = '';
-                        card.setAttribute('data-cost', couriers[service]);
-                        if (radio) radio.disabled = false;
-                        if (costEl) costEl.textContent = formatRupiah(couriers[service]);
-                    } else {
-                        card.classList.add('disabled');
-                        card.classList.remove('active');
-                        card.style.opacity = '0.5';
-                        card.style.pointerEvents = 'none';
-                        card.setAttribute('data-cost', '');
-                        if (radio) {
-                            radio.disabled = true;
-                            radio.checked = false;
-                        }
-                        if (costEl) costEl.textContent = 'Tidak tersedia';
-                    }
-                });
-
-                // Recalculate currently active shipping option, or fallback to first available
-                let activeCard = document.querySelector('.shipping-card-option.active:not(.disabled)');
-                if (!activeCard) {
-                    activeCard = document.querySelector('.shipping-card-option:not(.disabled)');
-                    if (activeCard) {
-                        window.selectShippingOption(activeCard);
-                        return;
-                    }
-                }
-                if (activeCard) {
-                    const costAttr = activeCard.getAttribute('data-cost');
-                    const cost = costAttr !== null && costAttr !== '' ? parseInt(costAttr, 10) : 0;
-                    window.currentShippingCost = isNaN(cost) ? 0 : cost;
-                    window.updateOrderTotalsWithShipping();
-                }
-
-                if (!silent && typeof Swal !== 'undefined') {
-                    const Toast = Swal.mixin({
-                        toast: true,
-                        position: 'top-end',
-                        showConfirmButton: false,
-                        timer: 2500,
-                        timerProgressBar: true
-                    });
-                    Toast.fire({
-                        icon: 'success',
-                        title: 'Tarif ongkir berhasil diperbarui'
-                    });
-                }
+            if (costDeliveryEl) {
+                const kmText = km.toFixed(1).replace('.', ',');
+                costDeliveryEl.textContent = `${kmText} km`;
             }
-        })
-        .catch(err => {
-            console.error('Failed to refresh shipping rates:', err);
-            if (btn) btn.disabled = false;
-            if (icon) icon.className = 'fa-solid fa-arrows-rotate';
-            if (text) text.textContent = 'Cek Ongkir';
-        });
+
+            window.updateOrderTotalsWithShipping();
+
+            if (!silent && typeof Swal !== 'undefined') {
+                const Toast = Swal.mixin({
+                    toast: true,
+                    position: 'top-end',
+                    showConfirmButton: false,
+                    timer: 2500,
+                    timerProgressBar: true
+                });
+                Toast.fire({
+                    icon: 'success',
+                    title: 'Perkiraan jarak rute & ongkir Delivery diperbarui'
+                });
+            }
+        };
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
+        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${storeLng},${storeLat};${destLng},${destLat}?overview=false`;
+
+        fetch(osrmUrl, { signal: controller.signal })
+            .then(res => res.json())
+            .then(data => {
+                clearTimeout(timeoutId);
+                const meters = data?.routes?.[0]?.distance;
+                if (typeof meters === 'number' && meters >= 0) {
+                    applyDistanceResult(meters / 1000);
+                } else {
+                    applyDistanceResult(calculateHaversineKm(storeLat, storeLng, destLat, destLng));
+                }
+            })
+            .catch(() => {
+                clearTimeout(timeoutId);
+                applyDistanceResult(calculateHaversineKm(storeLat, storeLng, destLat, destLng));
+            });
     };
     window.toggleAddressLabel = function(chk) {
         const wrapper = document.getElementById('addressLabelWrapper');
@@ -718,9 +717,25 @@ window.currentShippingCost = 0;
     };
 
     document.addEventListener('DOMContentLoaded', function() {
-        const destinationAreaId = document.getElementById('destinationAreaId')?.value;
-        const destinationAreaName = document.getElementById('areaSearchInput')?.value;
-        if (destinationAreaId || destinationAreaName) {
+        const latEl = document.getElementById('latitude');
+        const lngEl = document.getElementById('longitude');
+        if (latEl) latEl.addEventListener('change', () => window.refreshShippingRates(true));
+        if (lngEl) lngEl.addEventListener('change', () => window.refreshShippingRates(true));
+
+        document.querySelectorAll('input[name="shippingGroup"]').forEach(radio => {
+            radio.addEventListener('change', function() {
+                const card = this.closest('.shipping-card-option');
+                if (card) window.selectShippingOption(card);
+            });
+        });
+
+        const checkedShipping = document.querySelector('input[name="shippingGroup"]:checked');
+        if (checkedShipping) {
+            const card = checkedShipping.closest('.shipping-card-option');
+            if (card) window.selectShippingOption(card);
+        }
+
+        if ((latEl && latEl.value) && (lngEl && lngEl.value)) {
             if (typeof window.refreshShippingRates === 'function') {
                 window.refreshShippingRates(true);
             }

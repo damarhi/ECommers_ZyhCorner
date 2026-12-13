@@ -2309,19 +2309,19 @@ window.initCheckoutMap = function() {
     // Dragend event on marker
     checkoutMarker.on('dragend', function (e) {
         let latlng = checkoutMarker.getLatLng();
-        window.updateCoordsInputs(latlng.lat, latlng.lng);
+        window.updateCoordsInputs(latlng.lat, latlng.lng, true);
     });
 
     // Click event on map
     checkoutMap.on('click', function (e) {
         let latlng = e.latlng;
         checkoutMarker.setLatLng(latlng);
-        window.updateCoordsInputs(latlng.lat, latlng.lng);
+        window.updateCoordsInputs(latlng.lat, latlng.lng, true);
     });
 };
 
 let reverseGeocodeTimer = null;
-window.reverseGeocodeCoords = function(lat, lng) {
+window.reverseGeocodeCoords = function(lat, lng, forceUpdate = false) {
     clearTimeout(reverseGeocodeTimer);
     reverseGeocodeTimer = setTimeout(function() {
         const displayEl = document.getElementById('coordsDisplay');
@@ -2349,9 +2349,10 @@ window.reverseGeocodeCoords = function(lat, lng) {
             const addr = data.address;
             const road = addr.road || addr.highway || addr.pedestrian || '';
             const place = data.name && data.name !== road ? data.name : '';
-            const sub = addr.suburb || addr.village || addr.neighbourhood || '';
-            const district = addr.district || addr.city_district || '';
-            const city = addr.city || addr.town || addr.county || '';
+            const sub = addr.suburb || addr.village || addr.neighbourhood || addr.hamlet || '';
+            const district = addr.city_district || addr.district || addr.subdistrict || addr.municipality || '';
+            const city = addr.city || addr.town || addr.county || addr.regency || '';
+            const province = addr.state || '';
             const postcode = addr.postcode || '';
 
             const labelParts = [place, road, sub].filter(Boolean);
@@ -2361,34 +2362,43 @@ window.reverseGeocodeCoords = function(lat, lng) {
                 displayEl.innerHTML = `📍 <strong>${friendlyName || 'Lokasi Terpilih'}</strong> (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
             }
 
-            // Autofill street address if empty or dummy
+            // Autofill street address when empty/dummy or when user explicitly updates via GPS/map
             if (streetEl) {
                 const currentVal = streetEl.value.trim();
                 const isDummy = !currentVal || /^(sdasd|asdasd|tes|test|xxx|dummy|[a-z]{1,6})$/i.test(currentVal);
-                if (isDummy) {
+                if (forceUpdate || isDummy) {
                     const streetParts = [place, road, sub].filter(Boolean);
-                    if (streetParts.length > 0) {
-                        streetEl.value = streetParts.join(', ');
-                    } else if (data.display_name) {
-                        streetEl.value = data.display_name;
+                    const nextStreet = streetParts.length > 0 ? streetParts.join(', ') : (data.display_name || '');
+                    if (nextStreet) {
+                        streetEl.value = nextStreet;
+                        streetEl.dispatchEvent(new Event('input', { bubbles: true }));
                     }
-                    streetEl.dispatchEvent(new Event('input', { bubbles: true }));
                 }
             }
 
-            // Autofill postal code if empty
-            if (postalEl && !postalEl.value.trim() && postcode) {
+            // Autofill postal code when empty or forced
+            if (postalEl && postcode && (forceUpdate || !postalEl.value.trim())) {
                 postalEl.value = postcode;
                 postalEl.dispatchEvent(new Event('input', { bubbles: true }));
             }
 
-            // Autofill area name if empty
-            if (areaEl && !areaEl.value.trim()) {
-                const areaParts = [sub, district, city].filter(Boolean);
+            // Autofill area name (kelurahan/kecamatan/kota) when empty or forced
+            if (areaEl && (forceUpdate || !areaEl.value.trim())) {
+                const areaParts = [...new Set([sub, district, city, province].filter(Boolean))];
                 if (areaParts.length > 0) {
                     areaEl.value = areaParts.join(', ');
-                    areaEl.dispatchEvent(new Event('input', { bubbles: true }));
+                    const areaIdEl = document.getElementById('destinationAreaId');
+                    if (areaIdEl && forceUpdate) {
+                        areaIdEl.value = '';
+                    }
+                    areaEl.dispatchEvent(new Event('change', { bubbles: true }));
                 }
+            }
+
+            if (typeof window.updateSummaryPreview === 'function') {
+                const recipientNameEl = document.getElementById('recipientName');
+                const previewTitle = (recipientNameEl && recipientNameEl.value.trim()) ? recipientNameEl.value.trim() : (friendlyName || 'Alamat Pengiriman');
+                window.updateSummaryPreview(previewTitle, streetEl ? streetEl.value.trim() : friendlyName, true);
             }
         })
         .catch(err => {
@@ -2400,20 +2410,26 @@ window.reverseGeocodeCoords = function(lat, lng) {
     }, 350);
 };
 
-window.updateCoordsInputs = function(lat, lng) {
+window.updateCoordsInputs = function(lat, lng, forceUpdate = false) {
     const latEl = document.getElementById('latitude');
     const lngEl = document.getElementById('longitude');
     const displayEl = document.getElementById('coordsDisplay');
     const sumGps = document.getElementById('summaryGpsBadge');
-    if (latEl) latEl.value = lat;
-    if (lngEl) lngEl.value = lng;
+    if (latEl) {
+        latEl.value = lat;
+        latEl.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    if (lngEl) {
+        lngEl.value = lng;
+        lngEl.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     if (displayEl) {
         displayEl.innerHTML = `Titik koordinat terpilih: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
     }
     if (sumGps) {
         sumGps.style.display = 'inline-flex';
     }
-    window.reverseGeocodeCoords(lat, lng);
+    window.reverseGeocodeCoords(lat, lng, forceUpdate);
 };
 
 // ==========================================================================
@@ -2513,7 +2529,7 @@ window.selectCheckoutMapSearchResult = function(lat, lon, title) {
     if (checkoutMap && checkoutMarker) {
         checkoutMap.flyTo([lat, lon], 17);
         checkoutMarker.setLatLng([lat, lon]);
-        window.updateCoordsInputs(lat, lon);
+        window.updateCoordsInputs(lat, lon, true);
     }
 
     const inputEl = document.getElementById('checkoutMapSearchInput');
@@ -2562,7 +2578,7 @@ window.locateUserPositionCheckout = function() {
             if (checkoutMap && checkoutMarker) {
                 checkoutMap.flyTo([lat, lng], 17);
                 checkoutMarker.setLatLng([lat, lng]);
-                window.updateCoordsInputs(lat, lng);
+                window.updateCoordsInputs(lat, lng, true);
             }
         },
         function(error) {

@@ -219,15 +219,15 @@ class PengendaliKeranjangPembelian extends Controller
         $address = $request->input('address');
         $notes = $request->input('notes');
         $paymentMethod = trim((string) $request->input('payment_method', 'COD'));
-        $shippingMethod = trim((string) $request->input('shipping_method', 'Maxim'));
+        $shippingMethod = trim((string) $request->input('shipping_method', 'Pick Up'));
         $recipientName = $request->input('recipient_name');
         $recipientPhone = $request->input('recipient_phone');
         $postalCode = $request->input('postal_code');
-        $shippingCost = max(0, (int) round((float) $request->input('shipping_cost', 0)));
+        $shippingCost = 0;
 
-        // Enforce authoritative server-side shipping rates for Pick Up and BiteShip-managed couriers
+        // Enforce authoritative server-side shipping rates (Pick Up & Delivery both keep order shipping_cost = 0)
         $shippingLower = strtolower($shippingMethod);
-        if (str_contains($shippingLower, 'pick up') || str_contains($shippingLower, 'pickup') || str_contains($shippingLower, 'ambil')) {
+        if (str_contains($shippingLower, 'pick up') || str_contains($shippingLower, 'pickup') || str_contains($shippingLower, 'ambil') || $shippingLower === 'delivery') {
             $shippingCost = 0;
         } elseif (in_array($shippingMethod, ['J&T', 'JNE', 'SiCepat', 'Maxim'], true)) {
             $destinationAreaId = trim((string) $request->input('destination_area_id', ''));

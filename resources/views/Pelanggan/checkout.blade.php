@@ -222,73 +222,48 @@
                             <p class="checkout-section-subtitle">Pilih kurir pengantaran pesanan atau ambil langsung di outlet</p>
                         </div>
                     </div>
-                    <button type="button" class="btn-refresh-shipping" id="btnRefreshShipping" onclick="refreshShippingRates()" title="Cek & perbarui tarif ongkir berdasarkan wilayah tujuan">
-                        <i class="fa-solid fa-arrows-rotate" id="refreshShippingIcon"></i>
-                        <span id="refreshShippingText">Cek Ongkir</span>
+                    <button type="button" class="btn-refresh-shipping" id="btnRefreshShipping" onclick="refreshShippingRates()" title="Hitung perkiraan ongkos kirim berdasarkan jarak koordinat lokasi tujuan">
+                        <i class="fa-solid fa-location-crosshairs" id="refreshShippingIcon"></i>
+                        <span id="refreshShippingText">Hitung Jarak</span>
                     </button>
                 </div>
 
                 <div id="shippingRatesContainer">
-                    <div class="shipping-grid">
-                        <!-- J&T -->
-                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="" data-service="J&T">
-                            <input type="radio" name="shippingGroup" value="J&T">
-                            <div class="shipping-card-content-simple">
-                                <span class="shipping-courier-logo" style="background: #fef2f2; color: #dc2626; display: inline-flex; align-items: center; justify-content: center;">
-                                    <i class="fa-solid fa-box"></i>
+                    <div class="shipping-grid" style="grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px;">
+                        <!-- Pick-Up di Toko ZyhCorner -->
+                        <label class="shipping-card-option active" onclick="selectShippingOption(this)" data-cost="0" data-service="Pick Up" style="box-sizing: border-box; max-width: 100%; width: 100%; min-width: 0;">
+                            <input type="radio" name="shippingGroup" value="Pick Up" checked>
+                            <div class="shipping-card-content-simple" style="width: auto; flex: 1; min-width: 0; gap: 10px; align-items: center;">
+                                <span class="shipping-courier-logo store-logo" style="flex-shrink: 0;">
+                                    <img src="{{ asset('image/logo_circle.png') }}" alt="Pick-Up di Toko ZyhCorner" />
                                 </span>
-                                <span class="shipping-name">J&amp;T Express</span>
-                                <span class="shipping-cost-tag" id="costJnt">Cek ongkir...</span>
+                                <span class="shipping-name" style="flex: 1; min-width: 0; white-space: normal; line-height: 1.3;">Pick-Up di Toko ZyhCorner</span>
+                                <span class="shipping-badge free" style="flex-shrink: 0; white-space: nowrap; margin-left: auto;">Gratis</span>
                             </div>
                         </label>
 
-                        <!-- JNE -->
-                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="" data-service="JNE">
-                            <input type="radio" name="shippingGroup" value="JNE">
-                            <div class="shipping-card-content-simple">
-                                <span class="shipping-courier-logo" style="background: #eff6ff; color: #1d4ed8; display: inline-flex; align-items: center; justify-content: center;">
-                                    <i class="fa-solid fa-truck-fast"></i>
+                        <!-- Delivery -->
+                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="0" data-service="Delivery" style="box-sizing: border-box; max-width: 100%; width: 100%; min-width: 0;">
+                            <input type="radio" name="shippingGroup" value="Delivery">
+                            <div class="shipping-card-content-simple" style="width: auto; flex: 1; min-width: 0; gap: 10px; align-items: center;">
+                                <span class="shipping-courier-logo" style="background: #ecfdf5; color: #059669; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                    <i class="fa-solid fa-motorcycle"></i>
                                 </span>
-                                <span class="shipping-name">JNE</span>
-                                <span class="shipping-cost-tag" id="costJne">Cek ongkir...</span>
+                                <span class="shipping-name" style="flex: 1; min-width: 0; white-space: normal; line-height: 1.3;">Delivery</span>
+                                <span class="shipping-cost-tag" id="costDelivery" style="background: #fef3c7 !important; color: #92400e !important; border-color: #fde68a !important; white-space: nowrap; flex-shrink: 0; margin-left: auto;">Pilih titik peta</span>
                             </div>
                         </label>
+                    </div>
 
-                        <!-- SiCepat -->
-                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="" data-service="SiCepat">
-                            <input type="radio" name="shippingGroup" value="SiCepat">
-                            <div class="shipping-card-content-simple">
-                                <span class="shipping-courier-logo" style="background: #fef2f2; color: #b91c1c; display: inline-flex; align-items: center; justify-content: center;">
-                                    <i class="fa-solid fa-bolt"></i>
-                                </span>
-                                <span class="shipping-name">SiCepat</span>
-                                <span class="shipping-cost-tag" id="costSicepat">Cek ongkir...</span>
+                    <!-- Delivery Notice Banner -->
+                    <div id="deliveryNoticeBanner" style="display: none; margin-top: 12px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 12px 14px; font-size: 12.5px; color: #78350f; line-height: 1.55;">
+                        <div style="display: flex; align-items: flex-start; gap: 10px;">
+                            <i class="fa-solid fa-circle-info" style="color: #d97706; margin-top: 3px; flex-shrink: 0;"></i>
+                            <div>
+                                <strong style="color: #92400e;">Biaya Pengiriman Dibayar ke Kurir:</strong>
+                                Biaya pengiriman <strong>Delivery</strong> ditanggung oleh pelanggan dan <strong>dibayarkan langsung kepada kurir saat pesanan tiba</strong> di alamat tujuan.
                             </div>
-                        </label>
-
-                        <!-- Maxim -->
-                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="" data-service="Maxim">
-                            <input type="radio" name="shippingGroup" value="Maxim">
-                            <div class="shipping-card-content-simple">
-                                <span class="shipping-courier-logo">
-                                    <img src="{{ asset('image/couriers/maxim.svg') }}" alt="Maxim" />
-                                </span>
-                                <span class="shipping-name">Maxim</span>
-                                <span class="shipping-cost-tag" id="costMaxim">Cek ongkir...</span>
-                            </div>
-                        </label>
-
-                        <!-- Pick Up di Tempat -->
-                        <label class="shipping-card-option" onclick="selectShippingOption(this)" data-cost="0" data-service="Pick Up">
-                            <input type="radio" name="shippingGroup" value="Pick Up">
-                            <div class="shipping-card-content-simple">
-                                <span class="shipping-courier-logo store-logo">
-                                    <img src="{{ asset('image/logo_circle.png') }}" alt="Ambil Sendiri" />
-                                </span>
-                                <span class="shipping-name">Ambil Sendiri di Toko</span>
-                                <span class="shipping-badge free">Gratis</span>
-                            </div>
-                        </label>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -387,7 +362,7 @@
                                         <div class="payment-subtitle">Scan QRIS (Biaya admin 0,7%)</div>
                                     </div>
                                     <div class="payment-logos-preview">
-                                        <span class="bank-pill qris">QRIS</span>
+                                        <span class="bank-pill">QRIS</span>
                                     </div>
                                 </label>
                             </div>
@@ -420,7 +395,11 @@
                     </div>
                     <div class="summary-total-row">
                         <span class="label">Biaya Pengiriman</span>
-                        <span class="value" id="summaryShipping">Rp. 0</span>
+                        <span class="value free-badge" id="summaryShipping">Gratis</span>
+                    </div>
+                    <div class="summary-total-row" id="summaryDeliveryEstRow" style="display: none; font-size: 12.5px; color: #64748b;">
+                        <span class="label" id="summaryDeliveryEstLabel">Perkiraan Ongkir Kurir</span>
+                        <span class="value" id="summaryDeliveryEst" style="font-weight: 600; color: #b45309;">-</span>
                     </div>
                     <div class="summary-total-row" id="summaryAdminFeeRow">
                         <span class="label" id="summaryAdminFeeLabel">Biaya Admin</span>
@@ -456,6 +435,8 @@
         orderSuccessRoute: "{{ route('order.success') }}",
         biteshipRatesRoute: "{{ route('biteship.rates') }}",
         biteshipAreasRoute: "{{ route('biteship.areas') }}",
+        storeLat: {{ (float) config('services.biteship.origin_latitude', 0.40384) }},
+        storeLng: {{ (float) config('services.biteship.origin_longitude', 101.85588) }},
         defaultUserName: "{{ Auth::user()->name ?? '' }}",
         defaultUserPhone: "{{ Auth::user()->phone_number ?? '' }}",
         customTextProductIds: @json($customTextProductIds ?? []),
