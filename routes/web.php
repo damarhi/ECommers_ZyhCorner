@@ -14,6 +14,7 @@ use App\Http\Controllers\Pelanggan\PengendaliPengaturanPelanggan;
 use App\Http\Controllers\Pelanggan\PengendaliAlamatPelanggan;
 // Admin Controllers
 use App\Http\Controllers\Admin\PengendaliDasborAdmin;
+use App\Http\Controllers\Admin\PengendaliInformasiToko;
 use App\Http\Controllers\Admin\PengendaliPengaturanAdmin;
 use App\Http\Controllers\Admin\PengendaliSpanduk;
 use App\Http\Controllers\Admin\PengendaliBuktiBayar;
@@ -192,6 +193,13 @@ Route::middleware(['auth', 'role:admin,kasir', 'preventBackHistory'])->group(fun
         Route::post('admin/banners/bulk-delete', [PengendaliSpanduk::class, 'bulkDelete'])->name('banners.bulk-delete');
         Route::post('admin/banners/{banner}/toggle', [PengendaliSpanduk::class, 'toggleStatus'])->name('banners.toggle');
         Route::resource('admin/banners', PengendaliSpanduk::class)->names('banners')->except(['create', 'edit', 'show']);
+
+        Route::get('admin/store-info/features', [PengendaliInformasiToko::class, 'features'])->name('admin.store-info.features');
+        Route::post('admin/store-info/features', [PengendaliInformasiToko::class, 'updateFeatures'])->name('admin.store-info.features.update');
+        Route::get('admin/store-info/about-story', [PengendaliInformasiToko::class, 'aboutStory'])->name('admin.store-info.about-story');
+        Route::post('admin/store-info/about-story', [PengendaliInformasiToko::class, 'updateAboutStory'])->name('admin.store-info.about-story.update');
+        Route::get('admin/store-info/about-team', [PengendaliInformasiToko::class, 'aboutTeam'])->name('admin.store-info.about-team');
+        Route::post('admin/store-info/about-team', [PengendaliInformasiToko::class, 'updateAboutTeam'])->name('admin.store-info.about-team.update');
 
         Route::post('admin/settings/store', [PengendaliPengaturanAdmin::class, 'updateStoreInfo'])->name('settings.store.update');
 

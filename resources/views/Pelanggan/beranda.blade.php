@@ -110,43 +110,26 @@
         </div>
 
         <!-- Informasi Tambahan (Value Propositions / Features Bar) -->
+        @php
+            $defaultHomeFeatures = \App\Http\Controllers\Admin\PengendaliInformasiToko::defaultFeatures();
+        @endphp
         <div class="features-bar">
-            <div class="feature-item">
-                <div class="feature-icon-wrapper">
-                    <i class="fa-solid fa-truck-fast"></i>
+            @foreach($defaultHomeFeatures as $fIdx => $fDef)
+                @php
+                    $fIcon = ($storeSettings["home_feature_{$fIdx}_icon"] ?? '') !== '' ? $storeSettings["home_feature_{$fIdx}_icon"] : $fDef['icon'];
+                    $fTitle = ($storeSettings["home_feature_{$fIdx}_title"] ?? '') !== '' ? $storeSettings["home_feature_{$fIdx}_title"] : $fDef['title'];
+                    $fDesc = ($storeSettings["home_feature_{$fIdx}_desc"] ?? '') !== '' ? $storeSettings["home_feature_{$fIdx}_desc"] : $fDef['desc'];
+                @endphp
+                <div class="feature-item">
+                    <div class="feature-icon-wrapper">
+                        <i class="{{ $fIcon }}"></i>
+                    </div>
+                    <div class="feature-content">
+                        <h4>{{ $fTitle }}</h4>
+                        <p>{{ $fDesc }}</p>
+                    </div>
                 </div>
-                <div class="feature-content">
-                    <h4>Ambil di Toko Gratis</h4>
-                    <p>Bebas ongkir ambil langsung di outlet, atau kirim via kurir</p>
-                </div>
-            </div>
-            <div class="feature-item">
-                <div class="feature-icon-wrapper">
-                    <i class="fa-solid fa-headset"></i>
-                </div>
-                <div class="feature-content">
-                    <h4>Layanan Pelanggan Cepat</h4>
-                    <p>Siap bantu pesanan &amp; kue kustom via WhatsApp</p>
-                </div>
-            </div>
-            <div class="feature-item">
-                <div class="feature-icon-wrapper">
-                    <i class="fa-solid fa-shield-halved"></i>
-                </div>
-                <div class="feature-content">
-                    <h4>Pembayaran Aman</h4>
-                    <p>Transaksi Anda terlindungi</p>
-                </div>
-            </div>
-            <div class="feature-item">
-                <div class="feature-icon-wrapper">
-                    <i class="fa-solid fa-box-open"></i>
-                </div>
-                <div class="feature-content">
-                    <h4>Dipanggang Setiap Hari</h4>
-                    <p>Kesegaran terjamin</p>
-                </div>
-            </div>
+            @endforeach
         </div>
 
         <!-- Newest Products -->

@@ -95,7 +95,7 @@ class PengendaliDiskon extends Controller
 
         foreach ($productIds as $productId) {
             Diskon::create(array_merge($validated, [
-                'id_produk' => $productId,
+                'product_id' => $productId,
             ]));
         }
 

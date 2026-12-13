@@ -210,6 +210,12 @@
                         $isCassiersActive = Request::is('admin/cassiers*');
                         $isSettingsActive = Request::is('admin/settings*');
                         $isAkunActive = $isCustomersActive || $isCassiersActive || $isSettingsActive;
+
+                        $isStoreInfoFeaturesActive = Request::is('admin/store-info/features*');
+                        $isStoreInfoStoryActive = Request::is('admin/store-info/about-story*');
+                        $isStoreInfoTeamActive = Request::is('admin/store-info/about-team*');
+                        $isBannersActive = Request::is('admin/banners*');
+                        $isInformasiTokoActive = $isStoreInfoFeaturesActive || $isStoreInfoStoryActive || $isStoreInfoTeamActive || $isBannersActive;
                     @endphp
 
                     <li class="nav-item {{ Request::is('admin/dashboard') ? 'active' : '' }}">
@@ -375,12 +381,42 @@
                     @endif
 
                     @if (!$isCashierSidebar)
-                        <!-- Kelola Carousel (Menu Langsung) -->
-                        <li class="nav-item {{ Request::is('admin/banners*') ? 'active' : '' }}">
-                            <a class="nav-link" href="{{ route('banners.index') }}">
-                                <span class="menu-title">Banner</span>
-                                <i class="mdi mdi-image-multiple-outline menu-icon"></i>
+                        <!-- Kelola Informasi Toko (Dropdown Parent Menu) -->
+                        <li class="nav-item nav-dropdown {{ $isInformasiTokoActive ? 'parent-active' : '' }}">
+                            <a class="nav-link" data-bs-toggle="collapse" href="#menu-informasi-toko"
+                                aria-expanded="{{ $isInformasiTokoActive ? 'true' : 'false' }}" aria-controls="menu-informasi-toko">
+                                <span class="menu-title">Kelola Informasi Toko</span>
+                                <i class="menu-arrow"></i>
+                                <i class="mdi mdi-storefront-outline menu-icon"></i>
                             </a>
+                            <div class="collapse {{ $isInformasiTokoActive ? 'show' : '' }}" id="menu-informasi-toko">
+                                <ul class="nav flex-column sub-menu">
+                                    <li class="nav-item {{ $isStoreInfoFeaturesActive ? 'active' : '' }}">
+                                        <a class="nav-link" href="{{ route('admin.store-info.features') }}">
+                                            <span class="menu-title">Keunggulan Beranda</span>
+                                            <i class="mdi mdi-star-circle-outline menu-icon"></i>
+                                        </a>
+                                    </li>
+                                    <li class="nav-item {{ $isStoreInfoStoryActive ? 'active' : '' }}">
+                                        <a class="nav-link" href="{{ route('admin.store-info.about-story') }}">
+                                            <span class="menu-title">Tentang: Cerita &amp; Visi</span>
+                                            <i class="mdi mdi-book-open-page-variant-outline menu-icon"></i>
+                                        </a>
+                                    </li>
+                                    <li class="nav-item {{ $isStoreInfoTeamActive ? 'active' : '' }}">
+                                        <a class="nav-link" href="{{ route('admin.store-info.about-team') }}">
+                                            <span class="menu-title">Tentang: Layanan &amp; Tim</span>
+                                            <i class="mdi mdi-account-group-outline menu-icon"></i>
+                                        </a>
+                                    </li>
+                                    <li class="nav-item {{ $isBannersActive ? 'active' : '' }}">
+                                        <a class="nav-link" href="{{ route('banners.index') }}">
+                                            <span class="menu-title">Kelola Banner</span>
+                                            <i class="mdi mdi-image-multiple-outline menu-icon"></i>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
                         </li>
                     @endif
 

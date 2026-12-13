@@ -7,34 +7,46 @@
 @endsection
 
 @section('content')
+    @php
+        $storyDefaults = \App\Http\Controllers\Admin\PengendaliInformasiToko::defaultAboutStory();
+        $teamDefaults = \App\Http\Controllers\Admin\PengendaliInformasiToko::defaultAboutTeam();
+        $aboutVal = function (string $key) use ($storeSettings, $storyDefaults, $teamDefaults): string {
+            $fallback = $storyDefaults[$key] ?? $teamDefaults[$key] ?? '';
+            $val = $storeSettings[$key] ?? '';
+            return $val !== '' ? (string) $val : (string) $fallback;
+        };
+        $aboutImg = function (string $key, string $defaultAsset) use ($storeSettings): string {
+            return \App\Http\Controllers\Admin\PengendaliInformasiToko::resolveImageUrl($storeSettings[$key] ?? null, $defaultAsset);
+        };
+    @endphp
     <div class="about-container">
         
         <!-- Section 1: Intro Story -->
         <section class="about-intro">
             <div class="intro-text">
                 <div class="about-section-badge">
-                    <i class="fa-solid fa-cake-candles"></i> Kisah & Tradisi Rasa
+                    <i class="fa-solid fa-cake-candles"></i> {{ $aboutVal('about_intro_badge') }}
                 </div>
-                <h2>Toko Kue Organik Terpercaya</h2>
-                <p>Mulai dari kue ulang tahun, dessert box, hingga pastry hangat yang dipanggang segar setiap hari. Kami di Zyh Corner berkomitmen menyajikan kebahagiaan manis di setiap gigitan.</p>
-                <p>Didirikan dengan kecintaan mendalam pada seni pembuatan kue, kami memadukan bahan-bahan alami terbaik dengan resep klasik yang telah disempurnakan. Zyh Corner bukan sekadar toko kue, melainkan tempat di mana setiap perayaan Anda dirayakan dengan kelezatan tak terlupakan.</p>
+                <h2>{{ $aboutVal('about_intro_title') }}</h2>
+                <p>{{ $aboutVal('about_intro_p1') }}</p>
+                <p>{{ $aboutVal('about_intro_p2') }}</p>
             </div>
             <div class="intro-image">
-                <img src="{{ asset('image/about_cake_coffee.png') }}" alt="Aneka Kue Zyh Corner" class="about-hero-img">
+                <img src="{{ $aboutImg('about_intro_image', 'image/about_cake_coffee.png') }}" alt="{{ $aboutVal('about_intro_title') }}" class="about-hero-img">
             </div>
         </section>
 
         <!-- Section 2: Tujuan, Visi & Misi Toko -->
         <section class="about-features">
             <div class="features-image">
-                <img src="{{ asset('image/about_cake_showcase.png') }}" alt="Etalase Kue Segar Zyh Corner" class="about-hero-img">
+                <img src="{{ $aboutImg('about_vision_image', 'image/about_cake_showcase.png') }}" alt="{{ $aboutVal('about_vision_title') }}" class="about-hero-img">
             </div>
             <div class="features-content">
                 <div class="about-section-badge">
-                    <i class="fa-solid fa-compass"></i> Filosofi & Komitmen Kami
+                    <i class="fa-solid fa-compass"></i> {{ $aboutVal('about_vision_badge') }}
                 </div>
-                <h2>Tujuan, Visi & Misi Kami</h2>
-                <p class="features-lead">Kami mendedikasikan seluruh kreasi pastry & bakery terbaik untuk menghadirkan kebahagiaan manis di setiap momen berharga Anda.</p>
+                <h2>{{ $aboutVal('about_vision_title') }}</h2>
+                <p class="features-lead">{{ $aboutVal('about_vision_lead') }}</p>
                 
                 <div class="about-values-cards">
                     <!-- Kartu Tujuan Usaha -->
@@ -43,10 +55,10 @@
                             <div class="value-icon"><i class="fa-solid fa-bullseye"></i></div>
                             <div class="value-title-wrap">
                                 <span class="value-pill">Tujuan Utama</span>
-                                <h3>Tujuan Usaha</h3>
+                                <h3>{{ $aboutVal('about_purpose_title') }}</h3>
                             </div>
                         </div>
-                        <p class="value-desc">Menjadi pilihan utama pelanggan dalam menikmati aneka pastry, dessert, dan kue segar berkualitas tinggi yang dibuat dengan bahan alami pilihan terbaik dan higienis.</p>
+                        <p class="value-desc">{{ $aboutVal('about_purpose_desc') }}</p>
                     </div>
 
                     <!-- Kartu Visi Kami -->
@@ -55,10 +67,10 @@
                             <div class="value-icon"><i class="fa-solid fa-eye"></i></div>
                             <div class="value-title-wrap">
                                 <span class="value-pill">Arah Masa Depan</span>
-                                <h3>Visi Kami</h3>
+                                <h3>{{ $aboutVal('about_vision_card_title') }}</h3>
                             </div>
                         </div>
-                        <p class="value-desc">Menjadi toko pastry & bakery pilihan utama yang menghadirkan kebahagiaan manis di setiap momen istimewa keluarga dan pelanggan.</p>
+                        <p class="value-desc">{{ $aboutVal('about_vision_card_desc') }}</p>
                     </div>
 
                     <!-- Kartu Misi Kami -->
@@ -67,21 +79,21 @@
                             <div class="value-icon"><i class="fa-solid fa-list-check"></i></div>
                             <div class="value-title-wrap">
                                 <span class="value-pill">Langkah Nyata</span>
-                                <h3>Misi Kami</h3>
+                                <h3>{{ $aboutVal('about_mission_title') }}</h3>
                             </div>
                         </div>
                         <div class="mission-steps-list">
                             <div class="mission-step-item">
                                 <span class="step-num">1</span>
-                                <span class="step-text">Menjaga kualitas rasa, kebersihan, dan kesegaran bahan baku terbaik.</span>
+                                <span class="step-text">{{ $aboutVal('about_mission_1') }}</span>
                             </div>
                             <div class="mission-step-item">
                                 <span class="step-num">2</span>
-                                <span class="step-text">Memberikan layanan ramah & profesional bagi setiap pelanggan.</span>
+                                <span class="step-text">{{ $aboutVal('about_mission_2') }}</span>
                             </div>
                             <div class="mission-step-item">
                                 <span class="step-num">3</span>
-                                <span class="step-text">Berinovasi menciptakan kreasi kue yang unik dan menarik.</span>
+                                <span class="step-text">{{ $aboutVal('about_mission_3') }}</span>
                             </div>
                         </div>
                     </div>
@@ -93,19 +105,19 @@
         <section class="about-delivery">
             <div class="delivery-content">
                 <div class="about-section-badge">
-                    <i class="fa-solid fa-truck-fast"></i> Jaminan Layanan & Pengiriman
+                    <i class="fa-solid fa-truck-fast"></i> {{ $aboutVal('about_delivery_badge') }}
                 </div>
-                <h2>Kami Antar, Anda Tinggal Menikmati.</h2>
-                <p>Kami memastikan setiap pesanan Anda sampai dalam kondisi sempurna, segar, dan tepat waktu untuk melengkapi perayaan Anda.</p>
+                <h2>{{ $aboutVal('about_delivery_title') }}</h2>
+                <p>{{ $aboutVal('about_delivery_desc') }}</p>
                 <ul class="delivery-list">
-                    <li><i class="fa-solid fa-circle-check"></i> Pengiriman cepat dan aman hingga ke tangan Anda</li>
-                    <li><i class="fa-solid fa-circle-check"></i> Kemasan kokoh, higienis, dan ramah lingkungan</li>
-                    <li><i class="fa-solid fa-circle-check"></i> Garansi penggantian jika ada cacat pengiriman</li>
+                    <li><i class="fa-solid fa-circle-check"></i> {{ $aboutVal('about_delivery_point_1') }}</li>
+                    <li><i class="fa-solid fa-circle-check"></i> {{ $aboutVal('about_delivery_point_2') }}</li>
+                    <li><i class="fa-solid fa-circle-check"></i> {{ $aboutVal('about_delivery_point_3') }}</li>
                 </ul>
                 <a href="{{ route('shop') }}" class="btn-shop-now">Belanja Sekarang <i class="fa-solid fa-arrow-right ms-1"></i></a>
             </div>
             <div class="delivery-image">
-                <img src="{{ asset('image/about_store_front.png') }}" alt="Tampak Depan Toko Zyh Corner" class="about-hero-img">
+                <img src="{{ $aboutImg('about_delivery_image', 'image/about_store_front.png') }}" alt="{{ $aboutVal('about_delivery_title') }}" class="about-hero-img">
             </div>
         </section>
 
@@ -113,33 +125,20 @@
         <section class="about-team">
             <div class="team-header text-center">
                 <div class="about-section-badge mx-auto">
-                    <i class="fa-solid fa-users"></i> Tim Profesional Kami
+                    <i class="fa-solid fa-users"></i> {{ $aboutVal('about_team_badge') }}
                 </div>
-                <h2>Tim Kami</h2>
-                <p>Tim pastry chef dan baker berdedikasi kami siap menyajikan produk bakery dan kue kualitas terbaik untuk Anda.</p>
+                <h2>{{ $aboutVal('about_team_title') }}</h2>
+                <p>{{ $aboutVal('about_team_desc') }}</p>
             </div>
             <div class="team-grid-container">
                 <div class="team-grid">
-                    <div class="team-card">
-                        <img src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=300&auto=format&fit=crop" alt="Jenny Wilson">
-                        <h3>Jenny Wilson</h3>
-                        <p class="team-role">Kepala Koki Pastri</p>
-                    </div>
-                    <div class="team-card">
-                        <img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?q=80&w=300&auto=format&fit=crop" alt="Jane Cooper">
-                        <h3>Jane Cooper</h3>
-                        <p class="team-role">Perajin Dekorasi Kue</p>
-                    </div>
-                    <div class="team-card">
-                        <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=300&auto=format&fit=crop" alt="Cody Fisher">
-                        <h3>Cody Fisher</h3>
-                        <p class="team-role">Ahli Pembuat Roti</p>
-                    </div>
-                    <div class="team-card">
-                        <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=300&auto=format&fit=crop" alt="Robert Fox">
-                        <h3>Robert Fox</h3>
-                        <p class="team-role">Spesialis Resep Senior</p>
-                    </div>
+                    @for($tIdx = 1; $tIdx <= 4; $tIdx++)
+                        <div class="team-card">
+                            <img src="{{ $aboutImg("about_team_{$tIdx}_image", $teamDefaults["about_team_{$tIdx}_image"]) }}" alt="{{ $aboutVal("about_team_{$tIdx}_name") }}">
+                            <h3>{{ $aboutVal("about_team_{$tIdx}_name") }}</h3>
+                            <p class="team-role">{{ $aboutVal("about_team_{$tIdx}_role") }}</p>
+                        </div>
+                    @endfor
                 </div>
             </div>
         </section>
