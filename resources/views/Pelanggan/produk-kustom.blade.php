@@ -22,7 +22,7 @@
         @endif
 
         @php
-            $activeCat = $categories->firstWhere('id_kategori', request('category'));
+            $activeCat = request()->filled('category') ? $categories->firstWhere('category_id', (int) request('category')) : null;
             $rawMin = request('min_price');
             $rawMax = request('max_price');
             $minPriceVal = ($rawMin !== null && $rawMin !== '') ? intval(preg_replace('/[^0-9]/', '', (string)$rawMin)) : null;

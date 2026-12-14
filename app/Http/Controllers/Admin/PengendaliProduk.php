@@ -37,7 +37,7 @@ class PengendaliProduk extends Controller
         }
 
         if ($request->has('status') && is_array($request->status)) {
-            $query->whereIn('product_status', $request->status);
+            $this->applyStockStatusFilter($query, $request->status);
         }
 
         if ($request->has('diskon')) {
@@ -73,7 +73,7 @@ class PengendaliProduk extends Controller
         }
 
         if ($request->has('status') && is_array($request->status)) {
-            $query->whereIn('product_status', $request->status);
+            $this->applyStockStatusFilter($query, $request->status);
         }
 
         if ($request->has('diskon')) {
@@ -305,6 +305,28 @@ class PengendaliProduk extends Controller
         } catch (\Throwable $exception) {
             \Illuminate\Support\Facades\Log::error('Product photo cleanup failed: ' . $exception->getMessage());
         }
+    }
+
+    private function applyStockStatusFilter($query, array $statuses): void
+    {
+        $normalized = array_map(static fn ($s) => strtolower(trim((string) $s)), $statuses);
+        $wantTersedia = in_array('tersedia', $normalized, true);
+        $wantHabis = in_array('habis', $normalized, true);
+
+        if ($wantTersedia === $wantHabis) {
+            return;
+        }
+
+        if ($wantTersedia) {
+            $query->whereNotNull('product_status')
+                ->whereRaw("LOWER(TRIM(product_status)) NOT IN ('', '0', 'habis')");
+            return;
+        }
+
+        $query->where(function ($q) {
+            $q->whereNull('product_status')
+              ->orWhereRaw("LOWER(TRIM(product_status)) IN ('', '0', 'habis')");
+        });
     }
 
     private function validateStockExpiry(Produk $product, array $attributes): void
