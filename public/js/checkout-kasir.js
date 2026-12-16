@@ -272,18 +272,24 @@ let cart = {};
         })
         .then(res => {
             if(res.ok && res.data.success) {
-                const orderId = res.data.order ? res.data.order.id_pesanan : null;
+                const orderId = res.data.order ? (res.data.order.id ?? res.data.order.id_pesanan) : null;
                 const orderNumber = res.data.order ? res.data.order.order_number : '';
 
                 Swal.fire({
                     icon: 'success',
                     title: 'Checkout Berhasil!',
                     text: res.data.message || 'Transaksi telah berhasil disimpan.',
-                    showCancelButton: orderId ? true : false,
+                    showCancelButton: Boolean(orderId),
                     confirmButtonText: 'Transaksi Baru',
                     cancelButtonText: 'Cetak Invoice',
                     confirmButtonColor: '#00b207',
-                    cancelButtonColor: '#7c3aed'
+                    cancelButtonColor: '#7c3aed',
+                    timer: 3000,
+                    timerProgressBar: true,
+                    didOpen: (popup) => {
+                        popup.addEventListener('mouseenter', Swal.stopTimer);
+                        popup.addEventListener('mouseleave', Swal.resumeTimer);
+                    }
                 }).then((result) => {
                     cart = {};
                     localStorage.removeItem('zyh_pos_cart');
