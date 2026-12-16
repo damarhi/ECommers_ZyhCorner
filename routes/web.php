@@ -50,6 +50,9 @@ Route::get('/search-suggestions', [PengendaliEtalase::class, 'searchSuggestions'
     ->middleware('throttle:public-api')
     ->name('search.suggestions');
 Route::get('/cart', [PengendaliKeranjangPembelian::class, 'userChart'])->name('userChart');
+Route::post('/cart/sync', [PengendaliKeranjangPembelian::class, 'syncCart'])
+    ->middleware('throttle:public-api')
+    ->name('cart.sync');
 Route::get('/biteship/areas', [PengendaliKeranjangPembelian::class, 'biteshipAreas'])
     ->middleware('throttle:public-api')
     ->name('biteship.areas');

@@ -433,6 +433,7 @@
             loginRoute: @json(route('login')),
             checkoutRoute: @json(route('checkout')),
             cartRoute: @json(route('userChart')),
+            cartSyncRoute: @json(route('cart.sync')),
             posRoute: @json(route('pos.index')),
             adminDashboardRoute: @json(url('/admin/dashboard')),
             successMessage: @json(session('success')),

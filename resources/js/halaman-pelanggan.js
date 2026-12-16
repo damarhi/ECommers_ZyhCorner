@@ -359,6 +359,9 @@ window.toggleCart = function(show) {
             sidebar.classList.add('open');
         }, 10);
         window.renderCart();
+        if (typeof window.syncCartWithServer === 'function') {
+            window.syncCartWithServer(true, true);
+        }
     } else {
         sidebar.classList.remove('open');
         overlay.style.opacity = '0';
@@ -597,6 +600,99 @@ window.renderCart = function() {
     `).join('');
 
     window.updateHeaderCart();
+};
+
+let lastCartSyncAt = 0;
+let cartSyncInFlight = null;
+
+window.syncCartWithServer = function(showAlert = true, throttleDrawer = false) {
+    if (['admin', 'kasir'].includes(window.layoutConfig?.userRole)) {
+        return Promise.resolve();
+    }
+    if (!Array.isArray(window.cart) || window.cart.length === 0) {
+        return Promise.resolve();
+    }
+    if (throttleDrawer && (Date.now() - lastCartSyncAt) < 5000) {
+        return Promise.resolve();
+    }
+    if (cartSyncInFlight) {
+        return cartSyncInFlight;
+    }
+
+    const syncUrl = window.layoutConfig?.cartSyncRoute || '/cart/sync';
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+    cartSyncInFlight = fetch(syncUrl, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {})
+        },
+        body: JSON.stringify({ items: window.cart })
+    })
+    .then(res => res.ok ? res.json() : null)
+    .then(data => {
+        lastCartSyncAt = Date.now();
+        if (!data || !data.success || !Array.isArray(data.items)) {
+            return;
+        }
+
+        const existingMap = new Map(window.cart.map(c => [String(c.id), c]));
+        const nextCart = [];
+
+        data.items.forEach(item => {
+            if (!item || item.valid !== true) {
+                return;
+            }
+            const prev = existingMap.get(String(item.client_id ?? item.id)) || existingMap.get(String(item.id)) || {};
+            if (window.layoutConfig?.productsStockMap && item.stock !== undefined) {
+                window.layoutConfig.productsStockMap[String(item.id)] = parseInt(item.stock, 10);
+            }
+            nextCart.push({
+                id: String(item.id),
+                name: item.name,
+                price: Number(item.price),
+                img: item.img || prev.img || '',
+                qty: parseInt(item.qty, 10) || 1,
+                bisa_custom_teks: Boolean(item.bisa_custom_teks),
+                custom_text: prev.custom_text ?? item.custom_text ?? null
+            });
+        });
+
+        window.cart = nextCart;
+        window.saveCart();
+        window.renderCart();
+
+        if (document.getElementById('orderItemsSummary') && typeof window.renderOrderSummaryCheckout === 'function') {
+            window.renderOrderSummaryCheckout();
+        }
+        if (typeof window.updateOrderTotalsWithShipping === 'function') {
+            window.updateOrderTotalsWithShipping();
+        }
+        if (typeof window.renderCustomTextCard === 'function') {
+            window.renderCustomTextCard();
+        }
+
+        if (showAlert && Array.isArray(data.notices) && data.notices.length > 0 && typeof Swal !== 'undefined') {
+            const listHtml = data.notices.map(n => `<li style="margin-bottom:4px;">${escapeHtml(n)}</li>`).join('');
+            Swal.fire({
+                title: 'Keranjang Diperbarui',
+                html: `<ul style="text-align:left; font-size:13.5px; color:#334155; padding-left:18px; margin:8px 0 0;">${listHtml}</ul>`,
+                icon: 'info',
+                confirmButtonColor: '#00b207',
+                customClass: { popup: 'rounded-4' }
+            });
+        }
+    })
+    .catch(err => {
+        console.warn('Cart sync error:', err);
+    })
+    .finally(() => {
+        cartSyncInFlight = null;
+    });
+
+    return cartSyncInFlight;
 };
 
 // Profile Dropdown Logic
@@ -2802,8 +2898,14 @@ if (!window.submitOrder) {
 
 // DOMContentLoaded triggers for checkout page
 document.addEventListener('DOMContentLoaded', function() {
+    if (document.getElementById('cartPageContent') && typeof window.syncCartWithServer === 'function') {
+        window.syncCartWithServer(true, false);
+    }
     if (document.getElementById('orderItemsSummary')) {
         window.renderOrderSummaryCheckout();
+        if (typeof window.syncCartWithServer === 'function') {
+            window.syncCartWithServer(true, false);
+        }
     }
     if (document.getElementById('map')) {
         window.initCheckoutMap();

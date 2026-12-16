@@ -55,6 +55,137 @@ class PengendaliKeranjangPembelian extends Controller
         return view('Pelanggan.keranjang');
     }
 
+    /**
+     * Validate and synchronize client-side localStorage cart items with authoritative DB price, discount, stock, and expiry.
+     */
+    public function syncCart(Request $request)
+    {
+        if (Auth::check() && in_array(Auth::user()->role, ['admin', 'kasir'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses ditolak untuk akun pengelola toko.',
+            ], 403);
+        }
+
+        $rawItems = $request->input('items', []);
+        if (!is_array($rawItems)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Format keranjang tidak valid.',
+            ], 422);
+        }
+
+        Produk::checkAndEmptyExpiredProducts();
+
+        $parsedItems = [];
+        $productIds = [];
+        foreach ($rawItems as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $rawId = $item['id'] ?? $item['id_produk'] ?? null;
+            $rawQty = $item['qty'] ?? $item['quantity'] ?? 1;
+            if ($rawId === null || $rawId === '') {
+                continue;
+            }
+            $pid = (int) $rawId;
+            $qty = max(1, (int) $rawQty);
+            $clientPrice = isset($item['price']) && is_numeric($item['price']) ? (float) $item['price'] : null;
+
+            $productIds[$pid] = $pid;
+            $parsedItems[] = [
+                'id' => $pid,
+                'client_id' => (string) $rawId,
+                'qty' => $qty,
+                'client_price' => $clientPrice,
+                'custom_text' => $item['custom_text'] ?? null,
+                'name' => $item['name'] ?? null,
+            ];
+        }
+
+        if ($parsedItems === []) {
+            return response()->json([
+                'success' => true,
+                'items' => [],
+                'notices' => [],
+            ]);
+        }
+
+        $productsById = Produk::with('activeDiscount')
+            ->whereIn('product_id', array_values($productIds))
+            ->get()
+            ->keyBy('product_id');
+
+        $today = \Carbon\Carbon::today();
+        $syncedItems = [];
+        $notices = [];
+
+        foreach ($parsedItems as $entry) {
+            $product = $productsById->get($entry['id']);
+            $fallbackName = $entry['name'] ? '"' . $entry['name'] . '"' : 'Produk #' . $entry['id'];
+
+            if (!$product) {
+                $notices[] = "{$fallbackName} tidak lagi tersedia dan dihapus dari keranjang.";
+                $syncedItems[] = ['id' => $entry['client_id'], 'valid' => false];
+                continue;
+            }
+
+            if (strtolower((string) $product->product_type) === 'kustom') {
+                $notices[] = "Produk \"{$product->product_name}\" adalah produk kustom dan dihapus dari keranjang.";
+                $syncedItems[] = ['id' => $entry['client_id'], 'valid' => false];
+                continue;
+            }
+
+            if (!empty($product->expiry_date) && \Carbon\Carbon::parse($product->expiry_date)->lte($today)) {
+                $notices[] = "Produk \"{$product->product_name}\" sudah melewati masa layak jual dan dihapus dari keranjang.";
+                $syncedItems[] = ['id' => $entry['client_id'], 'valid' => false];
+                continue;
+            }
+
+            $availableStock = (int) $product->stock;
+            if ($availableStock <= 0) {
+                $notices[] = "Stok \"{$product->product_name}\" saat ini habis dan dihapus dari keranjang.";
+                $syncedItems[] = ['id' => $entry['client_id'], 'valid' => false];
+                continue;
+            }
+
+            $adjustedQty = min($entry['qty'], $availableStock);
+            if ($adjustedQty < $entry['qty']) {
+                $notices[] = "Jumlah \"{$product->product_name}\" disesuaikan ke {$adjustedQty} unit sesuai sisa stok.";
+            }
+
+            $unitPrice = (float) $product->discounted_price;
+            $originalPrice = (float) $product->price;
+            if ($entry['client_price'] !== null && abs($entry['client_price'] - $unitPrice) >= 0.01) {
+                $notices[] = "Harga \"{$product->product_name}\" diperbarui ke Rp. " . number_format($unitPrice, 0, ',', '.') . '.';
+            }
+
+            $img = $product->photo_1
+                ? asset('storage/' . ltrim((string) $product->photo_1, '/'))
+                : asset('image/logo_circle.png');
+
+            $syncedItems[] = [
+                'id' => (string) $product->product_id,
+                'client_id' => $entry['client_id'],
+                'valid' => true,
+                'name' => $product->product_name,
+                'price' => $unitPrice,
+                'original_price' => $originalPrice,
+                'stock' => $availableStock,
+                'qty' => $adjustedQty,
+                'bisa_custom_teks' => (bool) $product->allows_custom_text,
+                'custom_text' => $entry['custom_text'],
+                'img' => $img,
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'items' => $syncedItems,
+            'notices' => array_values(array_unique($notices)),
+        ]);
+    }
+
     public function checkout()
     {
         if (!Auth::check() || in_array(Auth::user()->role, ['admin', 'kasir'], true)) {
